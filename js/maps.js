@@ -286,8 +286,60 @@ class MapKit {
     });
   }
   car(cx, cz, color) {
-    this.box(cx, 0.55, cz, 1.8, 1.1, 4.2, color);
-    this.box(cx, 1.35, cz + 0.2, 1.7, 0.7, 2.0, 0x1a1d20);
+    // Preserve the full lower hull and cabin for shots, movement and vaulting.
+    this.blocker(cx,.55,cz,1.8,1.1,4.2);
+    this.blocker(cx,1.35,cz+.2,1.7,.7,2);
+    const trim = 0x272b2c, chrome = 0x93928a;
+    const panel = (x,y,z,w,h,d,tint) =>
+      this.box(cx+x,y,cz+z,w,h,d,tint,{solid:false});
+    panel(0,.18,0,1.53,.36,3.65,0x101214);
+    panel(0,.71,0,1.8,.78,4.2,color);
+    const cabin = panel(0,1.37,.2,1.69,.61,2,0x273640);
+    const points = cabin.geometry.attributes.position;
+    for (let i=0;i<points.count;i++) {
+      if (points.getY(i)>0) points.setZ(i,points.getZ(i)*.71+.07);
+    }
+    cabin.geometry.computeVertexNormals();
+    for (const side of [-1,1]) {
+      const x = cx+side*.846;
+      this.beam(x,1.08,cz-.8,x,1.67,cz-.44,.068,color,{solid:false});
+      this.beam(x,1.08,cz+1.2,x,1.67,cz+.98,.09,color,{solid:false});
+    }
+    this.trim(this.scene,add => {
+      const detail = (x,y,z,w,h,d,c) => add(cx+x,y,cz+z,w,h,d,c);
+      detail(0,1.66,.27,1.76,.08,1.49,color);
+      detail(0,.83,-2.11,1.05,.33,.048,trim);
+      for (let i=0;i<4;i++) detail(0,.71+i*.073,-2.14,.96,.019,.02,chrome);
+      detail(0,.81,2.11,.46,.18,.04,0xc4b78c);
+      for (const side of [-1,1]) {
+        detail(0,.48,side*2.1,1.83,.14,.11,trim);
+        detail(0,.52,side*2.15,1.79,.035,.027,chrome);
+        detail(side*.71,.85,-2.11,.31,.21,.06,0xe2d7ae);
+        detail(side*.715,.86,2.11,.32,.18,.05,0x94291e);
+        detail(side*.847,1.37,.31,.045,.57,.084,trim);
+        detail(side*.936,1.16,-.58,.21,.11,.14,trim);
+        detail(side*.902,.58,0,.018,.065,4.11,trim);
+        detail(side*.899,1.07,0,.021,.024,4.15,chrome);
+        for (const z of [-.83,.31,1.09]) detail(side*.901,.77,z,.009,.57,.014,trim);
+        for (const z of [.13,.91]) detail(side*.911,.94,z,.03,.043,.17,chrome);
+      }
+    });
+    const wheels = new THREE.InstancedMesh(
+      new THREE.CylinderGeometry(1,1,1,20),this.mat(0xffffff),12);
+    const pose = new THREE.Object3D();
+    pose.rotation.z = Math.PI/2;
+    let i = 0;
+    for (const side of [-1,1]) for (const z of [-1.32,1.32]) {
+      for (const [r,x,tint] of [[.384,.9,0x141719],[.226,.921,chrome],[.13,.934,trim]]) {
+        pose.position.set(cx+side*x,.38,cz+z);
+        pose.scale.set(r,.125,r);
+        pose.updateMatrix();
+        wheels.setMatrixAt(i,pose.matrix);
+        wheels.setColorAt(i++,new THREE.Color(tint));
+      }
+    }
+    wheels.castShadow = wheels.receiveShadow = true;
+    this.scene.add(wheels);
   }
   crate(cx, cz, size = 1.2, color = 0x7a6a4a) {
     this.box(cx, size / 2, cz, size, size, size, color);
