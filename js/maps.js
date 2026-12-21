@@ -202,6 +202,18 @@ class MapKit {
       if (o.a > cursor) segs.push({ a: cursor, b: o.a, y0: 0, y1: height });
       const bottom = o.bottom !== undefined ? o.bottom : 0;
       const top = o.top !== undefined ? o.top : 2.2;
+      // Keep trim outside the clear opening, including the vaultable sill.
+      if (thick <= .4 && top - bottom >= 1) {
+        const casing = bottom ? 0xe3dece : 0x514b43;
+        const frame = (u, v, span, size) => {
+          const x = axis === 'x' ? u : at, z = axis === 'x' ? at : u;
+          this.box(x, y0 + v, z, axis === 'x' ? span : thick+.064, size,
+            axis === 'x' ? thick+.064 : span, casing, { solid:false, shadow:false });
+        };
+        for (const u of [o.a-.05,o.b+.05]) frame(u,(top+bottom)/2,.1,top-bottom);
+        if (height - top >= .1) frame((o.a+o.b)/2,top+.05,o.b-o.a+.2,.1);
+        if (bottom >= .1) frame((o.a+o.b)/2,bottom-.05,o.b-o.a+.2,.1);
+      }
       // window-sized openings (raised sill, room for a crouched player)
       // double as vault traversal zones
       if (bottom > 0.4 && top - bottom >= 1.3 && o.b - o.a >= 1.1)
@@ -624,6 +636,19 @@ function buildTsarTaverns(scene, colliders) {
     k.box(sx, 1.6, -14.94, 2.2, 1.4, 0.08, GLASS, ns);      // windows
     k.box(sx, 3.7, -14.94, 2.0, 1.2, 0.08, GLASS, ns);
   }
+  k.trim(scene, add => {
+    for (const x of [-4.6,4.6]) {
+      for (const [y,w,h] of [[1.6,2.2,1.4],[3.7,2,1.2]]) {
+        for (const side of [-1,1]) {
+          add(x+side*w/2,y,-14.88,.1,h,.08,TRIM);
+          add(x,y+side*h/2,-14.88,w+.12,.1,.08,TRIM);
+          add(x+side*(w/2+.26),y,-14.9,.34,h,.08,0x43484d);
+        }
+        add(x,y,-14.87,.065,h,.08,TRIM);
+        add(x,y,-14.87,w,.065,.08,TRIM);
+      }
+    }
+  });
   k.box(0, 1.15, -14.94, 1.3, 2.3, 0.1, 0x8a3a30, ns);      // front door
   k.box(0, 0.06, -14.4, 2.6, 0.12, 1.2, CONCRETE, ns);      // stoop
   k.car(-2.6, -12.8, 0xd8d5c8);                              // the lone car
