@@ -1041,6 +1041,30 @@ function buildTsarTaverns(scene, colliders) {
   });
   k.box(0, 1.15, -14.94, 1.3, 2.3, 0.1, 0x8a3a30, ns);      // front door
   k.box(0, 0.06, -14.4, 2.6, 0.12, 1.2, CONCRETE, ns);      // stoop
+  // Closed entry with a divided transom, inset panels and flanking lamps.
+  k.box(0,2.67,-14.94,1.36,.55,.09,GLASS,ns);
+  k.trim(scene,add => {
+    const red = 0xa74937, reveal = 0x672c25, brass = 0xc39c52;
+    for (const side of [-1,1]) {
+      add(side*.746,1.53,-14.88,.175,2.96,.21,TRIM);
+      add(side*.22,2.67,-14.857,.041,.54,.052,TRIM);
+      add(side*1.055,1.84,-14.88,.214,.431,.224,0x383330);
+      add(side*1.055,1.844,-14.75,.166,.276,.089,0xe0c692);
+      add(side*1.055,2.063,-14.825,.285,.079,.324,0x3e3631);
+      for (const [y,h] of [[.56,.58],[1.55,.997]]) {
+        add(side*.296,y,-14.877,.505,h,.034,reveal);
+        add(side*.296,y,-14.853,.431,h-.08,.047,red);
+        add(side*.296,y,-14.827,.374,h-.14,.008,0x86312a);
+      }
+    }
+    add(0,2.34,-14.856,1.48,.119,.17,TRIM);
+    add(0,3.034,-14.812,1.933,.165,.352,TRIM);
+    add(0,3.154,-14.82,2.08,.088,.418,0x6d6259);
+    add(.551,1.106,-14.826,.093,.285,.061,brass);
+    add(.49,1.11,-14.756,.196,.046,.078,brass);
+    add(0,.157,-14.846,1.268,.067,.146,0x4b3e33);
+    add(0,.127,-14.406,1.044,.018,.551,0x493c30);
+  });
   k.car(-2.6, -12.8, 0xd8d5c8);                              // the lone car
 
   // ---- east dead end: sandbag + barbed-wire blockade, army truck behind
