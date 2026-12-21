@@ -32,6 +32,7 @@ const Graphics = (() => {
         glow:{ value:new THREE.Color(light) },
         sunDir:{ value:sun.position.clone().normalize() },
         threshold:{ value:coverage },
+        wind:{ value:new THREE.Vector2() },
         grain:{ value:noise },
       },
       vertexShader:`
@@ -45,6 +46,7 @@ const Graphics = (() => {
         varying vec3 ray;
         uniform vec3 zenith, haze, glow, sunDir;
         uniform float threshold;
+        uniform vec2 wind;
         uniform sampler2D grain;
         float layer(vec2 p) { return texture2D(grain, p / 256.).r; }
         void main() {
@@ -52,7 +54,7 @@ const Graphics = (() => {
           float height = max(d.y, 0.);
           float sun = max(dot(d, sunDir), 0.);
           vec3 sky = mix(haze, zenith, 1. - exp(-3.1 * height));
-          vec2 p = d.xz * 3. / (height + .075);
+          vec2 p = d.xz * 3. / (height + .075) + wind;
           float cloud = .48 * layer(p) + .26 * layer(2.1*p) +
                         .15 * layer(4.3*p) + .075 * layer(9.*p) + .035 * layer(21.*p);
           float density = smoothstep(threshold-.09, threshold+.14, cloud);
@@ -66,6 +68,10 @@ const Graphics = (() => {
     sky.frustumCulled = false;
     sky.renderOrder = -100;
     scene.add(sky);
+    // Translate the projected cloud field without moving the sun or horizon.
+    // Match time keeps the view stationary while paused.
+    const drift = mapId === 'freightlock' ? .044 : .018;
+    return seconds => material.uniforms.wind.value.set(seconds*drift,seconds*drift*.31);
   }
 
   // Keep the original bounding dimensions and face UVs. The outer ring
