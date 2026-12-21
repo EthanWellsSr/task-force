@@ -601,6 +601,7 @@ function buildTsarTaverns(scene, colliders) {
   scene.fog = new THREE.Fog(0x9fc4e0, 70, 160);
 
   k.finish('siding', YELLOW, TEAL, PINK);
+  for (const color of [GLASS,0x273640]) k.mat(color).userData.glazing = true;
   k.finish('grass', LAWN);
   k.finish('asphalt',ASPHALT);
   k.finish('boards', wood);

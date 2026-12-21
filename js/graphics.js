@@ -248,6 +248,26 @@ const Graphics = (() => {
     };
   }
 
+  // Capture the static neighborhood before spawning actors. A single probe
+  // serves the tinted glazing, with no extra scene renders during play.
+  function streetGlass(scene,renderer) {
+    const target = new THREE.WebGLCubeRenderTarget(128,{
+      generateMipmaps:true,minFilter:THREE.LinearMipmapLinearFilter,
+    });
+    const probe = new THREE.CubeCamera(.15,180,target);
+    probe.position.set(-.35,2.4,-5.65);
+    probe.update(renderer,scene);
+    scene.traverse(mesh => {
+      const mat = mesh.material;
+      if (!mat?.userData?.glazing) return;
+      mat.envMap = target.texture;
+      mat.combine = THREE.MixOperation;
+      mat.reflectivity = .37;
+      mat.needsUpdate = true;
+    });
+    return target;
+  }
+
   // Group static scenery in local cells so the camera can still cull distant
   // sections. Preserve UVs and bake each tint into the merged vertex colors.
   function batchScenery(scene) {
@@ -260,7 +280,7 @@ const Graphics = (() => {
           material.aoMap || material.transparent || material.vertexColors || !material.map) continue;
       const { width, depth } = geometry.parameters;
       if (Math.max(width, depth) > 24) continue;
-      const key = [Math.floor(position.x/12), Math.floor(position.z/12), material.map.id, material.emissive.getHex(),
+      const key = [Math.floor(position.x/12), Math.floor(position.z/12), material.map.id, material.emissive.getHex(),material.userData.glazing,
         mesh.castShadow, mesh.receiveShadow].join('/');
       if (!cells.has(key)) cells.set(key, []);
       cells.get(key).push(mesh);
@@ -298,5 +318,5 @@ const Graphics = (() => {
     }
   }
 
-  return { addSky, lightHomes, contactShadows, bevel, groundShadows, batchScenery, flash:makeFlash() };
+  return { addSky, streetGlass, lightHomes, contactShadows, bevel, groundShadows, batchScenery, flash:makeFlash() };
 })();

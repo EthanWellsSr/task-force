@@ -5204,6 +5204,7 @@ function releaseSceneObjects(root) {
 function releaseArena() {
   if (!G.scene) return;
   G.scene.remove(G.camera);
+  G.map?.glassProbe?.dispose();
   releaseSceneObjects(G.scene);
   G.renderer.renderLists.dispose();
   G.scene = null;
@@ -5223,8 +5224,6 @@ function startMatch(mapId, modeId = 'tdm') {
   releaseArena();
   G.colliders = [];
   G.scene = new THREE.Scene();
-  G.scene.add(G.camera);
-
   G.map = MAPS[mapId](G.scene, G.colliders);
   Graphics.groundShadows(G.scene, G.map.bounds);
   Graphics.batchScenery(G.scene);
@@ -5246,6 +5245,8 @@ function startMatch(mapId, modeId = 'tdm') {
   G.scene.fog.far = Math.max(95, G.scene.fog.far * .8);
   G.scene.add(new THREE.HemisphereLight(G.map.hemi.sky, G.map.hemi.ground, G.map.hemi.intensity * .92));
 
+  if (mapId === 'tsartaverns') G.map.glassProbe = Graphics.streetGlass(G.scene,G.renderer);
+  G.scene.add(G.camera);
   G.graph = buildNavGraph(G.map.waypointSeeds, G.colliders);
   initFxPools(G.scene);
   initGrenadePreview(G.scene);
