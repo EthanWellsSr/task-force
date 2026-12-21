@@ -151,9 +151,41 @@ function finishTexture(kind) {
   }
   const texture = surfaceGrain.clone();
   texture.image = { data:new Uint8Array(pixels.buffer), width, height };
+  texture.anisotropy = 4;
   texture.needsUpdate = true;
   finishes.set(kind, texture);
   return texture;
+}
+
+// Derive a tangent-space normal tile once per finish. Wrap samples at both
+// edges so light crosses repeated panels without a border discontinuity.
+const reliefMaps = new Map();
+function reliefTexture(kind) {
+  if (reliefMaps.has(kind)) return reliefMaps.get(kind);
+  const diffuse = finishTexture(kind);
+  const {width:w,height:h,data} = diffuse.image;
+  const pixels = new Uint8Array(data.length);
+  const strength = {grass:.002,sand:.002,siding:.003,boards:.0025,
+    plywood:.002,concrete:.0025,corrugated:.001}[kind] || .004;
+  for (let y=0;y<h;y++) {
+    const prev = ((y+h-1)%h)*w, next = ((y+1)%h)*w;
+    for (let x=0;x<w;x++) {
+      const i = (y*w+x)*4;
+      let dx = (data[(y*w+(x+w-1)%w)*4]-data[(y*w+(x+1)%w)*4])*strength;
+      const dy = (data[(prev+x)*4]-data[(next+x)*4])*strength;
+      if (kind === 'corrugated') dx -= .47*Math.cos(x*Math.PI/8);
+      const scale = 127/Math.hypot(dx,dy,1);
+      pixels[i] = Math.round(127.5+dx*scale);
+      pixels[i+1] = Math.round(127.5+dy*scale);
+      pixels[i+2] = Math.round(127.5+scale);
+      pixels[i+3] = 255;
+    }
+  }
+  const normal = diffuse.clone();
+  normal.image = {data:pixels,width:w,height:h};
+  normal.needsUpdate = true;
+  reliefMaps.set(kind,normal);
+  return normal;
 }
 
 // Project each face in world units so adjacent segments join without seams.
@@ -175,7 +207,15 @@ class MapKit {
     this._mats = {};
   }
   finish(kind, ...colors) {
-    for (const color of colors) this.mat(color).map = finishTexture(kind);
+    const metal = kind === 'corrugated';
+    const gloss = metal ? 0x383a3c : kind === 'siding' ? 0x161616 : 0x070706;
+    for (const color of colors) {
+      this._mats[color] = new THREE.MeshPhongMaterial({
+        color:new THREE.Color(color).multiplyScalar(1.1),
+        map:finishTexture(kind), normalMap:reliefTexture(kind),
+        shininess:metal ? 36 : 12, specular:gloss,
+      });
+    }
   }
   mat(color) {
     if (!this._mats[color]) {

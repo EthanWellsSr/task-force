@@ -165,7 +165,8 @@ const Graphics = (() => {
     for (const mesh of scene.children) {
       if (!mesh.isMesh || mesh.isInstancedMesh || mesh.children.length || mesh.name) continue;
       const { geometry, material, position } = mesh;
-      if (geometry.type !== 'BoxGeometry' || !geometry.index || !material.isMeshLambertMaterial ||
+      if (geometry.type !== 'BoxGeometry' || !geometry.index ||
+          !(material.isMeshLambertMaterial || material.isMeshPhongMaterial) ||
           material.aoMap || material.transparent || material.vertexColors || !material.map) continue;
       const { width, depth } = geometry.parameters;
       if (Math.max(width, depth) > 24) continue;
