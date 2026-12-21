@@ -113,6 +113,20 @@ function finishTexture(kind) {
           value = 222 + grain * .48 + (y % 16) * 2;
           if (y % 16 === 0) value -= 66;
           break;
+        case 'oak': {
+          const plank = Math.floor(x/16);
+          const crosscut = (y+plank*83)%256;
+          const vein = x*2.5+Math.sin(y*Math.PI/64+plank)+grain*.02;
+          value = 206 + grain*.48 + Math.sin(plank*17)*20 + Math.sin(vein)*13;
+          if (x%16===0 || crosscut===0) value *= .49;
+          if (x%16===1) value += 20;
+          break;
+        }
+        case 'tile':
+          value = 229 + grain*.36;
+          if ((Math.floor(x/32)+Math.floor(y/32))%2) value *= .76;
+          if (x%32===0 || y%32===0) value = 142;
+          break;
         case 'boards': {
           const board = Math.floor(x/16);
           const bend = Math.sin(y*Math.PI/64+board)*.65;
@@ -550,6 +564,9 @@ function buildTsarTaverns(scene, colliders) {
   k.finish('siding', YELLOW, TEAL, PINK);
   k.finish('grass', LAWN);
   k.finish('boards', wood);
+  const fC = 0xba8757;
+  k.finish('oak',fC,0x7a6248,0x9a7a55);
+  k.finish('tile',0xc4b69e);
   k.finish('concrete', SIDEWALK, CONCRETE);
   // ---- ground: desert beyond, lawn inside
   k.box(0, -0.55, 0, 1200, 1, 1200, DESERT, nsf); // extends past the nuke-cutscene fog so the map isn't a floating square
@@ -645,6 +662,7 @@ function buildTsarTaverns(scene, colliders) {
   }
   function house(s, wallC, innerC, roofC) {
     const t = xform(s);
+    const wallStart = scene.children.length;
     // ---- ground floor shell
     t.wall('z', -9, 3, -9.5, H1, T, wallC, [
       { a: -1.4, b: -0.2, top: 2.2 },                   // front door
@@ -673,8 +691,31 @@ function buildTsarTaverns(scene, colliders) {
     // the "climb in through the main window" route (vault zone)
     t.wall('x', -18.15, -9.35, 3, H2, T, wallC, [{ a: -14.4, b: -12.8, bottom: 0.45, top: 2.05 }], H1);
     t.wall('x', -18, -14.0, -5.5, H2, T, innerC, [{ a: -16.4, b: -15.2, top: 2.2 }], H1); // bedroom
+    // Skin the inside face of each exterior wall segment. Reusing the cuts
+    // preserves the exact door, window and stair clearances on both floors.
+    const plaster = s>0 ? 0xe0d5bf : 0xc3d4cf;
+    const segments = scene.children.slice(wallStart);
+    for (const wall of segments) {
+      if (wall.material !== k.mat(wallC)) continue;
+      const {width:w,height:h,depth:d} = wall.geometry.parameters;
+      const {x,y,z} = wall.position;
+      const alongX = d === T;
+      const nx = alongX ? 0 : Math.sign(-13.75*s-x);
+      const nz = alongX ? Math.sign(-3*s-z) : 0;
+      const skin = (cy,height,offset,thickness,tint) =>
+        k.box(x+nx*offset,cy,z+nz*offset,alongX?w:thickness,height,alongX?thickness:d,tint,nsf);
+      skin(y,h,.155,.014,plaster);
+      const bottom = y-h/2;
+      if (Math.abs(bottom)<.001 || Math.abs(bottom-H1)<.001)
+        skin(bottom+.081,.154,.18,.04,0x7e5d41);
+    }
+    t.box(-11.55,.006,-3,3.9,.012,11.96,fC,nsf);
+    t.box(-15.75,.006,-3,4.5,.012,11.96,0xc4b69e,nsf);
+    t.box(-13.75,.006,5.2,8.45,.012,4.4,CONCRETE,nsf);
+    t.box(-13.75,2.642,-2.2,8.45,.016,10.4,TRIM,nsf);
+    t.box(-16,2.642,-8.2,4,.016,1.6,TRIM,nsf);
+    t.box(-13.75,5.19,-3,8.45,.02,12,TRIM,nsf);
     // ---- upstairs floor slab, hole over the staircase
-    const fC = 0x6e5637;
     t.box(-13.75, H1 - 0.075, -2.2, 8.5, 0.15, 10.4, fC);
     t.box(-16.0, H1 - 0.075, -8.2, 4.0, 0.15, 1.6, fC);
     t.box(-11.85, H1 + 0.42, -7.35, 4.7, 0.85, 0.1, innerC); // rail at the hole
