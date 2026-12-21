@@ -6726,12 +6726,22 @@ function updateCameraAndViewmodel(dt) {
     // (mag 0), leaving the empty throwing hand until it's retrieved
     if (vmGun.userData.axeBody) vmGun.userData.axeBody.visible = curW().mag > 0;
     const target = new THREE.Vector3().lerpVectors(VM_POS.hip, vmGun.userData.adsPos || VM_POS.ads, player.adsAmt);
-    if (player.speedNow > 0.5 && player.onGround) {
-      bobPhase += dt * (player.sprinting ? 11 : 8);
-      const bobAmt = (player.sprinting ? 0.02 : 0.011) * (1 - player.adsAmt * 0.9);
-      target.x += Math.sin(bobPhase) * bobAmt;
-      target.y += Math.abs(Math.cos(bobPhase)) * bobAmt;
-    }
+    // Ease into the carry pose and follow the same cadence as footsteps.
+    // Suppress inertia at the sights and clear the barrel immediately on fire.
+    const motion = vmGun.userData;
+    const moving = player.onGround && !player.vault ? Math.min(1,player.speedNow/3) : 0;
+    const blend = 1-Math.exp(-dt*16);
+    motion.walk = THREE.MathUtils.lerp(motion.walk || 0,moving,blend);
+    motion.run = THREE.MathUtils.lerp(motion.run || 0,player.sprinting ? 1 : 0,blend);
+    if (firing || player.reloadT > 0) motion.run = 0;
+    const carry = motion.run*(1-player.adsAmt);
+    const stride = motion.walk*(1-player.adsAmt);
+    bobPhase += dt*Math.PI/THREE.MathUtils.lerp(.50,.33,carry)*motion.walk;
+    const swing = Math.sin(bobPhase)*stride;
+    const step = Math.cos(2*bobPhase)*stride;
+    target.x += swing*(.011+.014*carry);
+    target.y += step*(.006+.008*carry);
+    target.z += carry*.043;
     vmKick = Math.max(0, vmKick - dt * 7);
     target.z += vmKick * 0.05;
     // Prone hip fire pulls the gun in; the ground clamp below (not a fixed
@@ -6892,12 +6902,12 @@ function updateCameraAndViewmodel(dt) {
     vmGun.position.lerp(target, Math.min(1, dt * 16));
     // pump yank tips the muzzle up a touch (bolt pOut skips it — the
     // gun holds still while only the hand works the handle)
-    vmGun.rotation.x = vmKick * 0.09 + (player.sprinting ? -0.5 : 0) - dip * 0.25 + rTilt * 0.12 - rRack * 0.08 + (boltMode ? 0 : pOut * 0.05);
-    vmGun.rotation.y = player.sprinting ? 0.4 : 0;
+    vmGun.rotation.x = vmKick * 0.09 - carry*.42 + step*.009 - dip * 0.25 + rTilt * 0.12 - rRack * 0.08 + (boltMode ? 0 : pOut * 0.05);
+    vmGun.rotation.y = carry*.46 + swing*.012;
     // roll is negative (top-to-the-right) so the magwell swings toward
     // the camera instead of hiding behind the receiver; bolt work rolls
     // positive so the right-side handle comes up into view
-    vmGun.rotation.z = dip * 0.5 - rTilt * 0.42 + bReach * 0.18 + (isAk ? rRack * 0.18 : 0);
+    vmGun.rotation.z = carry*.24 + swing*.028 + dip * 0.5 - rTilt * 0.42 + bReach * 0.18 + (isAk ? rRack * 0.18 : 0);
     // The logical weapon switches immediately. Release its predecessor as
     // soon as it drops out of sight, then settle the new grip before firing.
     if (holstering) {
