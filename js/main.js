@@ -1421,7 +1421,7 @@ function buildViewModel(w, switching = false) {
   // any angle. Built after camoOn clears so skin/sleeve never remap;
   // Glove and sleeve shapes use a broader radius than hard surfaces.
   const cloth = color => new THREE.MeshLambertMaterial({ color, map:surfaceGrain });
-  const glove = 0x282c2d, fabric = 0x42443e, sleeve = 0x465442;
+  const glove = 0x282c2d, fabric = 0x42443e;
   const arm = (hy, hz, style, side, foreYaw, forePitch) => {
     const a = new THREE.Group();
     a.position.set(style === 'grip' ? side * 0.006 : 0, hy, hz);
@@ -1446,21 +1446,31 @@ function buildViewModel(w, switching = false) {
     wrist.position.set(side * 0.004, -0.01, style === 'grip' ? 0.03 : 0.046);
     wrist.rotation.set(forePitch, foreYaw, side * -0.12);
     a.add(wrist);
-    const seg = (wd, hh, dd, c, pz) => {                    // origin at the segment's front face
-      const geo = Graphics.bevel(wd, hh, dd, 0.37);
-      geo.translate(0, 0, dd / 2 + pz);
-      const m = new THREE.Mesh(geo, cloth(c));
-      wrist.add(m);
-      return m;
-    };
-    seg(0.042, 0.042, 0.034, fabric, -0.01);                  // glove cuff
-    seg(0.066, 0.062, 0.05, sleeve, 0.02);                  // rolled jacket cuff
-    seg(0.067, 0.063, 0.014, glove, 0.043);
-    seg(0.076, 0.072, 0.5, sleeve, 0.064);                  // forearm sleeve (runs off-frame)
-    for (let i = 0; i < 4; i++) {
-      const fold = seg(0.081, 0.078, 0.04, 0x414d3c, 0.09 + i * 0.058);
-      fold.rotation.z = i * 0.21;
+    // A single continuous sleeve from the closure band to the elbow. Vary
+    // fold depth around the arm instead of drawing rigid rings at the wrist.
+    const profile = [[.022,-.018],[.027,.014],[.034,.019],[.035,.052],
+      [.031,.062],[.042,.071],[.045,.087],[.038,.106],[.046,.119],
+      [.04,.139],[.044,.172],[.049,.201],[.043,.217],[.048,.255],
+      [.051,.302],[.05,.352],[.053,.55]];
+    const geo = new THREE.LatheGeometry(profile.map(([r,z]) => new THREE.Vector2(r,z)),18);
+    const {position,uv} = geo.attributes;
+    for (let i=0;i<position.count;i++) {
+      const a = uv.getX(i)*Math.PI*2;
+      const z = position.getY(i);
+      const fold = z>.065 ? Math.sin(a*2+z*37)*.009+Math.cos(a+z*52)*.007 : 0;
+      position.setXYZ(i,position.getX(i)*(1+fold*4),z+fold,position.getZ(i)*.93);
+      uv.setXY(i,.035+.82*uv.getX(i),.04+z*1.68);
     }
+    geo.computeVertexNormals();
+    geo.rotateX(Math.PI/2);
+    const jacket = new THREE.Mesh(geo,new THREE.MeshLambertMaterial({
+      color:0x69785a,map:soldierMaterial.map,
+    }));
+    wrist.add(jacket);
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(.036,.036,.023,18),cloth(glove));
+    band.rotation.x = Math.PI/2;
+    band.position.z = .038;
+    wrist.add(band);
     g.add(a);
     return a;
   };
