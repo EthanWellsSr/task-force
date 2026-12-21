@@ -703,78 +703,64 @@ const UI = {
   renderSpawnScreen(deathInfo) {
     this.renderControlHints();
     this.$('btnSpawnBack').classList.toggle('hidden', !MAIN.canReturnToMapSelect());
+    this.$('deathInfo').classList.toggle('hidden', !deathInfo);
+    this.$('killedByText').textContent = deathInfo || '';
+    this.$('spawnTitle').textContent = deathInfo ? 'CHANGE LOADOUT' : 'CHOOSE LOADOUT';
+    const { mapId, mode } = MAIN.matchInfo();
+    this.$('spawnLocation').textContent = [MAP_NAMES[mapId], mode.name].filter(Boolean).join(' / ');
+    this.$('spawnBackdrop').className = mapId + '-art';
     const wrap = this.$('spawnClasses');
-    wrap.innerHTML = '';
-    this.classes.forEach((c, i) => {
-      const div = document.createElement('div');
-      div.className = 'spawn-class' + (i === this.selectedClass ? ' active' : '');
-      const perkNames = c.perks.map(id => { const p = perkById(id); return p ? p.name : id; }).join(' / ');
-      // #16a: equipment line — lethal + tactical picks (skip NONE slots)
-      const eq = [c.lethal, c.tactical].filter(k => k && k !== 'none' && THROWABLES[k])
-        .map(k => THROWABLES[k].name).join(' / ') || 'NO EQUIPMENT';
-      const camos = this.classCamoLine(c) || 'NO CAMO';
-      const streaks = this.classStreakLine(c) || 'NO STREAKS';
-      div.innerHTML = `<div class="sc-name">${c.name}</div>
-        <div class="sc-weap">${WEAPONS[c.primary].name} + ${WEAPONS[c.secondary].name}</div>
-        <div class="sc-perks">${perkNames}</div>
-        <div class="sc-perks">${eq}</div>
-        <div class="sc-streaks">${streaks}</div>
-        <div class="sc-camos">${camos}</div>`;
-      div.onclick = () => { AudioSys.uiClick(); this.selectedClass = i; this.renderSpawnScreen(deathInfo); };
-      wrap.appendChild(div);
-    });
-    this.renderDaringDavidCard(wrap, deathInfo);
-    const di = this.$('deathInfo');
-    if (deathInfo) {
-      di.classList.remove('hidden');
-      this.$('killedByText').textContent = deathInfo;
-      this.$('spawnTitle').textContent = 'CHANGE LOADOUT?';
-    } else {
-      di.classList.add('hidden');
-      this.$('spawnTitle').textContent = 'CHOOSE YOUR LOADOUT';
-    }
-  },
-
-  // Daring David reward card on the class-select screen (class 5). Locked: shows
-  // what's needed to unlock it + map progress. Unlocked: a normal, selectable
-  // loadout card. Lines are built by hand (never via classStreakLine, which
-  // sanitizes) so the shared preset constant is never mutated.
-  renderDaringDavidCard(wrap, deathInfo) {
-    const dd = DARING_DAVID;
+    wrap.replaceChildren();
     const unlocked = Profile.daringDavidUnlocked();
-    if (this.selectedClass === DARING_DAVID_INDEX && !unlocked) this.selectedClass = 0;
-    const div = document.createElement('div');
-    div.className = 'spawn-class daring'
-      + (this.selectedClass === DARING_DAVID_INDEX ? ' active' : '')
-      + (unlocked ? '' : ' locked');
-    if (unlocked) {
-      const perkNames = dd.perks.map(id => { const p = perkById(id); return p ? p.name : id; }).join(' / ');
-      const eq = [dd.lethal, dd.tactical].filter(k => k && k !== 'none' && THROWABLES[k])
-        .map(k => THROWABLES[k].name).join(' / ') || 'NO EQUIPMENT';
-      const streaks = dd.killstreaks.map(id => (KILLSTREAKS[id] && KILLSTREAKS[id].name) || id).join(' / ');
-      const camoParts = [];
-      for (const [slot, tag] of [['primary', 'P'], ['secondary', 'S']]) {
-        const cid = (dd.attachments[slot] || []).find(id => ATTACHMENTS[id] && ATTACHMENTS[id].slot === 'camo');
-        if (cid) camoParts.push(tag + ': ' + ATTACHMENTS[cid].name);
+    if (!unlocked && this.selectedClass === DARING_DAVID_INDEX) this.selectedClass = 0;
+    const choices = [...this.classes, DARING_DAVID];
+    const list = document.createElement('div');
+    const detail = document.createElement('dl');
+    detail.setAttribute('aria-live', 'polite');
+    wrap.append(list, detail);
+
+    const select = index => {
+      this.selectedClass = index;
+      Array.from(list.children).forEach((button, i) => button.setAttribute('aria-pressed', i === index));
+      const c = choices[index];
+      // The fixed reward preset bypasses normal class unlocks and sanitization.
+      const equipment = [c.lethal, c.tactical].filter(k => k && k !== 'none' && THROWABLES[k]);
+      const rows = [
+        ['Primary', WEAPONS[c.primary].name],
+        ['Secondary', WEAPONS[c.secondary].name],
+        ['Perks', c.perks.map(id => perkById(id)?.name || id).join(' / ')],
+        ['Equipment', equipment.map(k => THROWABLES[k].name).join(' / ')],
+        ['Killstreaks', c.killstreaks.map(k => KILLSTREAKS[k]?.name || k).join(' / ')],
+        ['Camo', this.classCamoLine(c)],
+      ];
+      detail.replaceChildren();
+      for (const [label, value] of rows) {
+        const term = document.createElement('dt');
+        term.textContent = label;
+        const desc = document.createElement('dd');
+        desc.textContent = value || 'None';
+        detail.append(term, desc);
       }
-      const camos = camoParts.join(' / ') || 'NO CAMO';
-      div.innerHTML = `<div class="sc-name">${dd.name}<span class="sc-reward">REWARD</span></div>
-        <div class="sc-weap">${WEAPONS[dd.primary].name} + ${WEAPONS[dd.secondary].name}</div>
-        <div class="sc-perks">${perkNames}</div>
-        <div class="sc-perks">${eq}</div>
-        <div class="sc-streaks">${streaks}</div>
-        <div class="sc-camos">${camos}</div>`;
-      div.onclick = () => { AudioSys.uiClick(); this.selectedClass = DARING_DAVID_INDEX; this.renderSpawnScreen(deathInfo); };
-    } else {
-      const pr = Profile.daringDavidProgress();
-      const remaining = pr.missing.length
-        ? '  ·  Remaining: ' + pr.missing.map(m => MAP_NAMES[m] || m.toUpperCase()).join(', ')
-        : '';
-      div.innerHTML = `<div class="sc-name">${dd.name}<span class="sc-lock-tag">LOCKED</span></div>
-        <div class="sc-unlock">${dd.unlockDesc}</div>
-        <div class="sc-progress">${pr.got} / ${pr.total} maps nuked${remaining}</div>`;
-    }
-    wrap.appendChild(div);
+    };
+    choices.forEach((c, i) => {
+      const button = document.createElement('button');
+      button.className = 'spawn-class';
+      const title = document.createElement('strong');
+      title.textContent = c.name;
+      const subtitle = document.createElement('span');
+      subtitle.textContent = WEAPONS[c.primary].name + ' / ' + WEAPONS[c.secondary].name;
+      if (i === DARING_DAVID_INDEX && !unlocked) {
+        const progress = Profile.daringDavidProgress();
+        button.disabled = true;
+        title.textContent += '  ·  LOCKED';
+        subtitle.textContent = c.unlockDesc + ' (' + progress.got + '/' + progress.total + ')';
+        button.title = 'Remaining: ' + progress.missing.map(m => MAP_NAMES[m] || m).join(', ');
+      }
+      button.append(title, subtitle);
+      button.onclick = () => { AudioSys.uiClick(); select(i); };
+      list.append(button);
+    });
+    select(this.selectedClass);
   },
 
   setRespawnCountdown(t) {
