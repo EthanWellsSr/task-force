@@ -2137,13 +2137,46 @@ function buildChinooksRest(scene, colliders) {
   // ---- exterior dressing (#23k, all non-solid, beyond the caps):
   // burning-building silhouettes N + E with fire bands and smoke
   // columns, and a distant city-skyline band.
+  // Wind carries decorative plumes away from the wreck and over the walls.
+  // These do not participate in the tactical smoke visibility system.
+  const plumes = [];
+  const smokePixels = new Uint8Array(128 * 128 * 4);
+  const grain = surfaceGrain.image.data;
+  for (let i = 0; i < 128*128; i++) {
+    const x = i % 128, y = Math.floor(i/128);
+    const radius = Math.hypot(x - 64, y - 64)/64;
+    const n = (grain[4*(y*512+x)] - 225)/64;
+    const shade = 78 + n*42;
+    const opacity = Math.max(0, Math.min(1, (1-radius)*(1.4+n) - .1));
+    smokePixels.set([shade,shade-4,shade-8,opacity*255], i*4);
+  }
+  const smokeMap = new THREE.DataTexture(smokePixels,128,128,THREE.RGBAFormat);
+  smokeMap.magFilter = THREE.LinearFilter;
+  smokeMap.needsUpdate = true;
+  function plume(x,y,z,scale) {
+    for (let i = 0; i < 8; i++) {
+      const puff = new THREE.Sprite(new THREE.SpriteMaterial({
+        map:smokeMap, transparent:true, depthWrite:false,
+      }));
+      scene.add(puff);
+      plumes.push({ puff, x, y, z, scale, phase:i/8 });
+    }
+  }
+  function updateSmoke(time) {
+    for (const { puff, x, y, z, scale, phase } of plumes) {
+      const age = (time*.13 + phase) % 1;
+      const size = scale * (1.6 + age*4);
+      puff.position.set(x + scale*age*age*4, y + age*scale*7, z + age*scale*.8);
+      puff.scale.set(size,size,1);
+      puff.material.rotation = phase*13 + age;
+      puff.material.opacity = .65 * Math.min(1,age*10) * (1-age);
+    }
+  }
   function burningBuilding(x, z, w, h, d) {
     k.box(x, h / 2, z, w, h, d, 0x4a4038, nsf);            // charred shell
     k.box(x, h * 0.55, z, w * 0.7, h * 0.16, d + 0.1, 0xd86a20, nsf); // fire band
     k.box(x, h * 0.3, z, w + 0.1, h * 0.1, d * 0.7, 0xb04a18, nsf);
-    for (let i = 0; i < 3; i++)                            // smoke column
-      k.box(x + 0.4 * i, h + 1.2 + 2.2 * i, z - 0.3 * i,
-            1.6 + 1.1 * i, 2.0, 1.6 + 1.1 * i, i ? 0x5a564e : 0x46423c, nsf);
+    plume(x,h-.35,z,1.6);
   }
   burningBuilding(24, -4, 7, 8, 5);                        // beyond N wall
   burningBuilding(26, 8, 5, 6.5, 5);
@@ -2229,9 +2262,7 @@ function buildChinooksRest(scene, colliders) {
   k.box(6.0, 0.9, 4.9, 0.24, 1.4, 1.5, 0x3a4034, ns);      // torn bulkhead (cut face)
   k.box(1.8, 0.016, -0.2, 11, 0.02, 6.5, 0x3a3630, nsf);   // scorch decals
   k.box(7.2, 0.016, 4.9, 4.5, 0.02, 3.5, 0x443e36, nsf);
-  for (let i = 0; i < 3; i++)                              // wreck smoke wisps
-    k.box(3.9 + 0.5 * i, 3.4 + 1.9 * i, 0.6 + 0.4 * i,
-          1.1 + 0.8 * i, 1.6, 1.1 + 0.8 * i, i ? 0x6a665e : 0x54504a, nsf);
+  plume(3.9,2.74,.6,.95);
   k.car(-2.5, 4.4, 0x8a8478);                              // courtyard car hull
   k.box(-2.5, 0.02, 4.4, 2.6, 0.02, 5.0, 0x8a7a5e, nsf);   // ...dust apron
   k.box(7, 0.5, -3.5, 2, 1.0, 1.5, 0x9a8a70);              // rubble
@@ -2487,6 +2518,7 @@ function buildChinooksRest(scene, colliders) {
 
   return {
     name: "CHINOOK'S REST",
+    updateSmoke,
     bounds: { x: W, z: D },
     sun: { color: 0xffe2b0, intensity: 1.05, pos: [28, 42, 18] },
     hemi: { sky: 0xe8d4ac, ground: 0x9a7a50, intensity: 0.75 },

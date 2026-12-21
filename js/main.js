@@ -6862,6 +6862,7 @@ function loop() {
   if (G.scene) {
     if ((player.alive || G.state === 'dead') && G.state !== 'nukecine')
       updateCameraAndViewmodel(live ? dt : 0);
+    G.map?.updateSmoke?.(G.time);
     G.renderer.render(G.scene, G.camera);
   }
 }
