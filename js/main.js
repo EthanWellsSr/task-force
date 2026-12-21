@@ -1621,7 +1621,67 @@ function poseKnife(a, b, u) {
 // ============================================================
 const FX = { tracers: [], sparks: [], fires: [], smokes: [] };
 
+// Reuse one batch for the last 96 impacts. Cosmetic variation uses the
+// slot index so firing never changes the random sequence used for spread.
+function impactBatch(scene) {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 128;
+  const ctx = canvas.getContext('2d');
+  ctx.translate(64,64);
+  const soot = ctx.createRadialGradient(0,0,10,0,0,62);
+  soot.addColorStop(0,'rgba(22,16,12,.92)');
+  soot.addColorStop(1,'rgba(22,16,12,0)');
+  ctx.fillStyle = soot;
+  ctx.fillRect(-64,-64,128,128);
+  function chip(radius, color) {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    for (let i=0; i<22; i++) {
+      const a = Math.PI*i/11;
+      const r = radius*(1+.21*Math.sin(i*17));
+      ctx.lineTo(r*Math.cos(a),r*Math.sin(a));
+    }
+    ctx.closePath();
+    ctx.fill();
+  }
+  chip(23,'rgba(222,207,182,.7)');
+  chip(17,'#392d27');
+  chip(12,'#100e0c');
+  const batch = new THREE.InstancedMesh(new THREE.PlaneGeometry(),
+    new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(canvas),
+      transparent:true, depthWrite:false, polygonOffset:true, polygonOffsetFactor:-1,
+      polygonOffsetUnits:-2}),96);
+  batch.count = 0;
+  scene.add(batch);
+  const pose = new THREE.Object3D();
+  const normal = new THREE.Vector3(), forward = new THREE.Vector3(0,0,1);
+  let slot = 0;
+  return ({point,box}) => {
+    // Skip narrow trim and edge strikes so the plane never hangs over a corner.
+    const size = .085 + .024*Math.sin(slot*5);
+    normal.set(0,0,0);
+    for (const axis of ['x','y','z']) {
+      const low = point[axis]-box.min[axis], high = box.max[axis]-point[axis];
+      if (Math.min(low,high)<1e-5) {
+        if (normal.lengthSq()) return;
+        normal[axis] = low<high ? -1 : 1;
+      } else if (Math.min(low,high)<size*.7) return;
+    }
+    if (!normal.lengthSq()) return;
+    pose.position.copy(point).addScaledVector(normal,.002);
+    pose.quaternion.setFromUnitVectors(forward,normal);
+    pose.rotateZ(slot*2.4);
+    pose.scale.set(size,size,1);
+    pose.updateMatrix();
+    batch.setMatrixAt(slot,pose.matrix);
+    batch.count = Math.max(batch.count,slot+1);
+    batch.instanceMatrix.needsUpdate = true;
+    slot = (slot+1)%batch.instanceMatrix.count;
+  };
+}
+
 function initFxPools(scene) {
+  FX.mark = impactBatch(scene);
   FX.tracers = []; FX.sparks = []; FX.fires = []; FX.smokes = [];
   for (let i = 0; i < 30; i++) {
     const geo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
@@ -6591,7 +6651,10 @@ function firePlayerShot(w) {
         if (wasAlive && !v.bot.alive) { anyKill = true; killCount++; }
       } else protectedHit = true;
     }
-    if (victims.length === 0 && wall) fxSpark(end, false);
+    if (victims.length === 0 && wall) {
+      fxSpark(end, false);
+      FX.mark(wall);
+    }
   }
 
   if (anyHit) {
