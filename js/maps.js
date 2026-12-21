@@ -1924,27 +1924,75 @@ function buildDeadLease(scene, colliders) {
   k.wall('z', 5, D, 4, IH, 0.15, INNER, [{ a: 9.8, b: 11.2 }]);
 
   // ---- furniture / cover masses (coarse hulls, off the door lanes)
-  k.box(-10, 0.625, 0.2, 1.8, 1.25, 0.9, DESK);      // cubicle desk clusters
-  k.box(-9.4, 0.625, -2.0, 0.9, 1.25, 1.8, DESK);
-  k.box(-6, 0.625, 1.4, 1.8, 1.25, 0.9, DESK);
-  k.box(-5.2, 0.625, -1.6, 0.9, 1.25, 1.8, DESK);
-  // dead monitors on two cubicle desks (#23g): they extend the cover
-  // silhouette above eye height, so they are SOLID, not decals
-  k.box(-10.2, 1.45, 0.3, 0.5, 0.4, 0.35, 0x2e2f33);
-  k.box(-5.9, 1.45, 1.3, 0.5, 0.4, 0.35, 0x2e2f33);
+  // Retain the solid cover volumes. Recessed fronts, pedestals and trim
+  // share a single batch, including the two old CRT workstations.
+  const furniture = [];
+  function desk(x,z,w,d,h=1.1) {
+    k.box(x,h/2,z,w,h,d,0x292728);
+    furniture.push({x,z,w,d,h});
+  }
+  desk(-10,.2,1.8,.9,1.25);
+  desk(-9.4,-2,.9,1.8,1.25);
+  desk(-6,1.4,1.8,.9,1.25);
+  desk(-5.2,-1.6,.9,1.8,1.25);
+  const monitors = [[-10.2,.3],[-5.9,1.3]];
+  for (const [x,z] of monitors) k.box(x,1.45,z,.5,.4,.35,0x464441);
   // decal-only dressing: scattered paper, wall stain, office clock
   k.box(-8.2, 0.015, 0.9, 0.8, 0.01, 0.6, 0xd8d4c8, nsf);
   k.box(-3.2, 0.015, 7.6, 0.7, 0.01, 0.9, 0xd8d4c8, nsf);
   k.box(2.2, 0.015, 9.0, 0.6, 0.01, 0.5, 0xd8d4c8, nsf);
   k.box(-12.92, 2.1, 0.4, 0.03, 1.1, 1.6, 0x8a857a, ns);   // cubicle wall stain
   k.box(3.92, 2.3, 0.2, 0.03, 0.5, 0.5, 0xe8e2d4, ns);     // lobby clock square
-  k.box(0.8, 0.55, -2.6, 2.4, 1.1, 1.0, DESK);       // lobby reception desk
+  desk(.8,-2.6,2.4,1);
   k.box(5.8, 0.95, -1.4, 2.4, 1.9, 0.45, LOCKER);    // staggered locker rows
   k.box(8.2, 0.95, 0.6, 2.4, 1.9, 0.45, LOCKER);
-  k.box(-11, 0.55, 10.8, 2.4, 1.1, 1.0, DESK);       // office A desks
-  k.box(-7, 0.55, 6.3, 1.0, 1.1, 2.2, DESK);
-  k.box(-1.5, 0.55, 11.2, 2.6, 1.1, 0.9, DESK);      // office B desks
-  k.box(1.8, 0.55, 6.4, 1.1, 1.1, 2.0, DESK);
+  desk(-11,10.8,2.4,1);
+  desk(-7,6.3,1,2.2);
+  desk(-1.5,11.2,2.6,.9);
+  desk(1.8,6.4,1.1,2);
+  k.trim(scene, add => {
+    for (const {x,z,w,d,h} of furniture) {
+      const length = Math.max(w,d), depth = Math.min(w,d);
+      const panel = (u,y,v,a,b,c,color) => w>d
+        ? add(x+u,y,z+v,a,b,c,color)
+        : add(x+v,y,z+u,c,b,a,color);
+      panel(0,h-.035,0,length+.06,.08,depth+.06,DESK);
+      panel(0,h-.091,0,length+.03,.032,depth+.03,0xbf9969);
+      for (const side of [-1,1]) {
+        const edge = side*depth/2;
+        panel(side*length/2,h*.47,0,.038,h-.13,depth+.02,0x827663);
+        panel(0,h-.21,edge,length-.03,.18,.022,0x614939);
+        const u = side*(length/2-.32);
+        for (let i=0;i<3;i++) {
+          const step = (h-.38)/3, y = .06+step*(i+.5);
+          panel(u,y,edge,.56,step-.017,.04,0x79776e);
+          panel(u,y+.04,edge+side*.031,.2,.036,.035,0x272827);
+          panel(u,y+.055,edge+side*.05,.2,.012,.01,0xb2ab98);
+        }
+      }
+      panel(.56,h+.012,-.12,.35,.009,.26,0xb4aa91);
+      for (let i=0;i<5;i++) panel(.56,h+.018,-.19+i*.026,.26,.004,.007,0x665d51);
+    }
+    for (const [x,z] of monitors) {
+      add(x,1.46,z+.18,.515,.39,.035,0xb8b09a);
+      add(x,1.475,z+.20,.445,.31,.014,0x222323);
+      add(x,1.475,z+.21,.417,.285,.012,0x223439);
+      add(x+.19,1.296,z+.202,.019,.009,.01,0xc28c27);
+      for (const side of [-1,1]) {
+        for (let i=0;i<10;i++) add(x+side*.252,1.555,z-.13+i*.024,.008,.118,.011,0x18191a);
+      }
+      add(x,1.36,z-.18,.25,.11,.015,0x242320);
+      add(x,1.36,z-.19,.16,.072,.01,0x978c77);
+    }
+    for (const [x,z] of [[5.8,-1.4],[8.2,.6]]) {
+      for (const side of [-1,1]) for (let i=0;i<5;i++) {
+        const u=x+(i-2)*.48, v=z+side*.25;
+        add(u,.96,v,.463,1.78,.045,0x566661);
+        add(u+.15,1,v+side*.032,.038,.21,.028,0x202726);
+        for (let j=0;j<4;j++) add(u,1.52+j*.052,v+side*.026,.27,.022,.012,0x262c2a);
+      }
+    }
+  });
   k.box(6.6, 0.8, 10.9, 2.2, 1.6, 1.4, CRATE);       // storage masses
   k.crate(8.6, 7.2, 1.2, CRATE);
   k.barrel(5, 6.2);
