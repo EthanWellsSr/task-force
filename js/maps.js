@@ -113,6 +113,15 @@ function finishTexture(kind) {
           value = 222 + grain * .48 + (y % 16) * 2;
           if (y % 16 === 0) value -= 66;
           break;
+        case 'boards': {
+          const board = Math.floor(x/16);
+          const bend = Math.sin(y*Math.PI/64+board)*.65;
+          value += 17*Math.sin(board*7) + 12*Math.sin(x*2.1+bend);
+          if (x%16 === 0) value *= .32;
+          if (x%16 === 1) value *= .7;
+          if (y > height-24) value *= .75 + .25*(height-y)/24;
+          break;
+        }
         case 'plywood': {
           const wave = Math.sin(y * Math.PI / 128) + Math.sin(y * Math.PI / 32) * .3;
           value += 14 * Math.sin(x * Math.PI / 4 + wave * 3);
@@ -412,6 +421,7 @@ function buildTsarTaverns(scene, colliders) {
 
   k.finish('siding', YELLOW, TEAL, PINK);
   k.finish('grass', LAWN);
+  k.finish('boards', wood);
   k.finish('concrete', SIDEWALK, CONCRETE);
   // ---- ground: desert beyond, lawn inside
   k.box(0, -0.55, 0, 1200, 1, 1200, DESERT, nsf); // extends past the nuke-cutscene fog so the map isn't a floating square
@@ -631,6 +641,28 @@ function buildTsarTaverns(scene, colliders) {
     }
     k.blocker(x, 1.0, z, 2.0, 2.1, 3.7);
   })(-22.6, 0.6);
+  // Derive runs from the cut wall segments so the braces stop at each gate.
+  k.trim(scene, add => {
+    for (const wall of scene.children) {
+      if (wall.material !== k.mat(wood)) continue;
+      const { width:w, height:h, depth:d } = wall.geometry.parameters;
+      if (Math.min(w,d) !== T) continue;
+      const {x,z} = wall.position;
+      const length = Math.max(w,d);
+      const panel = (u,y,v,a,b,c,tint) => w>d
+        ? add(x+u,y,z+v,a,b,c,tint)
+        : add(x+v,y,z+u,c,b,a,tint);
+      for (const y of [.39,h-.39]) panel(0,y,0,length,.115,T+.07,0x6b5036);
+      panel(0,h,0,length,.07,T+.06,0xa07f52);
+      const posts = Math.ceil(length/2.8);
+      for (let i=0;i<=posts;i++) {
+        const u = (i/posts-.5)*(length-.15);
+        panel(u,h/2,0,.15,h+.12,T+.12,0x65482e);
+        panel(u,h+.076,0,.19,.065,T+.15,0x97754b);
+        for (const y of [.39,h-.39]) panel(u,y,0,.038,.038,T+.14,0x38342e);
+      }
+    }
+  });
   // ---- west dead end: pink house, closed, with the lone car in front
   k.box(0, 2.5, -17.4, 15, 5.0, 4.8, PINK);
   k.box(0, 5.14, -17.4, 16.4, 0.28, 5.8, 0x6a6660);
