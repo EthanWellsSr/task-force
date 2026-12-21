@@ -1781,11 +1781,16 @@ function buildMinimapBg() {
   mmBg = document.createElement('canvas');
   mmBg.width = mmBg.height = 150;
   const c = mmBg.getContext('2d');
-  c.fillStyle = 'rgba(20,26,16,0.9)';
+  c.fillStyle = 'rgba(9,19,29,0.88)';
   c.fillRect(0, 0, 150, 150);
   const half = Math.max(G.map.bounds.x, G.map.bounds.z) + 1;
   mmScale = 150 / (half * 2);
-  c.fillStyle = 'rgba(200,200,190,0.45)';
+  c.fillStyle = 'rgba(150,200,225,0.12)';
+  for (let i = 15; i < 150; i += 15) {
+    c.fillRect(i, 0, 1, 150);
+    c.fillRect(0, i, 150, 1);
+  }
+  c.fillStyle = 'rgba(178,206,220,0.55)';
   // one path for all prints: overlapping colliders (the bus hull slabs) must
   // not stack alpha into a darker blotch
   c.beginPath();
@@ -1825,11 +1830,14 @@ function drawMinimap() {
     if (!b.alive) continue;
     const [x, y] = toMap(b.pos.x, b.pos.z);
     if (b.team === player.team) {
-      mmCtx.fillStyle = '#5aa0e0';
+      mmCtx.fillStyle = '#67caff';
       mmCtx.beginPath(); mmCtx.arc(x, y, 2.5, 0, 7); mmCtx.fill();
     } else if (uav || G.time - b.lastShotTime < 1.8 || G.time < b.pingedUntil) { // P51: snapshot mark, live-tracking
-      mmCtx.fillStyle = '#e05a4a';
-      mmCtx.beginPath(); mmCtx.arc(x, y, 2.5, 0, 7); mmCtx.fill();
+      mmCtx.fillStyle = '#ff705c';
+      mmCtx.beginPath();
+      mmCtx.moveTo(x, y - 4); mmCtx.lineTo(x + 4, y);
+      mmCtx.lineTo(x, y + 4); mmCtx.lineTo(x - 4, y);
+      mmCtx.closePath(); mmCtx.fill();
     }
   }
   // friendly care packages: a gold crate marker at the drop point so you can
@@ -1851,11 +1859,21 @@ function drawMinimap() {
     const [x, y] = toMap(player.pos.x, player.pos.z);
     mmCtx.save();
     mmCtx.translate(x, y);
-    mmCtx.rotate(-player.yaw + Math.PI);
+    // Map +Z points down. At yaw zero the camera looks up the map (-Z).
+    mmCtx.rotate(-player.yaw);
+    const halfFov = Math.atan(Math.tan(G.camera.fov * Math.PI / 360) * G.camera.aspect);
+    mmCtx.fillStyle = 'rgba(255,246,216,0.16)';
+    mmCtx.beginPath();
+    mmCtx.moveTo(0, 0);
+    mmCtx.arc(0, 0, 26, -Math.PI / 2 - halfFov, -Math.PI / 2 + halfFov);
+    mmCtx.fill();
     mmCtx.fillStyle = '#ffffff';
     mmCtx.beginPath();
-    mmCtx.moveTo(0, -5); mmCtx.lineTo(3.5, 4); mmCtx.lineTo(-3.5, 4);
-    mmCtx.closePath(); mmCtx.fill();
+    mmCtx.moveTo(0, -7); mmCtx.lineTo(5, 5);
+    mmCtx.lineTo(0, 3); mmCtx.lineTo(-5, 5);
+    mmCtx.closePath();
+    mmCtx.lineWidth = 2; mmCtx.strokeStyle = '#101820';
+    mmCtx.stroke(); mmCtx.fill();
     mmCtx.restore();
   }
 }
