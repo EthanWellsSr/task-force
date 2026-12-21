@@ -189,6 +189,23 @@ class MapKit {
   }
   crate(cx, cz, size = 1.2, color = 0x7a6a4a) {
     this.box(cx, size / 2, cz, size, size, size, color);
+    this.trim(this.scene, add => {
+      const h = size / 2, rail = size * .085;
+      const wood = 0xa4855e, strap = 0x3e403a;
+      for (const side of [-1,1]) {
+        for (const y of [rail/2, size-rail/2]) {
+          add(cx, y, cz+side*h, size, rail, .041, wood);
+          add(cx+side*h, y, cz, .041, rail, size, wood);
+        }
+        for (const sign of [-1,1]) {
+          add(cx+side*(h-rail/2), h, cz+sign*h, rail, size, .04, wood);
+          add(cx+side*h, h, cz+sign*(h-rail/2), .04, size, rail, wood);
+          add(cx+side*h*.56, h, cz+sign*h, .05, size, .052, strap);
+          add(cx+side*h, h, cz+sign*h*.56, .052, size, .05, strap);
+        }
+        add(cx+side*h*.56, size, cz, .05, .022, size, strap);
+      }
+    });
   }
   beam(ax, ay, az, bx, by, bz, thick, color, opts = {}) {
     const a = new THREE.Vector3(ax, ay, az);
@@ -246,8 +263,23 @@ class MapKit {
     }
   }
   barrel(cx, cz, color = 0x8a4a35) {
-    const m = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 1.1, 10), this.mat(color));
-    m.position.set(cx, 0.55, cz);
+    // Revolve the rolled steel lip and ribs as one continuous drum.
+    const profile = [[0,0],[.4,0],[.4,.03],[.383,.046],
+      [.383,.31],[.4,.33],[.4,.368],[.383,.383],
+      [.383,.71],[.4,.727],[.4,.767],[.383,.781],
+      [.383,1.05],[.4,1.067],[.4,1.1],[.366,1.1],[.366,1.077],[0,1.077]];
+    const geo = new THREE.LatheGeometry(profile.map(([r,y]) => new THREE.Vector2(r,y)), 24);
+    const shades = [];
+    for (let i = 0; i < geo.attributes.position.count; i++) {
+      const [r,y] = profile[i % profile.length];
+      const v = r === .4 ? .46 : y < .1 ? .57 : 1;
+      shades.push(v,v,v);
+    }
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(shades, 3));
+    const material = this.mat(color).clone();
+    material.vertexColors = true;
+    const m = new THREE.Mesh(geo, material);
+    m.position.set(cx, 0, cz);
     m.castShadow = true; m.receiveShadow = true;
     this.scene.add(m);
     this.blocker(cx, 0.55, cz, 0.8, 1.1, 0.8);
