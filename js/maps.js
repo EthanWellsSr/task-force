@@ -278,9 +278,11 @@ class MapKit {
           this.box(x, y0 + v, z, axis === 'x' ? span : thick+.064, size,
             axis === 'x' ? thick+.064 : span, casing, { solid:false, shadow:false });
         };
-        for (const u of [o.a-.05,o.b+.05]) frame(u,(top+bottom)/2,.1,top-bottom);
-        if (height - top >= .1) frame((o.a+o.b)/2,top+.05,o.b-o.a+.2,.1);
-        if (bottom >= .1) frame((o.a+o.b)/2,bottom-.05,o.b-o.a+.2,.1);
+        // Project the return face 3 mm past the wall cut to avoid coplanar
+        // depth flicker when viewing a jamb or lintel from inside a doorway.
+        for (const u of [o.a-.05,o.b+.05]) frame(u,(top+bottom)/2,.106,top-bottom-.006);
+        if (height - top >= .1) frame((o.a+o.b)/2,top+.05,o.b-o.a+.212,.106);
+        if (bottom >= .1) frame((o.a+o.b)/2,bottom-.05,o.b-o.a+.212,.106);
       }
       // window-sized openings (raised sill, room for a crouched player)
       // double as vault traversal zones
