@@ -318,7 +318,7 @@ function buildSoldierMesh(team, name, showTag, weaponRef = null) {
     return joint;
   }
   const legL = leg(-1), legR = leg(1);
-  const chest = soldierSection('body/' + c.uniform + '/' + helmet, (pad, oval) => {
+  const chest = soldierSection('body/' + c.uniform + '/' + helmet, (pad, oval, strip) => {
     pad(.49,.59,.323,c.uniform,0,1.06,0);
     pad(.453,.185,.302,c.uniform,0,.758,0);
     pad(.47,.436,.386,c.vest,0,1.137,0);
@@ -334,6 +334,25 @@ function buildSoldierMesh(team, name, showTag, weaponRef = null) {
       pad(.077,.223,.056,webbing,side*.15,1.274,.167);
       pad(.067,.037,.024,trim,side*.15,1.215,.195);
     }
+    // Harness, pack straps and radio stay attached to the rotating chest.
+    for (const side of [-1,1]) {
+      strip(.046,.354,.025,webbing,side*.095,1.14,-.291);
+      strip(.036,.203,.019,trim,side*.095,1.09,-.333);
+      strip(.056,.049,.024,rubber,side*.095,1.105,-.345);
+      strip(.031,.021,.009,trim,side*.095,1.105,-.36);
+      pad(.09,.128,.145,c.vest,side*.252,.864,-.022);
+      strip(.018,.069,.154,webbing,side*.295,.874,-.022);
+      strip(.04,.082,.017,trim,side*.153,.864,.176);
+    }
+    for (let i=-1;i<=1;i++) {
+      strip(.028,.118,.015,trim,i*.119,1.024,.252);
+      strip(.036,.031,.018,rubber,i*.119,1.046,.261);
+    }
+    pad(.104,.068,.03,trim,0,.862,.185);
+    strip(.072,.042,.018,rubber,0,.862,.202);
+    pad(.082,.215,.093,webbing,-.184,1.208,-.19);
+    strip(.012,.212,.012,rubber,-.188,1.397,-.194,.12);
+    pad(.267,.094,.262,c.vest,0,1.367,0);
     pad(.186,.196,.182,webbing,0,1.405,0);
   }, c.uniform);
   body.add(chest);
