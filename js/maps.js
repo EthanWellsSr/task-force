@@ -120,6 +120,16 @@ function finishTexture(kind) {
           value = 222 + grain * .48 + (y % 16) * 2;
           if (y % 16 === 0) value -= 66;
           break;
+        case 'asphalt': {
+          const grit = data[((x*131+y*37)%width+width*((y*71+x*23)%height))*4]-230;
+          const patch = weather(x,y,64,64);
+          value = 211+grain*.68+grit*1.35+patch*.44;
+          // Thin irregular fractures break up the aggregate in worn patches.
+          const fault = weather(x,y,128,128)+weather(x,y,16,16)*.19+grain*.043;
+          if (patch<-3 && Math.abs(fault)<.51) value *= .41;
+          if (grit>20 && grain>5) value = 255;
+          break;
+        }
         case 'stucco': {
           // Aggregate, rain streaks and irregular low patches of exposed brick.
           const patch = weather(x,y,32,32);
@@ -592,6 +602,7 @@ function buildTsarTaverns(scene, colliders) {
 
   k.finish('siding', YELLOW, TEAL, PINK);
   k.finish('grass', LAWN);
+  k.finish('asphalt',ASPHALT);
   k.finish('boards', wood);
   const fC = 0xba8757;
   k.finish('oak',fC,0x7a6248,0x9a7a55);
@@ -602,6 +613,11 @@ function buildTsarTaverns(scene, colliders) {
   k.box(0, -0.5, 0, W * 2 + 2, 1, D * 2 + 2, LAWN);
   function disc(x, y, z, r, h, color) {                  // flat cylinder, visual only
     const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 40), k.mat(color));
+    // Match the road projection where the circular turnaround overlaps it.
+    const {position,uv,normal} = m.geometry.attributes;
+    for (let i=0;i<position.count;i++) {
+      if (normal.getY(i)>0) uv.setXY(i,(x+position.getX(i))/6,(z+position.getZ(i))/6);
+    }
     m.position.set(x, y, z);
     m.receiveShadow = true;
     scene.add(m);
@@ -2268,6 +2284,7 @@ function buildDeadLease(scene, colliders) {
   scene.fog = new THREE.Fog(0xa8b0b8, 55, 120);
 
   k.finish('concrete', FLOOR, CONC, CONC2, 0x7c7468);
+  k.finish('asphalt',ASPHALT);
   // ground: office slab + asphalt lot strip over a wider plain
   k.box(0, -0.55, 0, 1200, 1, 1200, PLAIN, nsf); // fills the nuke-cutscene horizon
   k.box(0, -0.5, 0, W * 2 + 4, 1, D * 2 + 4, FLOOR);
