@@ -2939,6 +2939,35 @@ function buildChinooksRest(scene, colliders) {
   k.box(9.5, 3.15, -2, 3, 0.3, 12, ARC);                   // slab (solid)
   k.blocker(9.5, 4.4, -2, 3, 2.2, 12);                     // cap above the slab
 
+  // Fill only the upper corners between the existing pillars. The spring
+  // line is above standing height, leaving each lane open at eye level.
+  const span = new THREE.Shape();
+  span.moveTo(-.92,.66);
+  span.lineTo(-.92,0);
+  span.bezierCurveTo(-.58,.77,.58,.77,.92,0);
+  span.lineTo(.92,.66);
+  span.closePath();
+  const archGeo = new THREE.ExtrudeGeometry(span,{depth:.59,bevelEnabled:false,curveSegments:18});
+  const arches = new THREE.InstancedMesh(archGeo,k.mat(ARC),4);
+  const archPose = new THREE.Matrix4();
+  for (let i=0;i<4;i++) {
+    archPose.makeRotationY(-Math.PI/2).setPosition(8.595,2.34,-6.1+i*2.4);
+    arches.setMatrixAt(i,archPose);
+  }
+  arches.castShadow = arches.receiveShadow = true;
+  scene.add(arches);
+  k.trim(scene,add => {
+    for (const z of [-7.3,-4.9,-2.5,-.1,2.3]) {
+      add(8.3,.16,z,.691,.32,.691,0x907448);
+      add(8.3,.357,z,.724,.081,.724,stone);
+      add(8.3,2.31,z,.757,.105,.774,0x94784e);
+      add(8.3,2.21,z,.686,.088,.686,stone);
+      for (let i=0;i<5;i++) add(8.3,.61+i*.327,z,.607,.022,.607,0x907650);
+    }
+    add(8,3.3,-2,.253,.13,12.16,0x92754d);
+    add(8,3.17,-2,.186,.111,12.08,stone);
+    for (let i=0;i<4;i++) add(7.969,3.03,-6.1+i*2.4,.128,.241,.258,0x92754d);
+  });
   // ---- E. back street (east lane, z 11..15): blue-facade frontage with
   // a walk-in garage pocket at mid-street; staggered stalls + car hulls
   // so no full-length street eye-lane survives (bands verified).
