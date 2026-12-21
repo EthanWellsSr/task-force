@@ -2824,6 +2824,39 @@ function buildChinooksRest(scene, colliders) {
   k.box(1, RY + 0.45, -11.94, 10, 0.9, 0.12, BLDG);        // W edge
   k.box(-3.94, RY + 0.45, -11.3, 0.12, 0.9, 1.4, BLDG);    // S edge (alley side)
   k.box(-3.94, RY + 0.45, -7.0, 0.12, 0.9, 4.0, BLDG);     // S edge (yard side)
+  // Sandstone coping and timber joists span the courtyard facade.
+  const stone = 0xc6ab82, timber = 0x62432d, paint = 0x496764;
+  k.trim(scene,add => {
+    for (const z of [-5.06,-11.94]) {
+      add(1,6.135,z,10.2,.116,.304,stone);
+      add(1,5.234,z,10.16,.154,.327,0x806246);
+      add(1,5.34,z,10.12,.056,.266,stone);
+    }
+    add(5.94,6.135,-8.5,.30,.116,7,stone);
+    for (let i=0;i<18;i++) {
+      add(-3.7+i*.55,5.06,-4.93,.153,.167,.568,timber);
+      add(-3.7+i*.55,2.57,-4.955,.121,.127,.455,timber);
+    }
+    for (const x of [-1.8,2.8]) {
+      add(x,3.465,-4.865,2.03,.143,.273,stone);
+      add(x,4.844,-4.889,2.006,.148,.224,timber);
+      for (const side of [-1,1]) {
+        const u = x+side*1.129;
+        add(u,4.14,-4.855,.414,1.29,.105,paint);
+        for (const v of [-.47,.47]) add(u,4.14+v,-4.789,.439,.071,.04,timber);
+        for (const v of [-.118,0,.118]) add(u+v,4.14,-4.796,.015,1.27,.018,0x253e40);
+      }
+    }
+    for (const x of [-1.5,3.5]) {
+      add(x,2.276,-4.866,1.934,.135,.254,timber);
+      for (const side of [-1,1]) {
+        for (let i=0;i<8;i++) add(x+side*.851,.14+i*.274,-4.89,.276,.263,.159,i%2?stone:0xac8e63);
+      }
+    }
+    for (const x of [-3.88,5.88]) for (let i=0;i<17;i++) {
+      add(x,.154+i*.308,-4.905,i%2?.38:.248,.293,.074,0xa3875e);
+    }
+  });
   // invisible roof blockers above the parapets (start above head+jump
   // height of the annex run so climbers pass under them in the gap)
   k.blocker(6.4, 7.8, -8.5, 0.8, 3.0, 8.4);                // N
