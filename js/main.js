@@ -3630,6 +3630,7 @@ function updateNukeCine(dt) {
     if (f >= 1) {
       const bx = c.bomb.position.x, bz = c.bomb.position.z;
       G.scene.remove(c.bomb);
+      releaseSceneObjects(c.bomb);
       c.bomb = null;
       nukeImpact(bx, bz);
     }
@@ -3656,7 +3657,10 @@ function updateNukeCine(dt) {
       G.camera.far = c.camFarPlane;
       G.camera.updateProjectionMatrix();
       for (const child of c.hiddenDioramaObjects) child.visible = true;
-      if (c.diorama) G.scene.remove(c.diorama);
+      if (c.diorama) {
+        G.scene.remove(c.diorama);
+        releaseSceneObjects(c.diorama);
+      }
       // end-of-match nuke shows the held result; the killstreak nuke
       // wins for the owner's team no matter the score
       const win = c.endWin !== undefined ? c.endWin : true;
@@ -5092,6 +5096,34 @@ function registerKill(killer, victim, weaponName, headshot) {
   if (modeScoreLimitReached()) endMatch();
 }
 
+// Match-owned resources are not reclaimed by removing an Object3D. The
+// camera, cached soldier sections and common material maps span matches.
+function releaseSceneObjects(root) {
+  const resources = new Set();
+  root.traverse(node => {
+    if (node.isInstancedMesh) resources.add(node);
+    if (node.shadow?.map) resources.add(node.shadow.map);
+    if (!node.material || node.material === soldierMaterial) return;
+    if (node.geometry && !node.isSprite) resources.add(node.geometry);
+    const materials = Array.isArray(node.material) ? node.material : [node.material];
+    for (const material of materials) {
+      if (material === Graphics.flash) continue;
+      resources.add(material);
+      if (material.aoMap) resources.add(material.aoMap);
+      if (material.map && (material.map.isCanvasTexture || node.isSprite)) resources.add(material.map);
+    }
+  });
+  for (const resource of resources) resource.dispose();
+}
+
+function releaseArena() {
+  if (!G.scene) return;
+  G.scene.remove(G.camera);
+  releaseSceneObjects(G.scene);
+  G.renderer.renderLists.dispose();
+  G.scene = null;
+}
+
 function startMatch(mapId, modeId = 'tdm') {
   // Map selection is still pre-match setup. Reset transient match state now,
   // but do not increment matchesPlayed until the player actually deploys.
@@ -5103,6 +5135,7 @@ function startMatch(mapId, modeId = 'tdm') {
   G.modeId = modeById(modeId).id;
   G.mode = modeById(G.modeId);
   clearCrossbowBolts();
+  releaseArena();
   G.colliders = [];
   G.scene = new THREE.Scene();
   G.scene.add(G.camera);
@@ -5929,6 +5962,7 @@ function quitMatch() {
   restorePlayerViewModel(false);
   UI.hideKillCam();
   G.state = 'menu';
+  releaseArena();
   document.exitPointerLock && document.exitPointerLock();
   UI.show('menu');
 }
