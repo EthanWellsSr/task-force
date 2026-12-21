@@ -195,6 +195,59 @@ const Graphics = (() => {
     });
   }
 
+  // One transparent batch for both soles and the broader body contact.
+  // Check support under each footprint independently, including stairs.
+  function contactShadows(scene,capacity,colliders) {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 64;
+    const ctx = canvas.getContext('2d');
+    const grad = ctx.createRadialGradient(32,32,0,32,32,32);
+    grad.addColorStop(0,'rgba(0,0,0,.56)');
+    grad.addColorStop(.52,'rgba(0,0,0,.26)');
+    grad.addColorStop(1,'rgba(0,0,0,0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0,0,64,64);
+    const mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry().rotateX(-Math.PI/2),
+      new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(canvas),
+        transparent:true,depthWrite:false,fog:false}),capacity*3);
+    mesh.count = 0;
+    scene.add(mesh);
+    const pose = new THREE.Object3D(), point = new THREE.Vector3();
+
+    function spot(actor,w,d) {
+      let y = -Infinity;
+      for (const {min,max} of colliders) {
+        if (max.y <= y || Math.abs(max.y-actor.position.y)>.1) continue;
+        if (point.x>=min.x && point.x<=max.x && point.z>=min.z && point.z<=max.z) y=max.y;
+      }
+      if (!Number.isFinite(y)) return;
+      pose.position.set(point.x,y+(y===0 ? .046 : .007),point.z);
+      pose.rotation.y = actor.rotation.y;
+      pose.scale.set(w,1,d);
+      pose.updateMatrix();
+      mesh.setMatrixAt(mesh.count++,pose.matrix);
+    }
+    function project(actor) {
+      if (!actor?.visible || actor.rotation.x<-.2) return;
+      const {legL,legR,chest} = actor.userData;
+      for (const leg of [legL,legR]) {
+        point.set(0,-.09,.045);
+        leg.userData.boot.localToWorld(point);
+        if (point.y-actor.position.y<.13) spot(actor,.37,.56);
+      }
+      point.set(0,1.07,0);
+      chest.localToWorld(point);
+      spot(actor,.92,.77+Math.sin(chest.rotation.x)*1.24);
+    }
+    return (bots,victim) => {
+      mesh.count = 0;
+      for (const bot of bots) project(bot.mesh);
+      project(victim);
+      mesh.visible = mesh.count>0;
+      if (mesh.visible) mesh.instanceMatrix.needsUpdate = true;
+    };
+  }
+
   // Group static scenery in local cells so the camera can still cull distant
   // sections. Preserve UVs and bake each tint into the merged vertex colors.
   function batchScenery(scene) {
@@ -245,5 +298,5 @@ const Graphics = (() => {
     }
   }
 
-  return { addSky, lightHomes, bevel, groundShadows, batchScenery, flash:makeFlash() };
+  return { addSky, lightHomes, contactShadows, bevel, groundShadows, batchScenery, flash:makeFlash() };
 })();

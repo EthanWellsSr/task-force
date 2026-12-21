@@ -5323,6 +5323,7 @@ function startMatch(mapId, modeId = 'tdm') {
     }
   }
   G.combatants = [player, ...G.bots];
+  G.map.updateContacts = Graphics.contactShadows(G.scene,G.bots.length+1,G.colliders);
   for (const c of G.combatants) c._replay = [];
   if (isGunGameMode()) {
     for (const c of G.combatants) prepareGunGameCombatant(c);
@@ -7153,6 +7154,7 @@ function loop() {
   if (G.scene) {
     if ((player.alive || G.state === 'dead') && G.state !== 'nukecine')
       updateCameraAndViewmodel(live ? dt : 0);
+    G.map?.updateContacts?.(G.bots,_killCamVictim);
     G.map?.updateSky?.(G.time);
     G.map?.updateSigns?.(G.timeLeft, G.combatants);
     G.map?.updateSmoke?.(G.time);
