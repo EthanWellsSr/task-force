@@ -72,7 +72,7 @@ const Scenery = (() => {
 
   function kitchenGardens(group) {
     // Fold each broad leaf around a central vein, curving the tip back down.
-    const leaf = new THREE.PlaneGeometry(1,1,4,8);
+    const leaf = new THREE.PlaneGeometry(1,1,2,5);
     const { position } = leaf.attributes;
     const colors = [];
     for (let i=0;i<position.count;i++) {
