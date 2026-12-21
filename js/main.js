@@ -379,6 +379,7 @@ const VM_RETICLE = {
 // 0.039 above y; buildViewModel shifts userData.adsPos so it lands on
 // screen center at full ADS.
 const VM_OPTIC = {
+  mac10: { y:.064, z:-.118 }, m60: { y:.063, z:-.176 },
   f2000: { y: 0.056, z: -0.18 },
   crossbow: { y: 0.065, z: -0.16 },
   m4a1: { y: 0.059, z: -0.18 },
@@ -411,6 +412,7 @@ const VM_OPTIC = {
 // (model-type keys cover the generic fallback bodies). Stats (recoil/bloom
 // ×.8) already flow through resolveWeaponDef; this table is visual only.
 const VM_GRIP = {
+  mac10: { y:-.04, z:-.211 }, m60: { y:-.06, z:-.51 },
   f2000: { y: -0.07, z: -0.46 },
   m4a1: { y: -0.039, z: -0.5 },
   scar: { y: -0.045, z: -0.42 },
@@ -441,6 +443,8 @@ const VM_GRIP = {
 // snipers: fore stock) or where the derivation sits wrong (MP5K wraps
 // its built-in vertical grip).
 const VM_HANDS = {
+  mac10: { trig:[-.087,-.044] }, m60: { trig:[-.086,-.066] },
+  m9: { trig:[-.067,-.008], sup:[-.095,.007,'grip'] },
   f2000: { trig: [-0.088, -0.266] },
   m4a1: { trig: [-0.09, -0.05] },
   scar: { trig: [-0.088, -0.02] },
@@ -557,6 +561,79 @@ function camoShade(orig, shades) {
 // go through `k` so the cycle anim (#10c) can slide them.
 // Weapons without a recipe fall back to the generic per-class body below.
 const VM_RECIPES = {
+  mac10({ p, m, s, ring, cyl, black, mid, dark }) {
+    // Compact stamped body with a wire stock and exposed charging knob.
+    p(.073,.085,.293,dark,0,.004,-.106);
+    p(.069,.035,.2,mid,0,-.044,-.078);
+    p(.05,.112,.074,black,0,-.083,-.044);
+    m(.036,.089,.057,mid,0,-.167,-.044);
+    m(.04,.009,.063,black,0,-.211,-.044);
+    cyl(.018,.078,mid,0,.006,-.285);
+    for (let i=0; i<5; i++) cyl(.019,.004,black,0,.006,-.293-i*.007);
+    for (const side of [-1,1]) {
+      cyl(.005,.24,mid,.03*side,-.029,.057);
+      p(.006,.049,.013,black,.03*side,-.052,.174);
+      p(.006,.044,.026,mid,.026*side,.054,.018);
+      s(.005,.042,.026,black,.024*side,.063,-.233);
+    }
+    p(.068,.012,.014,dark,0,-.076,.174);
+    p(.016,.004,.143,black,0,.047,-.127);
+    p(.033,.016,.024,mid,0,.055,-.078);
+    s(.047,.011,.021,black,0,.054,.018);
+    ring(.021,.013,black,0,.082,.018);
+    s(.004,.035,.007,mid,0,.0645,-.233);
+    return .324;
+  },
+  m60({ p, m, s, ring, cyl, dark, mid, black }) {
+    const canvas = 0x5e6345;
+    p(.093,.088,.399,dark,0,-.008,-.186);
+    p(.066,.081,.138,black,0,-.025,.059);
+    p(.072,.094,.021,mid,0,-.026,.131);
+    p(.099,.024,.269,mid,0,.039,-.193);
+    p(.063,.009,.228,dark,0,.054,-.198);
+    for (let i=0; i<10; i++) p(.054,.006,.009,mid,0,.06,-.101-i*.02);
+    p(.046,.119,.072,black,0,-.083,-.066);
+    cyl(.023,.623,mid,0,.005,-.662);
+    cyl(.015,.445,dark,0,-.037,-.572);
+    p(.081,.073,.286,black,0,-.021,-.51);
+    for (let i=0; i<10; i++) p(.086,.078,.009,dark,0,-.021,-.39-i*.027);
+    cyl(.031,.059,black,0,.005,-.741);
+    cyl(.026,.083,black,0,.005,-.956);
+    m(.16,.145,.132,canvas,-.048,-.113,-.226);
+    m(.168,.021,.14,0x404837,-.048,-.058,-.226);
+    for (let i=0; i<7; i++) {
+      const a = i*.238;
+      const x = -.046-.071*Math.sin(a), y = -.06+.071*Math.cos(a);
+      cyl(.009,.076,0xaf8446,x,y,-.235);
+      cyl(.01,.018,black,x,y,-.223);
+    }
+    s(.052,.02,.037,black,0,.047,-.023);
+    ring(.02,.013,black,0,.082,-.023);
+    s(.006,.054,.008,mid,0,.055,-.743);
+    for (const side of [-1,1]) {
+      s(.005,.06,.02,dark,side*.022,.058,-.743);
+      s(.008,.04,.021,mid,side*.019,.063,-.023);
+    }
+    return .998;
+  },
+  m9({ p, s, m, cyl, mid, dark, black }) {
+    // Open slide, grooved grip and contrasting sight dots.
+    p(.047,.035,.211,mid,0,.008,-.087);
+    p(.048,.038,.089,dark,0,.042,-.023);
+    cyl(.014,.173,0x636970,0,.042,-.154);
+    p(.047,.039,.027,dark,0,.041,-.209);
+    p(.042,.12,.066,black,0,-.052,-.008).rotation.x = -.19;
+    m(.041,.012,.061,mid,0,-.112,.004);
+    for (const side of [-1,1]) {
+      p(.009,.031,.15,dark,side*.019,.039,-.134);
+      for (let i=0; i<6; i++) p(.004,.027,.003,mid,side*.024,.041,-.005-i*.006);
+      s(.012,.024,.019,black,side*.014,.069,.002);
+      s(.005,.005,.002,0xe8ebd5,side*.014,.076,.012);
+    }
+    s(.007,.021,.014,black,0,.0715,-.208);
+    s(.004,.005,.002,0xffd88d,0,.079,-.2);
+    return .24;
+  },
   f2000({ p, s, m, ring, cyl, dark, mid, black }) {
     const polymer = 0x555849, inset = 0x34372f;
     // Enclosed bullpup stock, separate cheekpiece and rubber butt pad.
