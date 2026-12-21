@@ -5018,7 +5018,10 @@ function startMatch(mapId, modeId = 'tdm') {
   G.scene.add(G.camera);
 
   G.map = MAPS[mapId](G.scene, G.colliders);
-  const sun = new THREE.DirectionalLight(G.map.sun.color, G.map.sun.intensity);
+  Graphics.groundShadows(G.scene, G.map.bounds);
+  const sun = new THREE.DirectionalLight(G.map.sun.color, G.map.sun.intensity * .78);
+  sun.shadow.normalBias = .028;
+  sun.shadow.bias = -.00012;
   sun.position.set(...G.map.sun.pos);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
@@ -5028,7 +5031,9 @@ function startMatch(mapId, modeId = 'tdm') {
   sun.shadow.camera.far = 150;
   G.scene.add(sun);
   Graphics.addSky(G.scene, mapId, sun);
-  G.scene.add(new THREE.HemisphereLight(G.map.hemi.sky, G.map.hemi.ground, G.map.hemi.intensity));
+  G.scene.fog.near = 9;
+  G.scene.fog.far = Math.max(95, G.scene.fog.far * .8);
+  G.scene.add(new THREE.HemisphereLight(G.map.hemi.sky, G.map.hemi.ground, G.map.hemi.intensity * .92));
 
   G.graph = buildNavGraph(G.map.waypointSeeds, G.colliders);
   initFxPools(G.scene);

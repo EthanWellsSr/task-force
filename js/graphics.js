@@ -23,6 +23,7 @@ const Graphics = (() => {
 
   function addSky(scene, mapId, sun) {
     const [top, horizon, light, coverage] = skies[mapId];
+    scene.fog.color.setHex(horizon);
     const material = new THREE.ShaderMaterial({
       side:THREE.BackSide, depthWrite:false,
       uniforms:{
@@ -89,5 +90,45 @@ const Graphics = (() => {
     return geo;
   }
 
-  return { addSky, bevel };
+  // Bake the footprint of ground-level cover once per map. Only the indirect
+  // light on floor meshes is darkened, so direct sunlight remains directional.
+  function groundShadows(scene, bounds) {
+    const size = 1024;
+    const scale = size / (2 * Math.max(bounds.x, bounds.z) + 8);
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = size;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = 'white';
+    ctx.fillRect(0, 0, size, size);
+    ctx.fillStyle = '#181818';
+    ctx.shadowColor = '#000';
+    ctx.shadowBlur = scale * .85;
+    const floors = [];
+    for (const mesh of scene.children) {
+      if (!mesh.isMesh || mesh.isInstancedMesh || !mesh.receiveShadow) continue;
+      const { width, height, depth, radiusTop } = mesh.geometry.parameters || {};
+      if (!height) continue;
+      if (Math.abs(mesh.position.y + height/2) < .1 && (width * depth > 1 || radiusTop > 1)) {
+        floors.push(mesh);
+      } else if (width && depth && height > .24 && mesh.position.y - height/2 < .15) {
+        ctx.fillRect(size/2 + (mesh.position.x - width/2)*scale,
+          size/2 + (mesh.position.z - depth/2)*scale, width*scale, depth*scale);
+      }
+    }
+    const shadow = new THREE.CanvasTexture(canvas);
+    shadow.flipY = false;
+    for (const mesh of floors) {
+      const position = mesh.geometry.attributes.position;
+      const uv = new THREE.BufferAttribute(new Float32Array(position.count * 2), 2);
+      for (let i = 0; i < position.count; i++) {
+        uv.setXY(i, .5 + (position.getX(i) + mesh.position.x)*scale/size,
+          .5 + (position.getZ(i) + mesh.position.z)*scale/size);
+      }
+      mesh.geometry.setAttribute('uv2', uv);
+      mesh.material = mesh.material.clone();
+      mesh.material.aoMap = shadow;
+    }
+  }
+
+  return { addSky, bevel, groundShadows };
 })();
