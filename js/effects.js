@@ -65,5 +65,66 @@ const CombatEffects = (() => {
     }
     return { burst, update, clear };
   }
-  return { sparks };
+  // Blast dust is separate from persistent smoke grenades. A new detonation
+  // can reuse this pool without evicting any gameplay smoke.
+  function blastDust(scene) {
+    const random = sequence(17);
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 128;
+    const ctx = canvas.getContext('2d');
+    for (let i=0;i<205;i++) {
+      const a = random()*2*Math.PI, r = random()*42;
+      const x = 64+r*Math.cos(a), y = 64+r*Math.sin(a);
+      const gradient = ctx.createRadialGradient(x,y,0,x,y,5+random()*14);
+      const shade = Math.floor(244-y*.74+random()*12);
+      gradient.addColorStop(0,'rgba('+shade+','+shade+','+shade+',.54)');
+      gradient.addColorStop(1,'rgba(200,200,200,0)');
+      ctx.fillStyle = gradient;
+      ctx.fillRect(x-22,y-22,44,44);
+    }
+    const map = new THREE.CanvasTexture(canvas);
+    const pool = Array.from({length:24}, () => {
+      const sprite = new THREE.Sprite(new THREE.SpriteMaterial({map,depthWrite:false}));
+      sprite.visible = false;
+      scene.add(sprite);
+      return {sprite,start:new THREE.Vector3(),spread:new THREE.Vector3()};
+    });
+    let cursor = 0;
+    function burst(at) {
+      for (let i=0;i<12;i++) {
+        const puff = pool[cursor];
+        cursor = (cursor+1)%pool.length;
+        const angle = i*2.4+random()*.34;
+        const distance = i<8 ? 1.3+random()*.64 : random()*.65;
+        puff.start.copy(at);
+        puff.spread.set(Math.cos(angle)*distance,i<8 ? .09 : .5+random(),Math.sin(angle)*distance);
+        puff.age = 0;
+        puff.life = .68+random()*.52;
+        puff.size = 1.45+random()*.95;
+        puff.sprite.visible = true;
+        puff.sprite.material.rotation = random()-.5;
+        puff.sprite.material.opacity = 0;
+        puff.sprite.material.color.setHex(i<8 ? 0xb29b7e : 0x524940);
+      }
+    }
+    function update(dt) {
+      for (const puff of pool) {
+        const s = puff.sprite;
+        if (!s.visible) continue;
+        puff.age += dt;
+        const t = puff.age/puff.life;
+        if (t>=1) { s.visible = false; continue; }
+        s.position.copy(puff.start).addScaledVector(puff.spread,1-Math.exp(-6*t));
+        s.position.y += .5*t;
+        s.scale.setScalar(puff.size*(.25+Math.sqrt(t)));
+        s.material.opacity = .75*Math.min(1,t*5)*(1-t*t);
+        s.material.rotation += dt*.26;
+      }
+    }
+    function clear() {
+      for (const puff of pool) puff.sprite.visible = false;
+    }
+    return { burst, update, clear };
+  }
+  return { sparks, blastDust };
 })();

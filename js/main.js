@@ -1699,6 +1699,7 @@ function impactBatch(scene) {
 
 function initFxPools(scene) {
   FX.streaks = CombatEffects.sparks(scene);
+  FX.dust = CombatEffects.blastDust(scene);
   FX.mark = impactBatch(scene);
   FX.tracers = []; FX.sparks = []; FX.fires = []; FX.smokes = [];
   for (let i = 0; i < 30; i++) {
@@ -1955,6 +1956,7 @@ function updateCrossbowBolts(dt) {
 
 function fxUpdate(dt) {
   FX.streaks.update(dt);
+  FX.dust.update(dt);
   for (const t of FX.tracers) if (t.ttl > 0) { t.ttl -= dt; if (t.ttl <= 0) t.line.visible = false; }
   for (const s of FX.sparks) if (s.ttl > 0) {
     s.ttl -= dt;
@@ -4759,6 +4761,8 @@ function blastDamage(def, at, victimPos) {
 
 function playFragExplosionFx(p) {
   _blastAt.set(p.x, p.y + 0.4, p.z);
+  FX.dust.burst(_blastAt);
+  FX.streaks.burst(_blastAt,_up,72,12);
   fxFire(_blastAt, 0.3, 4);
   for (let i = 0; i < 4; i++) {
     _victimAt.set(p.x + (Math.random() - 0.5) * 1.6, p.y + 0.3 + Math.random() * 0.8,
@@ -5559,6 +5563,7 @@ function sampleThrowableReplayFrame(replay, replayT) {
 
 function clearKillCamTransientFx() {
   FX.streaks.clear();
+  FX.dust.clear();
   for (const t of FX.tracers) { t.ttl = 0; t.line.visible = false; }
   for (const s of FX.sparks) { s.ttl = 0; s.sp.visible = false; }
   for (const f of FX.fires) { f.ttl = 0; f.sp.visible = false; }
