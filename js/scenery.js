@@ -212,20 +212,33 @@ const Scenery = (() => {
   }
 
   function tavernSigns(group) {
-    placard(group,-7.72,2.5,-13.6,3.95,1.46,-Math.PI/2,(ctx,w,h) => {
-      ctx.fillStyle = '#eee5c8';
+    for (const side of [-1,1]) {
+      placard(group,-7.6+side*.12,2.5,-13.6,3.95,1.46,side*Math.PI/2,(ctx,w,h) => {
+        ctx.fillStyle = '#eee5c8';
+        ctx.fillRect(0,0,w,h);
+        ctx.strokeStyle = '#305163';
+        ctx.lineWidth = 5;
+        ctx.strokeRect(8,8,w-16,h-16);
+        ctx.fillStyle = '#a33b29';
+        ctx.font = 'italic bold 35px Georgia';
+        ctx.fillText(side<0 ? 'Welcome to' : 'You are leaving',w/2,42);
+        ctx.fillStyle = '#234455';
+        ctx.font = '900 62px Arial';
+        ctx.fillText('TSAR TAVERNS',w/2,106,w-40);
+        ctx.font = 'bold 22px monospace';
+        ctx.fillText('★    TEST SITE  01    ★',w/2,h-30);
+      });
+    }
+    placard(group,-7.52,1.35,-13.6,1.47,.86,Math.PI/2,(ctx,w,h) => {
+      ctx.fillStyle = '#303537';
       ctx.fillRect(0,0,w,h);
-      ctx.strokeStyle = '#305163';
-      ctx.lineWidth = 5;
-      ctx.strokeRect(8,8,w-16,h-16);
-      ctx.fillStyle = '#a33b29';
-      ctx.font = 'italic bold 35px Georgia';
-      ctx.fillText('Welcome to',w/2,42);
-      ctx.fillStyle = '#234455';
-      ctx.font = '900 62px Arial';
-      ctx.fillText('TSAR TAVERNS',w/2,106,w-40);
-      ctx.font = 'bold 22px monospace';
-      ctx.fillText('★    TEST SITE  01    ★',w/2,h-30);
+      ctx.fillStyle = '#edc04e';
+      ctx.font = '900 68px Arial';
+      ctx.fillText('CAUTION',w/2,75);
+      ctx.fillStyle = '#f6ecda';
+      ctx.font = 'bold 52px monospace';
+      ctx.fillText('LIVE RANGE',w/2,158);
+      ctx.fillText('BEYOND GATE',w/2,225);
     });
     const clock = placard(group,-17,15.6,-25.88,4.32,2.12,0);
     const population = placard(group,-7.72,1.35,-13.6,1.47,.86,-Math.PI/2);
