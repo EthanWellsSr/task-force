@@ -76,8 +76,64 @@ async function checkFileLaunch(browser, root) {
   });
   for (const sample of weapons) assert.deepStrictEqual(sample, weapons[0], 'Weapon rebuild leaked GPU resources');
   for (const sample of arenas) assert.deepStrictEqual(sample, arenas[0], 'Arena teardown leaked GPU resources');
+  await checkCombatGraphics(page);
   assert.deepStrictEqual(errors, []);
   await page.close();
+}
+
+async function checkCombatGraphics(page) {
+  const results = await page.evaluate(() => {
+    MAIN.startMatch('tsartaverns');
+    MAIN.deploy();
+    const { player, G } = DEBUG;
+    player.weapons[1] = weaponStateForKey('m9');
+    const old = vmGun;
+    switchWeapon(1);
+    player.switchT = .32;
+    updateCameraAndViewmodel(.016);
+    const lowered = old.visible && old.rotation.x < 0 && !vmGun.visible;
+    player.switchT = 0;
+    updateCameraAndViewmodel(.016);
+    const drawn = old.parent === null && vmGun.visible;
+    const pistol = DEBUG.curW();
+    pistol.mag = 1;
+    firePlayerShot(pistol);
+    const { slide, flash, muzzleLocal } = vmGun.userData;
+    updateCameraAndViewmodel(.03);
+    const aligned = flash.visible && muzzleLight.intensity > 0 &&
+      muzzleLight.position.distanceTo(muzzleLocal.clone().applyMatrix4(vmGun.matrix)) < 1e-6;
+    updateCameraAndViewmodel(.03);
+    updateCameraAndViewmodel(.03);
+    const locked = slide.position.z > .04 && !flash.visible;
+    player.reloadDuration = pistol.def.reload;
+    player.reloadT = .1;
+    updateCameraAndViewmodel(.016);
+    const seated = slide.position.z === 0;
+    G.renderer.render(G.scene,G.camera);
+    MAIN.quitMatch();
+
+    // A fast-moving case should rebound from a thin wall between frames.
+    const scene = new THREE.Scene();
+    const wall = new THREE.Box3(new THREE.Vector3(.22,0,-1),new THREE.Vector3(.23,2,1));
+    const floor = new THREE.Box3(new THREE.Vector3(-2,-.1,-2),new THREE.Vector3(2,0,2));
+    const cases = CombatEffects.casings(scene,[wall,floor]);
+    const gun = new THREE.Group();
+    gun.position.y = .5;
+    cases.eject(gun,pistol.def);
+    const batch = scene.children[0], matrix = new THREE.Matrix4();
+    let peak = 0, minY = Infinity;
+    for (let i=0; i<60; i++) {
+      cases.update(1/60);
+      batch.getMatrixAt(0,matrix);
+      peak = Math.max(peak,matrix.elements[12]);
+      minY = Math.min(minY,matrix.elements[13]);
+    }
+    cases.update(.15);
+    const bounced = peak>.2 && peak<.22 && minY>=0 && minY<.02 && !batch.visible;
+    releaseSceneObjects(scene);
+    return { lowered, drawn, aligned, locked, seated, bounced };
+  });
+  for (const [name, pass] of Object.entries(results)) assert.ok(pass,'Combat graphics check failed: '+name);
 }
 
 async function run() {
