@@ -146,6 +146,7 @@ const UI = {
   show(id) {
     for (const s of ['menu', 'classScreen', 'settingsScreen', 'spawnScreen', 'pauseScreen', 'endScreen', 'hud', 'scoreboard'])
       this.$(s).classList.add('hidden');
+    if (id === 'menu') this.renderRules();
     if (id === 'pauseScreen') this.renderPauseSettings();
     if (id === 'menu' || id === 'classScreen') this.renderProfileBadge();
     if (id) this.$(id).classList.remove('hidden');
@@ -161,7 +162,10 @@ const UI = {
     const txt = `LVL ${p.level} - ${Profile.rankName(p.level)}&nbsp;&nbsp;&nbsp;${xpTxt}`;
     for (const id of ['menuBadge', 'classBadge', 'devBadge']) {
       const el = document.getElementById(id);
-      if (el) el.innerHTML = txt;
+      if (el) {
+        el.innerHTML = txt;
+        el.style.setProperty('--progress', (pr.needed ? 100 * pr.current / pr.needed : 100) + '%');
+      }
     }
   },
 
@@ -207,6 +211,15 @@ const UI = {
     });
   },
 
+  renderRules() {
+    const { teamSize, scoreLimit, timeLimit, enemyDifficulty } = this.settings;
+    const teams = this.selectedMode === 'tdm';
+    const size = teams ? teamSize + 'v' + teamSize : teamSize * 2 + ' players';
+    const goal = this.selectedMode === 'gungame' ? 'Complete the weapon ladder' : 'First to ' + scoreLimit + ' kills';
+    const time = timeLimit ? timeLimit / 60 + ' min' : 'No time limit';
+    this.$('matchRules').textContent = [size, goal, time, enemyDifficulty + ' enemies'].join('   /   ');
+  },
+
   bindMenus() {
     this.renderProfileBadge(); // P8: initial render (menu shows at load)
     this.bindDevTools();       // P9: progression dev tools in Options
@@ -216,14 +229,15 @@ const UI = {
         MAIN.startMatch(card.dataset.map, this.selectedMode);
       });
     });
-    const modeSelect = this.$('modeSelect');
-    if (modeSelect) {
-      this.selectedMode = modeSelect.value || 'tdm';
-      modeSelect.addEventListener('change', e => {
+    for (const mode of document.querySelectorAll('input[name="mode"]')) {
+      if (mode.checked) this.selectedMode = mode.value;
+      mode.onchange = () => {
         AudioSys.uiClick();
-        this.selectedMode = e.target.value || 'tdm';
-      });
+        this.selectedMode = mode.value;
+        this.renderRules();
+      };
     }
+    this.renderRules();
     this.$('btnClasses').onclick = () => { AudioSys.uiClick(); this.renderClassEditor(); this.show('classScreen'); };
     this.$('btnSettings').onclick = () => { AudioSys.uiClick(); this.renderSettings(); this.show('settingsScreen'); };
     this.$('btnClassBack').onclick = () => { AudioSys.uiClick(); this.saveClasses(); this.show(MAIN.inMatch() ? 'spawnScreen' : 'menu'); if (MAIN.inMatch()) this.renderSpawnScreen(); };
@@ -378,7 +392,7 @@ const UI = {
 
   renderControlHints() {
     const menu = this.$('menuControlHint');
-    if (menu) menu.textContent = 'Click a map to deploy | ' +
+    if (menu) menu.textContent =
       `${this.bindLabel('moveForward')}${this.bindLabel('moveLeft')}${this.bindLabel('moveBack')}${this.bindLabel('moveRight')} move | ` +
       'Mouse aim | LMB fire | ' + this.bindLabel('adsToggle') + ' toggles aim down sights';
     const spawn = this.$('spawnControlHint');
