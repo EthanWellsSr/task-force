@@ -791,8 +791,30 @@ function buildTsarTaverns(scene, colliders) {
   k.box(0, 1.7, 16.8, 11, 0.04, 0.04, 0x3a3a38);
   k.box(0.5, 1.3, 18.4, 2.4, 2.2, 3.2, 0x4a5240);           // truck behind the wire
   k.box(0.5, 0.11, 18.4, 2.2, 0.18, 3.0, 0x2a2c30);         // skirt: floating bottom
-  k.box(0, 0.5, 11.0, 1.8, 1.0, 4.0, 0x2e2f33);             // burnt wreck, secondary cover
-  k.box(0, 1.25, 11.2, 1.7, 0.55, 1.9, 0x232529);
+  // The burnt sedan has a shorter wheelbase and a collapsed cabin. Scale
+  // the visual assembly while retaining the two original cover volumes.
+  k.blocker(0,.5,11,1.8,1,4);
+  k.blocker(0,1.25,11.2,1.7,.55,1.9);
+  const wreck = new THREE.Group();
+  const wreckKit = new MapKit(wreck,[]);
+  wreckKit.car(0,0,0x4c3a31);
+  wreckKit.mat(0x273640).color.setHex(0x17191b);
+  wreckKit.mat(0xe2d7ae).color.setHex(0x222425);
+  wreckKit.mat(0x94291e).color.setHex(0x2a2220);
+  wreckKit.mat(0x93928a).color.setHex(0x433e37);
+  wreckKit.trim(wreck,add => {
+    add(0,1.108,-1.46,1.62,.025,1.18,0x262427);
+    for (const side of [-1,1]) {
+      for (let i=0;i<5;i++) {
+        const z = 1.43+i*.11;
+        add(side*.908,.87,z,.022,.39-i*.047,.098,0x312c2a);
+      }
+      for (const z of [-.64,1.04]) add(side*.856,1.24,z,.023,.19,.075,0x17191b);
+    }
+  });
+  wreck.scale.set(1,1.525/1.7,4/4.2);
+  wreck.position.z = 11;
+  scene.add(wreck);
 
   // ---- school bus, angled in the middle of the street
   const busG = new THREE.Group();
