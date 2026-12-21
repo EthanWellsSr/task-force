@@ -297,10 +297,12 @@ function alignSleeve(sleeve,end) {
 // All joint locations use the hip as their origin. Rotate the chest forward
 // on the way down, keeping the head and sight line facing the target.
 function poseSoldier(ud, crouch, prone, pitch = 0, sprint = false, recoil = 0) {
-  const lean = Math.acos(1 - .9*prone);
-  const height = .88 - .31*crouch;
+  const standingLean = sprint ? .24 : .085;
+  const lean = Math.acos(1 - .9*prone) +
+    THREE.MathUtils.lerp(standingLean,.41,crouch)*(1-prone);
+  const height = .88 - .42*crouch;
   const hipY = THREE.MathUtils.lerp(height, .213, prone);
-  const hipZ = -.61*prone;
+  const hipZ = THREE.MathUtils.lerp(-.04-.155*crouch,-.61,prone);
   const up = Math.cos(lean), forward = Math.sin(lean);
   ud.chest.rotation.x = lean;
   ud.chest.position.set(0,hipY-.675*up,hipZ-.675*forward);
@@ -316,7 +318,6 @@ function poseSoldier(ud, crouch, prone, pitch = 0, sprint = false, recoil = 0) {
   ud.shoulders.rotation.x = -aim + (sprint ? .29 : 0) - recoil*.09;
   ud.shoulders.position.z -= recoil*.04;
   poseArms(ud,prone,recoil);
-  ud.body.scale.y = 1-.13*crouch*(1-prone);
 }
 
 // Solve hip and knee angles from each ankle target. The swing foot lifts
@@ -327,13 +328,15 @@ function animateStride(ud, phase, speed, sprint, crouch, prone) {
   const reach = motion * (sprint ? .37 : .29) * (1 - .4*crouch);
   const stride = Math.sin(phase) * reach;
   const drop = .025 + stride * stride;
-  ud.body.position.y = -drop * ud.body.scale.y * (1 - prone);
+  ud.body.position.y = -drop * (1 - prone);
   for (const side of [-1,1]) {
     const hip = side < 0 ? ud.legL : ud.legR;
     const knee = hip.userData.knee;
     const lift = Math.max(0, side * Math.cos(phase)) * motion * (sprint ? .24 : .14);
-    const vertical = .77 - .31*crouch - drop - lift;
-    const forward = stride * side;
+    const vertical = .77 - .42*crouch - drop - lift*(1-.36*crouch);
+    // Stagger planted feet and place the pelvis behind the ankles in a squat.
+    const stagger = -.104*(1-motion);
+    const forward = (stride+stagger)*side+.04+.155*crouch;
     const bend = Math.acos(Math.min(1, Math.hypot(vertical, forward) / .77));
     hip.rotation.x = (-Math.atan2(forward, vertical) - bend)*(1-prone) + Math.acos(1-.76*prone);
     hip.rotation.z = side * prone * .23;
