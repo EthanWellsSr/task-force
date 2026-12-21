@@ -543,25 +543,40 @@ label { display:block; font-size:10px; letter-spacing:2px; color:#b7c1c9; margin
 
 /* ================= SCOREBOARD / END ================= */
 #scoreboard { display:flex; align-items:center; justify-content:center; background:rgba(5,10,15,.82); }
-.sb-wrap { display:flex; gap:26px; }
-.sb-team { min-width:300px; }
-.sb-team.ffa { min-width:520px; }
+.sb-wrap { display:flex; gap:14px; margin:auto; max-width:96vw; }
+.sb-team { flex:1; min-width:min(300px,92vw); }
+.sb-team.ffa { min-width:min(520px,92vw); }
 .sb-head { font-size:14px; font-weight:800; letter-spacing:2px; padding:8px 12px; margin-bottom:2px; }
 .sb-head.tf { background:rgba(60,110,170,.35); color:#8ec4f0; }
 .sb-head.sp { background:rgba(170,60,45,.35); color:#f09a8e; }
 .sb-head.ffa { background:rgba(170,120,45,.35); color:#f0c06a; }
 #scoreboard table, #endScreen table { width:100%; border-collapse:collapse; font-size:12px; }
 #scoreboard th, #endScreen th { text-align:left; font-size:9px; letter-spacing:2px; color:#98a6b1; padding:5px 12px; }
-#scoreboard td, #endScreen td { padding:5px 12px; background:rgba(15,18,11,.8); border-bottom:1px solid rgba(0,0,0,.4); }
+#scoreboard td, #endScreen td { padding:5px 12px; background:rgba(16,24,33,.9); border-bottom:1px solid rgba(0,0,0,.4); }
 #endScreen #endBoards { justify-content:center; }
 #endScreen th, #endScreen td { text-align:center; }
-tr.me td { color:#ff863d; font-weight:700; }
-#endScreen { display:flex; align-items:center; justify-content:center; background:rgba(5,10,15,.94); }
+#endScreen tr.me td, #scoreboard tr.me td { background:#523221; color:#ffb37f; font-weight:800; }
+#scoreboard { overflow:auto; }
+#endScreen .recap { display:flex; gap:18px; align-items:flex-start; }
+#endLocation { justify-content:center; margin-bottom:12px; }
+#endBoards { flex:1; margin:0; }
+#endScreen table, #scoreboard table { font-variant-numeric:tabular-nums; }
+@media(max-width:1080px) {
+  #endScreen .recap { flex-direction:column; align-items:center; }
+  #endScreen #endXp { width:min(100%,520px); }
+}
+@media(max-width:700px) {
+  .sb-wrap { flex-direction:column; }
+  #endScreen td, #endScreen th, #scoreboard td, #scoreboard th { padding:5px; }
+  #endScreen .end-inner { padding:10px 0; }
+  #endScreen #endScore { font-size:14px; }
+}
+#endScreen { display:flex; align-items:center; justify-content:center; background:linear-gradient(#070d13da,#070d13f5),url("../assets/operator.webp") center/cover; }
 .end-inner {
-  text-align:center; width:min(940px, 94vw); max-height:86vh;
+  text-align:center; width:min(1120px, 96vw); max-height:96vh;
   overflow-y:auto; padding:18px 26px;
 }
-#endResult { font-size:48px; letter-spacing:8px; margin-bottom:4px; }
+#endResult { font-size:clamp(38px,7vw,90px); letter-spacing:-.045em; margin-bottom:4px; }
 #endResult.win { color:#ff863d; text-shadow:0 0 40px rgba(255,134,61,.4); }
 #endResult.lose { color:#d05040; text-shadow:0 0 40px rgba(208,80,64,.35); }
 #endResult.draw { color:#aab7c2; }
@@ -569,8 +584,8 @@ tr.me td { color:#ff863d; font-weight:700; }
 
 /* P7: end-screen XP recap */
 #endXp {
-  width:320px; margin:0 auto 20px; padding:12px 16px; text-align:left;
-  background:rgba(16,23,30,.85); border:1px solid #39444d; border-radius:6px;
+  width:320px; margin:0; padding:18px 20px; text-align:left;
+  background:#111c26ed; border-top:3px solid #ff863d;
 }
 .xp-line { display:flex; justify-content:space-between; font-size:13px;
   color:#d8e0e6; letter-spacing:1px; padding:2px 0; }
@@ -604,7 +619,10 @@ tr.me td { color:#ff863d; font-weight:700; }
 .dev-btn.danger { border-color:#7a3a30; color:#d05040; }
 #devBadge { margin:0; }
 .xp-deltas { margin-top:8px; font-size:12px; color:#aab7c2; letter-spacing:2px; }
-#endScreen .panel-buttons { justify-content:center; margin-top:18px; }
+#endScreen .panel-buttons {
+  position:sticky; bottom:0; justify-content:center; padding:18px 0 8px;
+  background:linear-gradient(transparent,#080e14 30%);
+}
 
 /* ================= PAUSE ================= */
 #pauseScreen { display:flex; align-items:center; justify-content:center; background:rgba(5,10,15,.8); }

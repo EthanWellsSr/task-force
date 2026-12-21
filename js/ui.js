@@ -150,6 +150,7 @@ const UI = {
     if (id === 'pauseScreen') this.renderPauseSettings();
     if (id === 'menu' || id === 'classScreen') this.renderProfileBadge();
     if (id) this.$(id).classList.remove('hidden');
+    if (id === 'endScreen') this.$('endLocation').parentElement.scrollTop = 0;
   },
 
   // P8: compact profile badge on the menu + Create-a-Class, e.g.
@@ -1228,6 +1229,8 @@ const UI = {
   },
 
   showEnd(mode, win, scores, combatants, commit, daringUnlocked) {
+    const { mapId } = MAIN.matchInfo();
+    this.$('endLocation').textContent = [MAP_NAMES[mapId], mode?.name].filter(Boolean).join(' / ');
     this.renderEndXp(commit);
     // Victory-screen reward banner when this match completed the Daring David unlock.
     const dd = this.$('endDaringBanner');
