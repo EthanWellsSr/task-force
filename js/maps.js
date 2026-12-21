@@ -801,10 +801,7 @@ function buildTsarTaverns(scene, colliders) {
   (function sign(x, z) {
     for (const dz of [-1.7, 1.7]) k.box(x, 1.35, z + dz, 0.16, 2.7, 0.16, wood);
     k.box(x, 2.5, z, 0.14, 1.5, 4.0, 0xe8e2cc);            // board
-    k.box(x - 0.09, 2.86, z, 0.04, 0.5, 3.2, 0x2f5f8f, ns);
-    k.box(x - 0.09, 2.18, z, 0.04, 0.34, 2.4, 0x9a3a30, ns);
     k.box(x, 1.35, z, 0.12, 0.9, 1.5, 0x2e2f33);           // population counter
-    k.box(x - 0.08, 1.4, z, 0.04, 0.5, 1.1, 0xd8c860, ns);
   })(-7.6, -13.6);
 
   // ---- countdown tower on the horizon (visual only, out of bounds west)
@@ -813,6 +810,16 @@ function buildTsarTaverns(scene, colliders) {
   for (const ty of [2.5, 6.5, 10.5, 13.3]) {
     k.box(-17, ty, -26, 2.2, 0.14, 0.14, 0x9096a0, nsf);
     k.box(-17, ty, -26, 0.14, 0.14, 2.2, 0x9096a0, nsf);
+  }
+  // Cross braces and mounts connect the clock to the tower legs.
+  for (const side of [-1,1]) {
+    k.box(-17+side,14.1,-26,.18,1.92,.18,0x7c8186,nsf);
+    for (let i=0; i<3; i++) {
+      const y = 2.5 + i*4;
+      k.beam(-18,y,-26+side,-16,y+3.9,-26+side,.09,0x697781,nsf);
+      k.beam(-16,y,-26+side,-18,y+3.9,-26+side,.09,0x697781,nsf);
+      k.beam(-17+side,y,-27,-17+side,y+3.9,-25,.09,0x697781,nsf);
+    }
   }
   k.box(-17, 15.6, -26, 4.4, 2.2, 0.2, 0x2e2f33, nsf);     // countdown board
   k.box(-17, 15.6, -26.12, 3.4, 1.2, 0.06, 0xd83a30, nsf);

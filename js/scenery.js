@@ -110,6 +110,85 @@ const Scenery = (() => {
     group.add(limbs,leaves);
   }
 
+  function placard(group, x, y, z, width, height, yaw, paint) {
+    const canvas = document.createElement('canvas');
+    canvas.width = 512;
+    canvas.height = Math.round(canvas.width*height/width);
+    const ctx = canvas.getContext('2d');
+    const map = new THREE.CanvasTexture(canvas);
+    const face = new THREE.Mesh(new THREE.PlaneGeometry(width,height),
+      new THREE.MeshBasicMaterial({map}));
+    face.position.set(x,y,z);
+    face.rotation.y = yaw;
+    group.add(face);
+    function repaint(draw) {
+      ctx.save();
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      draw(ctx,canvas.width,canvas.height);
+      ctx.restore();
+      map.needsUpdate = true;
+    }
+    if (paint) repaint(paint);
+    return repaint;
+  }
+
+  function tavernSigns(group) {
+    placard(group,-7.72,2.5,-13.6,3.95,1.46,-Math.PI/2,(ctx,w,h) => {
+      ctx.fillStyle = '#eee5c8';
+      ctx.fillRect(0,0,w,h);
+      ctx.strokeStyle = '#305163';
+      ctx.lineWidth = 5;
+      ctx.strokeRect(8,8,w-16,h-16);
+      ctx.fillStyle = '#a33b29';
+      ctx.font = 'italic bold 35px Georgia';
+      ctx.fillText('Welcome to',w/2,42);
+      ctx.fillStyle = '#234455';
+      ctx.font = '900 62px Arial';
+      ctx.fillText('TSAR TAVERNS',w/2,106,w-40);
+      ctx.font = 'bold 22px monospace';
+      ctx.fillText('★    TEST SITE  01    ★',w/2,h-30);
+    });
+    const clock = placard(group,-17,15.6,-25.88,4.32,2.12,0);
+    const population = placard(group,-7.72,1.35,-13.6,1.47,.86,-Math.PI/2);
+    let lastTime, lastCount;
+    return (time, combatants) => {
+      const seconds = Math.floor(Math.max(0,time));
+      if (seconds !== lastTime) {
+        lastTime = seconds;
+        const timer = isFinite(seconds)
+          ? Math.floor(seconds/60) + ':' + String(seconds%60).padStart(2,'0') : '∞';
+        clock((ctx,w,h) => {
+          ctx.fillStyle = '#10151a';
+          ctx.fillRect(0,0,w,h);
+          ctx.fillStyle = '#ede4cf';
+          ctx.font = 'bold 33px monospace';
+          ctx.fillText('MATCH TIME', w/2, 42);
+          ctx.fillStyle = '#ff623d';
+          ctx.shadowBlur = 16;
+          ctx.shadowColor = '#ff3f16';
+          ctx.font = 'bold 147px monospace';
+          ctx.fillText(timer,w/2,h*.63,w-30);
+        });
+      }
+      let count = 0;
+      for (const actor of combatants) if (actor.alive) count++;
+      if (count !== lastCount) {
+        lastCount = count;
+        population((ctx,w,h) => {
+          ctx.fillStyle = '#191f22';
+          ctx.fillRect(0,0,w,h);
+          ctx.fillStyle = '#eee5c8';
+          ctx.font = 'bold 55px Arial';
+          ctx.fillText('POPULATION',w/2,58);
+          ctx.fillStyle = '#ffbc40';
+          ctx.font = 'bold 174px monospace';
+          ctx.fillText(String(count).padStart(2,'0'),w/2,194);
+        });
+      }
+    };
+  }
+
   function build(scene, mapId) {
     const group = new THREE.Group();
     group.name = 'arena-horizon';
@@ -128,6 +207,7 @@ const Scenery = (() => {
       grove(group, [[19,14.5,9],[23,12,11],[-18,-15.5,10],[-23,-12,8],[-19,16,12],[20,-14,9]]);
     }
     scene.add(group);
+    if (mapId === 'tsartaverns') return tavernSigns(group);
   }
 
   return { build };

@@ -5111,7 +5111,7 @@ function startMatch(mapId, modeId = 'tdm') {
   sun.shadow.camera.far = 150;
   G.scene.add(sun);
   Graphics.addSky(G.scene, mapId, sun);
-  Scenery.build(G.scene, mapId);
+  G.map.updateSigns = Scenery.build(G.scene, mapId);
   G.scene.fog.near = 9;
   G.scene.fog.far = Math.max(95, G.scene.fog.far * .8);
   G.scene.add(new THREE.HemisphereLight(G.map.hemi.sky, G.map.hemi.ground, G.map.hemi.intensity * .92));
@@ -6937,6 +6937,7 @@ function loop() {
   if (G.scene) {
     if ((player.alive || G.state === 'dead') && G.state !== 'nukecine')
       updateCameraAndViewmodel(live ? dt : 0);
+    G.map?.updateSigns?.(G.timeLeft, G.combatants);
     G.map?.updateSmoke?.(G.time);
     G.renderer.render(G.scene, G.camera);
   }
