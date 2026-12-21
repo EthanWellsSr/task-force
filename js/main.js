@@ -1081,18 +1081,28 @@ const VM_RECIPES = {
 };
 
 // Models own their geometry and materials, but share the flash and camo maps.
-function releaseViewModel() {
-  if (!vmGun) return;
-  vmRoot.remove(vmGun);
-  vmGun.traverse(part => {
+let holstering = null;
+function disposeWeapon(model) {
+  vmRoot.remove(model);
+  model.traverse(part => {
     part.geometry?.dispose();
     if (part.material && part.material !== Graphics.flash) part.material.dispose();
   });
-  vmGun = null;
 }
 
-function buildViewModel(w) {
-  releaseViewModel();
+function releaseViewModel() {
+  if (holstering) disposeWeapon(holstering.model);
+  if (vmGun) disposeWeapon(vmGun);
+  holstering = vmGun = null;
+}
+
+function buildViewModel(w, switching = false) {
+  if (switching && vmGun && !holstering) {
+    holstering = { model:vmGun, position:vmGun.position.clone(), rotation:vmGun.rotation.clone() };
+    vmGun.userData.flash.visible = false;
+    const laser = vmGun.userData.laser;
+    if (laser) laser.beam.visible = laser.dot.visible = false;
+  } else releaseViewModel();
   // #16c: the tomahawk is its own held viewmodel (an axe + one fist), built
   // apart from the gun machinery — no sights/mag/attachments. axeBody groups
   // the hatchet so it can hide while the axe is out (thrown, mag 0).
@@ -6174,7 +6184,7 @@ function switchWeapon(idx) {
   player.reloadWasEmpty = false;
   player.burstQueue = 0;
   player.adsToggle = false;
-  buildViewModel(curW().def);
+  buildViewModel(curW().def, true);
 }
 
 function startReload() {
@@ -6870,6 +6880,26 @@ function updateCameraAndViewmodel(dt) {
     // the camera instead of hiding behind the receiver; bolt work rolls
     // positive so the right-side handle comes up into view
     vmGun.rotation.z = dip * 0.5 - rTilt * 0.42 + bReach * 0.18 + (isAk ? rRack * 0.18 : 0);
+    // The logical weapon switches immediately. Release its predecessor as
+    // soon as it drops out of sight, then settle the new grip before firing.
+    if (holstering) {
+      const { model, position, rotation } = holstering;
+      const down = _ss((.4-player.switchT)/.16);
+      model.visible = !melee;
+      model.position.copy(position);
+      model.position.y -= down*.43;
+      model.rotation.copy(rotation);
+      model.rotation.x -= down*.84;
+      model.rotation.z -= down*.28;
+      if (down >= 1) {
+        disposeWeapon(model);
+        holstering = null;
+      }
+    }
+    const draw = _ss(player.switchT/.24);
+    if (draw && !melee) vmGun.position.y = target.y - draw*.4;
+    vmGun.rotation.x -= draw*.74;
+    vmGun.rotation.z += draw*.31;
     // Prone ground recognition: with the low prone eye (0.35), the camera
     // pitch tilts the weapon muzzle-first into the deck and it sinks through
     // the surface the player lies on. Pose the gun first, then measure its
@@ -6906,7 +6936,7 @@ function updateCameraAndViewmodel(dt) {
     // frame, pooled meshes, no allocations here.
     const laser = vmGun.userData.laser;
     if (laser) {
-      const show = player.adsAmt < 0.5 && !player.sprinting;
+      const show = player.adsAmt < 0.5 && !player.sprinting && player.switchT <= 0;
       laser.beam.visible = laser.dot.visible = show;
       if (show) {
         vmGun.updateWorldMatrix(true, false);
@@ -6936,7 +6966,7 @@ function updateCameraAndViewmodel(dt) {
     }
     // hide gun when fully scoped
     const scoped = player.adsAmt > 0.85 && def.scopeOverlay;
-    vmGun.visible = !scoped && !melee;
+    vmGun.visible = !scoped && !melee && !holstering;
     document.getElementById('scopeOverlay').classList.toggle('hidden', !scoped);
   }
   muzzleLight.intensity = Math.max(0, muzzleLight.intensity - dt * 22);
