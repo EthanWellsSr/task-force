@@ -200,6 +200,28 @@ function soldierSection(key, build) {
   return mesh;
 }
 
+// Solve hip and knee angles from each ankle target. The swing foot lifts
+// while the other leg bears weight. Counter-rotate boots to keep soles level.
+function animateStride(ud, phase, speed, sprint, crouch, prone) {
+  if (!ud.legL || !ud.legR) return;
+  const motion = Math.min(1, speed / 3) * (1 - prone);
+  const reach = motion * (sprint ? .37 : .29) * (1 - .4*crouch);
+  const stride = Math.sin(phase) * reach;
+  const drop = .025 + stride * stride + .28*crouch;
+  ud.body.position.y = -drop * ud.body.scale.y * (1 - prone);
+  for (const side of [-1,1]) {
+    const hip = side < 0 ? ud.legL : ud.legR;
+    const knee = hip.userData.knee;
+    const lift = Math.max(0, side * Math.cos(phase)) * motion * (sprint ? .24 : .14);
+    const vertical = .64 - drop - lift;
+    const forward = stride * side;
+    const bend = Math.acos(Math.min(1, Math.hypot(vertical, forward) / .64));
+    hip.rotation.x = -Math.atan2(forward, vertical) - bend;
+    knee.rotation.x = 2 * bend;
+    hip.userData.boot.rotation.x = -hip.rotation.x - knee.rotation.x;
+  }
+}
+
 function buildSoldierMesh(team, name, showTag, weaponRef = null) {
   const c = teamColors(team), helmet = helmetColorForTeam(team);
   const g = new THREE.Group();
@@ -207,16 +229,24 @@ function buildSoldierMesh(team, name, showTag, weaponRef = null) {
   g.add(body);
   const rubber = 0x1d2024, webbing = 0x323631, trim = 0x777863;
   function leg(side) {
-    const joint = soldierSection('leg/' + c.uniform + '/' + side, (pad, oval) => {
-      pad(.218,.41,.255,c.uniform,0,-.17,0);
-      pad(.185,.32,.21,c.uniform,0,-.49,-.025);
+    const joint = soldierSection('thigh/' + c.uniform + '/' + side, pad => {
+      pad(.218,.38,.255,c.uniform,0,-.155,0);
       pad(.074,.18,.19,c.vest,side*.11,-.19,-.01);
-      pad(.18,.17,.09,webbing,0,-.366,.103);
-      oval(.142,.134,.067,rubber,0,-.363,.14);
-      pad(.193,.17,.237,rubber,0,-.625,-.02);
-      pad(.198,.126,.345,rubber,0,-.68,.038);
-      pad(.204,.032,.352,0x101318,0,-.734,.038);
     });
+    const knee = soldierSection('shin/' + c.uniform, (pad, oval) => {
+      pad(.185,.343,.21,c.uniform,0,-.136,0);
+      pad(.18,.17,.09,webbing,0,-.01,.103);
+      oval(.142,.134,.067,rubber,0,-.01,.14);
+    });
+    const boot = soldierSection('boot', pad => {
+      pad(.193,.17,.237,rubber,0,.019,-.02);
+      pad(.198,.126,.345,rubber,0,-.04,.038);
+      pad(.204,.032,.352,0x101318,0,-.094,.038);
+    });
+    knee.position.y = boot.position.y = -.32;
+    joint.add(knee);
+    knee.add(boot);
+    joint.userData = { knee, boot };
     joint.position.set(side*.133,.75,0);
     body.add(joint);
     return joint;
@@ -434,7 +464,7 @@ class Bot {
     this.proneAmt += (pWant - this.proneAmt) * Math.min(1, dt * 8);
     const body = this.mesh.userData.body;
     if (body) {
-      const yScale = THREE.MathUtils.lerp(THREE.MathUtils.lerp(1, 0.73, this.crouchAmt), 0.36, this.proneAmt);
+      const yScale = THREE.MathUtils.lerp(THREE.MathUtils.lerp(1, 0.87, this.crouchAmt), 0.36, this.proneAmt);
       const zScale = THREE.MathUtils.lerp(1, 1.35, this.proneAmt);
       body.scale.set(1, yScale, zScale);
     }
@@ -845,8 +875,7 @@ class Bot {
       if (this.dazeT > 0) this.dazeT -= dt;
       if (this.blindT > 0) this.blindT -= dt;
       this.mesh.position.copy(this.pos);
-      ud.legL.rotation.x *= 0.8;
-      ud.legR.rotation.x *= 0.8;
+      animateStride(ud, 0, 0, false, this.crouchAmt, this.proneAmt);
       return;
     }
     if (this.dazeT > 0) this.dazeT -= dt;
@@ -1018,14 +1047,7 @@ class Bot {
     // ---- animate
     this.mesh.position.copy(this.pos);
     this.mesh.rotation.set(0, this.yaw, 0);
-    if (this.speedNow > 0.5) {
-      this.walkPhase += dt * 9;
-      const s = Math.sin(this.walkPhase) * (this.sprinting ? 0.75 : this.proneAmt > 0.5 ? 0.25 : 0.55);
-      ud.legL.rotation.x = s;
-      ud.legR.rotation.x = -s;
-    } else {
-      ud.legL.rotation.x *= 0.8;
-      ud.legR.rotation.x *= 0.8;
-    }
+    this.walkPhase += dt * Math.min(13, this.speedNow * 2.2);
+    animateStride(ud, this.walkPhase, this.speedNow, this.sprinting, this.crouchAmt, this.proneAmt);
   }
 }

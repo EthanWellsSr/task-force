@@ -5397,17 +5397,14 @@ function applyReplayFrameToMesh(mesh, frame, replayT, fall = 0, weaponOverride =
   mesh.rotation.set(-Math.PI * 0.5 * fall, frame.meshYaw || 0, 0);
   const ud = mesh.userData || {};
   if (ud.body) {
-    ud.body.scale.y = THREE.MathUtils.lerp(THREE.MathUtils.lerp(1, 0.73, frame.crouchAmt || 0), 0.36, frame.proneAmt || 0);
+    ud.body.scale.y = THREE.MathUtils.lerp(THREE.MathUtils.lerp(1, 0.87, frame.crouchAmt || 0), 0.36, frame.proneAmt || 0);
     ud.body.scale.z = THREE.MathUtils.lerp(1, 1.35, frame.proneAmt || 0);
     ud.body.rotation.x = -0.16 * (frame.throwAmt || 0);
   }
   if (ud.gun) ud.gun.visible = (frame.throwAmt || 0) < 0.08;
   const moving = (frame.speedNow || 0) > 0.5 && fall <= 0;
-  const leg = moving
-    ? Math.sin((frame.t || replayT) * 9) * (frame.sprinting ? 0.75 : (frame.proneAmt || 0) > 0.5 ? 0.25 : 0.55)
-    : 0;
-  if (ud.legL) ud.legL.rotation.x = leg;
-  if (ud.legR) ud.legR.rotation.x = -leg;
+  animateStride(ud, (frame.t || replayT) * (frame.sprinting ? 13 : 9),
+    moving ? frame.speedNow : 0, frame.sprinting, frame.crouchAmt || 0, frame.proneAmt || 0);
   if (ud.flash) {
     ud.flash.visible = !!frame.flash;
     if (ud.flash.visible) ud.flash.rotation.z = ((frame.t || replayT) * 31) % (Math.PI * 2);
