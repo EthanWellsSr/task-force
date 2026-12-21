@@ -77,9 +77,7 @@ function soldierWeaponDef(ref) {
   return null;
 }
 
-// Third-person held gun. Most of the legacy arsenal retains the compact
-// generic silhouette, but the AK has a keyed Type 3 model so bots and the true
-// kill-cam replay show the actual weapon used instead of a universal black box.
+// Third-person weapons share silhouettes by model, with a dedicated AK.
 function buildSoldierWeaponMesh(ref) {
   const def = soldierWeaponDef(ref);
   const key = def ? def.key : '';
@@ -116,8 +114,44 @@ function buildSoldierWeaponMesh(ref) {
     part(0.02, 0.08, 0.025, steel, 0.035, 0.105, 0.77);
     part(0.012, 0.07, 0.018, 0x111315, 0, 0.105, 0.77);
   } else {
-    part(0.09, 0.14, 0.85, 0x22252a, 0, 0, 0);
+    const model = def?.model || 'ar';
+    const length = { pistol:.126, smg:.343, lmg:.622, shotgun:.565, sniper:.76, marksman:.68 }[model] || .5;
+    const metal = 0x252b31, black = 0x16181a;
+    g.userData.muzzle = g.position.z + length;
+    g.add(soldierSection('weapon/' + model, (pad, oval) => {
+      if (model === 'tomahawk') {
+        pad(.043,.46,.04,0x775334,0,.068,-.09);
+        pad(.06,.103,.192,0x72787b,0,.263,-.05);
+        return;
+      }
+      if (model === 'pistol') {
+        pad(.062,.076,.286,metal,0,.026,-.017);
+        pad(.058,.14,.085,black,0,-.051,-.109,.16);
+        pad(.032,.017,.036,black,0,.07,-.124);
+        return;
+      }
+      pad(.096,.123,.351,metal,0,.018,-.062);
+      pad(.083,.127,.157,black,0,.005,-.286);
+      pad(.063,.126,.073,black,0,-.071,-.139,-.2);
+      pad(.086,.092,.218,0x394044,0,.01,.157);
+      pad(.033,.033,length-.22,black,0,.024,(length+.22)/2);
+      pad(.048,.048,.064,metal,0,.024,length-.032);
+      pad(.016,.062,.022,black,0,.067,.222);
+      if (model === 'sniper' || model === 'marksman') {
+        pad(.036,.061,.16,black,0,.089,-.085);
+        oval(.08,.08,.384,black,0,.133,-.082);
+        pad(.089,.089,.074,metal,0,.133,.073);
+      } else if (model === 'crossbow') {
+        for (const side of [-1,1]) pad(.42,.04,.04,metal,.186*side,.044,.334,0,0,side*.39);
+      } else {
+        pad(.04,.031,.054,black,0,.088,-.131);
+      }
+      if (model === 'lmg') pad(.158,.163,.16,0x4c5139,0,-.105,.047);
+      else if (model === 'shotgun') pad(.047,.047,.24,metal,0,-.03,.32);
+      else pad(.061,.197,.085,black,0,-.092,.071,-.18);
+    }));
   }
+  if (key === 'ak47') g.userData.muzzle = g.position.z + .955;
   g.userData.weaponKey = key;
   return g;
 }
@@ -131,6 +165,7 @@ function setSoldierWeapon(mesh, ref) {
   const gun = buildSoldierWeaponMesh(ref);
   mesh.userData.body.add(gun);
   mesh.userData.gun = gun;
+  mesh.userData.flash.position.z = gun.userData.muzzle;
   mesh.userData.weaponKey = key;
 }
 
@@ -231,7 +266,7 @@ function buildSoldierMesh(team, name, showTag, weaponRef = null) {
   const flash = new THREE.Mesh(
     new THREE.PlaneGeometry(0.4, 0.4),
     new THREE.MeshBasicMaterial({ color: 0xffd080, transparent: true, opacity: 0.95, depthWrite: false, side: THREE.DoubleSide }));
-  flash.position.set(0, 1.3, 1.05);
+  flash.position.set(0, 1.324, gun.userData.muzzle);
   flash.visible = false;
   body.add(flash);
   if (showTag) g.add(makeNameSprite(name, '#7ab4f0'));
