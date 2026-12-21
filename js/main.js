@@ -1463,33 +1463,35 @@ function buildViewModel(w) {
   // can offset from it and snap back
   g.userData.armSupport = arm(sup[0], sup[1], sup[2] || 'cup', -1, -0.38, 0.68);
   g.userData.armSupport.userData.rest = g.userData.armSupport.position.clone();
-  // P55: suppressor — one dark tube hung off the muzzle, aligned by the
-  // same per-model `len` every recipe already declares (so AR/SMG/pistol
-  // alignment is free). The flash quad mounts past it and HALVES —
-  // suppressed shots flash small.
+  // Match attachments, flash and tracer origin to the slide on each pistol.
+  const muzzleY = ({ m9:.042, usp:.036, deagle:.03, g18:.032 })[w.key] ?? .005;
+  if (w.key === 'usp' || w.key === 'g18' || w.key === 'deagle') {
+    cyl(.013,.024,0x31343a,0,muzzleY,-len+.011);
+    cyl(.008,.003,0x090a0b,0,muzzleY,-len);
+  }
   let muzzleZ = -len, fSize = flashSize;
   if (w.attachments && w.attachments.includes('suppressor')) {
-    cyl(0.027, 0.22, 0x17191c, 0, 0.005, -len - 0.1);  // the can
-    cyl(0.017, 0.02, 0x0d0e10, 0, 0.005, -len - 0.205); // dark bore cap
+    cyl(0.027, 0.22, 0x17191c, 0, muzzleY, -len - 0.1);  // the can
+    cyl(0.017, 0.02, 0x0d0e10, 0, muzzleY, -len - 0.205); // dark bore cap
     muzzleZ = -len - 0.21;
     fSize = flashSize * 0.5;
   } else if (w.attachments && w.attachments.includes('compensator')) {
     // compensator — a stubby ported muzzle brake. Loud, so the flash stays
     // full-size; the vents just push it forward off the ports.
-    cyl(0.033, 0.085, 0x26282d, 0, 0.005, -len - 0.045);       // brake body
-    part(0.08, 0.02, 0.052, 0x0e1013, 0, 0.033, -len - 0.05);  // top vent slot
-    part(0.08, 0.02, 0.052, 0x0e1013, 0, -0.02, -len - 0.05);  // bottom vent slot
+    cyl(0.033, 0.085, 0x26282d, 0, muzzleY, -len - 0.045);       // brake body
+    part(0.08, 0.02, 0.052, 0x0e1013, 0, muzzleY + .028, -len - 0.05);  // top vent slot
+    part(0.08, 0.02, 0.052, 0x0e1013, 0, muzzleY - .025, -len - 0.05);  // bottom vent slot
     muzzleZ = -len - 0.09;
   }
   // muzzle flash quad
   const flash = new THREE.Mesh(
     new THREE.PlaneGeometry(fSize, fSize),
     Graphics.flash);
-  flash.position.set(0, 0.005, muzzleZ);
+  flash.position.set(0, muzzleY, muzzleZ);
   flash.visible = false;
   g.add(flash);
   g.userData.flash = flash;
-  g.userData.muzzleLocal = new THREE.Vector3(0, 0, muzzleZ);
+  g.userData.muzzleLocal = new THREE.Vector3(0, muzzleY, muzzleZ);
   // lowest solid point of the gun relative to its anchor (arms excluded —
   // sleeves lying in the ground read correctly when prone): drives the
   // prone ground clamp in updateCameraAndViewmodel
