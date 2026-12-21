@@ -719,6 +719,48 @@ function buildTsarTaverns(scene, colliders) {
     // put a ceiling over the upper steps, head-blocking the route
     t.box(-13.75, GROOF, 5.05, 8.9, 0.2, 4.9, roofC);
     t.box(-13.75, GROOF - 0.03, 5.0, 9.1, 0.12, 5.0, TRIM, ns);   // eave
+    // Open shutters leave the full vaultable rectangle clear.
+    const shutter = s>0 ? 0x4c605a : 0x455467;
+    k.trim(scene,add => {
+      const piece = (x,y,z,w,h,d,tint) => add(x*s,y,z*s,w,h,d,tint);
+      function shutters(x,y,z,width,height,front) {
+        const panel = (u,v,out,w,h,d,tint) => front
+          ? piece(x+out,y+v,z+u,d,h,w,tint)
+          : piece(x+u,y+v,z-out,w,h,d,tint);
+        for (const sign of [-1,1]) {
+          const center = sign*(width/2+.37);
+          panel(center,0,.055,.45,height+.14,.066,shutter);
+          for (const edge of [-1,1]) {
+            panel(center+edge*.198,0,.098,.047,height+.14,.045,shutter);
+            panel(center,height*.5*edge,.098,.36,.064,.045,shutter);
+          }
+          for (let i=0;i<12;i++) panel(center,(i-5.5)*(height-.11)/12,.095,.35,.045,.027,0x364443);
+        }
+        panel(0,height/2+.106,.077,width+.32,.086,.147,TRIM);
+        panel(0,-height/2-.073,.09,width+.29,.095,.21,TRIM);
+      }
+      shutters(-9.35,1.775,-5.8,2.4,1.65,true);
+      for (const z of [-6.6,-.2]) shutters(-9.35,4.4,z,2,1.4,true);
+      shutters(-15.3,1.775,-9.15,1.8,1.65,false);
+      shutters(-14.9,4.4,-9.15,1.8,1.4,false);
+      for (const x of [-18.09,-9.41]) {
+        piece(x,2.66,-9.1,.218,5.32,.208,TRIM);
+        piece(x,4.07,3.09,.218,2.48,.208,TRIM);
+      }
+      // Front gutter, elbow, downspout and wall straps.
+      piece(-8.73,5.31,-3,.163,.138,13.5,0xc9c7b8);
+      piece(-9.0,5.17,-8.59,.65,.103,.119,TRIM);
+      piece(-8.73,5.225,-8.59,.105,.16,.119,TRIM);
+      piece(-9.27,2.64,-8.59,.113,5.05,.119,TRIM);
+      for (const y of [.44,2.31,4.72]) piece(-9.26,y,-8.59,.136,.06,.155,0x898e86);
+      piece(-9.19,.126,-8.59,.266,.122,.124,TRIM);
+      // Recessed entry casing and overhead garage door track.
+      for (const z of [-1.5,-.1]) piece(-9.3,1.1,z,.135,2.2,.167,TRIM);
+      piece(-9.3,2.298,-.8,.164,.18,1.64,TRIM);
+      for (const z of [3.58,6.82]) piece(-9.31,1.18,z,.12,2.36,.22,TRIM);
+      piece(-9.31,2.47,5.2,.12,.225,3.46,TRIM);
+      for (const z of [3.78,6.62]) piece(-11.3,2.42,z,3.45,.055,.076,0x4f5456);
+    });
     // ---- rear deck at second-floor level + exterior staircase down
     // deck + stairs stop at the wall's outer face (x -18.15): wider spans
     // used to punch 0.15 through into the garage/kitchen interiors
