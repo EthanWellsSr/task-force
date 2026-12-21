@@ -300,8 +300,9 @@ function poseSoldier(ud, crouch, prone, pitch = 0, sprint = false, recoil = 0) {
   const standingLean = sprint ? .24 : .085;
   const lean = Math.acos(1 - .9*prone) +
     THREE.MathUtils.lerp(standingLean,.41,crouch)*(1-prone);
-  const height = .88 - .42*crouch;
-  const hipY = THREE.MathUtils.lerp(height, .213, prone);
+  // Rise slightly out of a deep squat before extending the legs behind.
+  const height = .88 - .42*crouch*Math.pow(1-prone,4);
+  const hipY = THREE.MathUtils.lerp(height, .241, prone);
   const hipZ = THREE.MathUtils.lerp(-.04-.155*crouch,-.61,prone);
   const up = Math.cos(lean), forward = Math.sin(lean);
   ud.chest.rotation.x = lean;
@@ -333,15 +334,27 @@ function animateStride(ud, phase, speed, sprint, crouch, prone) {
     const hip = side < 0 ? ud.legL : ud.legR;
     const knee = hip.userData.knee;
     const lift = Math.max(0, side * Math.cos(phase)) * motion * (sprint ? .24 : .14);
-    const vertical = .77 - .42*crouch - drop - lift*(1-.36*crouch);
-    // Stagger planted feet and place the pelvis behind the ankles in a squat.
+    // Set ankle clearance from the pitch of the sole. Solve against hip
+    // height throughout the transition so neither toe tunnels underground.
+    const toe = prone*Math.PI/2;
+    const ankleY = .11*Math.cos(toe)+.193*Math.sin(toe);
+    const vertical = hip.position.y + ud.body.position.y - ankleY - lift*(1-.36*crouch);
     const stagger = -.104*(1-motion);
-    const forward = (stride+stagger)*side+.04+.155*crouch;
-    const bend = Math.acos(Math.min(1, Math.hypot(vertical, forward) / .77));
-    hip.rotation.x = (-Math.atan2(forward, vertical) - bend)*(1-prone) + Math.acos(1-.76*prone);
-    hip.rotation.z = side * prone * .23;
-    knee.rotation.x = THREE.MathUtils.lerp(2 * bend, .24, prone);
-    hip.userData.boot.rotation.x = -(hip.rotation.x + knee.rotation.x)*(1-prone);
+    const planted = (stride+stagger)*side+.04+.155*crouch;
+    const plantedHeight = .77-.42*crouch*Math.pow(1-prone,4)-drop-lift*(1-.36*crouch);
+    const bend = Math.acos(Math.min(1,Math.hypot(plantedHeight,planted)/.77));
+    const start = -Math.atan2(planted,plantedHeight)-bend;
+    // Sweep the thigh behind the pelvis, then solve the shin angle from
+    // the remaining height. Keep the pad above the floor during the sweep.
+    const hipY = hip.position.y+ud.body.position.y;
+    let thigh = THREE.MathUtils.lerp(start,1.37,prone);
+    if (hipY < .55 && thigh>0) thigh = Math.max(thigh,Math.acos((hipY-.165)/.385));
+    const shin = Math.acos(THREE.MathUtils.clamp(vertical/.385-Math.cos(thigh),-1,1));
+    hip.rotation.order = 'YXZ';
+    hip.rotation.x = thigh;
+    hip.rotation.y = -side*prone*.24;
+    knee.rotation.x = Math.max(0,shin-thigh);
+    hip.userData.boot.rotation.x = toe-hip.rotation.x-knee.rotation.x;
   }
 }
 
