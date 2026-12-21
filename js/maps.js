@@ -57,6 +57,57 @@ function corridorClear(a, b, colliders) {
   return true;
 }
 
+// Shared seamless surface grain. A local seed keeps map visuals stable and
+// leaves gameplay randomness alone. Mipmaps soften distant detail.
+function makeSurfaceGrain() {
+  const size = 512;
+  const pixels = new Uint8Array(size * size * 4);
+  let seed = 751;
+  const random = () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 4294967296 - 0.5;
+  };
+  const field = new Float32Array(size * size);
+  for (const [step, strength] of [[64, 34], [16, 24], [4, 20], [1, 44]]) {
+    const n = size / step;
+    const grid = Float32Array.from({ length:n * n }, random);
+    const sample = (x, y) => grid[(x % n) + (y % n) * n];
+    for (let y = 0; y < size; y++) {
+      const j = Math.floor(y / step), v = y / step - j;
+      for (let x = 0; x < size; x++) {
+        const i = Math.floor(x / step), u = x / step - i;
+        const a = sample(i, j) * (1 - u) + sample(i + 1, j) * u;
+        const b = sample(i, j + 1) * (1 - u) + sample(i + 1, j + 1) * u;
+        field[y * size + x] += strength * (a * (1 - v) + b * v);
+      }
+    }
+  }
+  for (let i = 0; i < field.length; i++) {
+    const shade = Math.min(255, 230 + field[i]);
+    pixels.fill(shade, i * 4, i * 4 + 3);
+    pixels[i * 4 + 3] = 255;
+  }
+  const texture = new THREE.DataTexture(pixels, size, size, THREE.RGBAFormat);
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  texture.generateMipmaps = true;
+  texture.minFilter = THREE.LinearMipmapLinearFilter;
+  texture.magFilter = THREE.LinearFilter;
+  texture.needsUpdate = true;
+  return texture;
+}
+const surfaceGrain = makeSurfaceGrain();
+
+// Project each face in world units so adjacent segments join without seams.
+function mapBoxGeometry(cx, cy, cz, w, h, d) {
+  const geometry = new THREE.BoxGeometry(w, h, d);
+  const { position, normal, uv } = geometry.attributes;
+  for (let i = 0; i < position.count; i++) {
+    const x = cx + position.getX(i), y = cy + position.getY(i), z = cz + position.getZ(i);
+    uv.setXY(i, (normal.getX(i) ? z : x) / 6, (normal.getY(i) ? z : y) / 6);
+  }
+  return geometry;
+}
+
 class MapKit {
   constructor(scene, colliders) {
     this.scene = scene;
@@ -65,12 +116,16 @@ class MapKit {
     this._mats = {};
   }
   mat(color) {
-    if (!this._mats[color]) this._mats[color] = new THREE.MeshLambertMaterial({ color });
+    if (!this._mats[color]) {
+      const material = new THREE.MeshLambertMaterial({ color, map:surfaceGrain });
+      material.color.multiplyScalar(1.10);
+      this._mats[color] = material;
+    }
     return this._mats[color];
   }
   // Box centered at (cx, cy, cz)
   box(cx, cy, cz, w, h, d, color, opts = {}) {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), this.mat(color));
+    const m = new THREE.Mesh(mapBoxGeometry(cx, cy, cz, w, h, d), this.mat(color));
     m.position.set(cx, cy, cz);
     m.castShadow = opts.shadow !== false;
     m.receiveShadow = true;
