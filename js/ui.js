@@ -212,6 +212,31 @@ const UI = {
     });
   },
 
+  showRecord() {
+    const { stats, xp, level } = Profile.load();
+    this.$('recordRank').textContent = 'LVL ' + level + ' / ' + Profile.rankName(level) + ' / ' + xp.toLocaleString() + ' XP';
+    const rows = [
+      ['Matches', stats.matchesPlayed], ['Wins', stats.wins],
+      ['Losses', stats.losses], ['Quits', stats.quits],
+      ['Kills', stats.kills], ['Deaths', stats.deaths],
+      ['Assists', stats.assists], ['Headshots', stats.headshots],
+      ['Melee kills', stats.meleeKills], ['Killstreak kills', stats.killstreakKills],
+      ['Nukes called', stats.nukesCalled], ['Match XP earned', stats.totalXpEarned],
+    ];
+    const list = this.$('careerStats');
+    list.replaceChildren();
+    for (const [label, value] of rows) {
+      const entry = document.createElement('div');
+      const term = document.createElement('dt');
+      term.textContent = label;
+      const count = document.createElement('dd');
+      count.textContent = value.toLocaleString();
+      entry.append(term, count);
+      list.append(entry);
+    }
+    this.$('record').showModal();
+  },
+
   renderRules() {
     const { teamSize, scoreLimit, timeLimit, enemyDifficulty } = this.settings;
     const teams = this.selectedMode === 'tdm';
@@ -256,6 +281,7 @@ const UI = {
       };
     }
     this.renderRules();
+    this.$('menuBadge').onclick = () => { AudioSys.uiClick(); this.showRecord(); };
     this.$('btnClasses').onclick = () => { AudioSys.uiClick(); this.renderClassEditor(); this.show('classScreen'); };
     this.$('btnSettings').onclick = () => { AudioSys.uiClick(); this.renderSettings(); this.show('settingsScreen'); };
     this.$('btnClassBack').onclick = () => { AudioSys.uiClick(); this.saveClasses(); this.show(MAIN.inMatch() ? 'spawnScreen' : 'menu'); if (MAIN.inMatch()) this.renderSpawnScreen(); };

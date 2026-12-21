@@ -85,7 +85,7 @@
         </svg>
         <button id="btnClasses">CREATE A CLASS</button>
         <button id="btnSettings">OPTIONS</button>
-        <div id="menuBadge" class="profile-badge"></div>
+        <button id="menuBadge" class="profile-badge" aria-haspopup="dialog" title="View combat record"></button>
       </header>
       <div class="briefing">
         <div class="eyebrow">BOT MATCH</div>
@@ -133,6 +133,13 @@
       <div id="menuControlHint" class="menu-hint"></div>
     </div>
   </div>
+
+  <dialog id="record" class="panel" aria-labelledby="recordTitle">
+    <h2 id="recordTitle">COMBAT RECORD</h2>
+    <div id="recordRank" class="eyebrow"></div>
+    <dl id="careerStats"></dl>
+    <form method="dialog" class="panel-buttons"><button class="menu-btn">BACK</button></form>
+  </dialog>
 
   <!-- ============ CREATE A CLASS ============ -->
   <div id="classScreen" class="screen hidden">

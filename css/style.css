@@ -640,3 +640,18 @@ label { display:block; font-size:10px; letter-spacing:2px; color:#b7c1c9; margin
   .weapon-stats { display:grid; grid-template-columns:1fr 1fr; column-gap:24px; }
   .weapon-stats > :not(.stat-row) { grid-column:1/-1; }
 }
+
+#menuBadge::after { content:"  ›"; color:#ff9959; }
+#menuBadge:hover { color:#ff9959; }
+#record { margin:auto; color:white; border:0; border-top:3px solid #ff863d; }
+#record::backdrop { background:#04090edb; }
+#careerStats { margin-top:22px; display:grid; grid-template-columns:repeat(2,1fr); gap:0 24px; }
+#careerStats div {
+  display:flex; justify-content:space-between; gap:6px; align-items:center;
+  padding:12px 0; border-bottom:1px solid #ffffff24;
+}
+#careerStats dt { font-size:13px; color:#c8d1db; }
+#careerStats dd { font-size:18px; font-weight:bold; }
+@media(max-width:480px) {
+  #careerStats { grid-template-columns:1fr; }
+}
