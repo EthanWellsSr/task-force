@@ -126,5 +126,69 @@ const CombatEffects = (() => {
     }
     return { burst, update, clear };
   }
-  return { sparks, blastDust };
+  function casings(scene) {
+    const random = sequence(91);
+    const pool = Array.from({length:28}, () => ({
+      position:new THREE.Vector3(), velocity:new THREE.Vector3(), life:0,
+    }));
+    const batch = new THREE.InstancedMesh(new THREE.CylinderGeometry(1,1,1,9),
+      new THREE.MeshPhongMaterial({specular:0xb29a6c,shininess:22}),pool.length*2);
+    scene.add(batch);
+    batch.visible = false;
+    const pose = new THREE.Object3D(), brass = new THREE.Color(0xe8b658);
+    const red = new THREE.Color(0x9e3022), base = new THREE.Color(0xac772e);
+    let cursor = 0;
+    function eject(gun,def,floor) {
+      const p = pool[cursor];
+      cursor = (cursor+1)%pool.length;
+      const forward = def.key === 'f2000', down = def.key === 'p90';
+      const small = def.model === 'pistol' || def.model === 'smg';
+      p.shell = def.model === 'shotgun';
+      p.radius = p.shell ? .011 : .006;
+      p.length = p.shell ? .064 : small ? .024 : .047;
+      p.position.set(.044,small ? .038 : .015,forward ? -.46 : small ? -.084 : -.16);
+      gun.localToWorld(p.position);
+      gun.getWorldQuaternion(pose.quaternion);
+      p.velocity.set(down ? .14 : 1.65+random()*.6, down ? -1.4 : 1.25+random()*.65,
+        forward ? -1.35 : random()*.55).applyQuaternion(pose.quaternion);
+      p.spin = 19+random()*22;
+      p.floor = floor+p.radius;
+      p.life = 1.1;
+    }
+    function update(dt) {
+      let count = 0;
+      for (const p of pool) {
+        if (p.life<=0) continue;
+        p.life -= dt;
+        p.position.addScaledVector(p.velocity,dt);
+        p.velocity.y -= 9.81*dt;
+        if (p.position.y < p.floor) {
+          p.position.y = p.floor;
+          p.velocity.y *= -.29;
+          p.velocity.multiplyScalar(.74);
+          p.spin *= .6;
+        }
+        pose.position.copy(p.position);
+        pose.rotation.set(p.spin*p.life,p.life*7,1.3+p.life*12);
+        pose.scale.set(p.radius,p.length,p.radius);
+        pose.updateMatrix();
+        batch.setMatrixAt(count,pose.matrix);
+        batch.setColorAt(count++,p.shell ? red : brass);
+        pose.translateY(-p.length*.45);
+        pose.scale.set(p.radius*1.16,p.length*.17,p.radius*1.16);
+        pose.updateMatrix();
+        batch.setMatrixAt(count,pose.matrix);
+        batch.setColorAt(count++,p.shell ? brass : base);
+      }
+      batch.visible = count>0;
+      batch.count = count;
+      if (count) batch.instanceMatrix.needsUpdate = batch.instanceColor.needsUpdate = true;
+    }
+    function clear() {
+      for (const p of pool) p.life = 0;
+      batch.visible = false;
+    }
+    return { eject, update, clear };
+  }
+  return { sparks, blastDust, casings };
 })();

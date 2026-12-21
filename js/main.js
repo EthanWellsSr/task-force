@@ -1700,6 +1700,7 @@ function impactBatch(scene) {
 function initFxPools(scene) {
   FX.streaks = CombatEffects.sparks(scene);
   FX.dust = CombatEffects.blastDust(scene);
+  FX.casings = CombatEffects.casings(scene);
   FX.mark = impactBatch(scene);
   FX.tracers = []; FX.sparks = []; FX.fires = []; FX.smokes = [];
   for (let i = 0; i < 30; i++) {
@@ -1957,6 +1958,7 @@ function updateCrossbowBolts(dt) {
 function fxUpdate(dt) {
   FX.streaks.update(dt);
   FX.dust.update(dt);
+  FX.casings.update(dt);
   for (const t of FX.tracers) if (t.ttl > 0) { t.ttl -= dt; if (t.ttl <= 0) t.line.visible = false; }
   for (const s of FX.sparks) if (s.ttl > 0) {
     s.ttl -= dt;
@@ -5564,6 +5566,7 @@ function sampleThrowableReplayFrame(replay, replayT) {
 function clearKillCamTransientFx() {
   FX.streaks.clear();
   FX.dust.clear();
+  FX.casings.clear();
   for (const t of FX.tracers) { t.ttl = 0; t.line.visible = false; }
   for (const s of FX.sparks) { s.ttl = 0; s.sp.visible = false; }
   for (const f of FX.fires) { f.ttl = 0; f.sp.visible = false; }
@@ -6587,6 +6590,8 @@ function firePlayerShot(w) {
   if (!isCrossbow) {
     muzzleLight.intensity = 1.4;
     if (vmGun) {
+      if (def.mode === 'pump' || def.mode === 'bolt') vmGun.userData.spent = true;
+      else FX.casings.eject(vmGun,def,player.pos.y);
       if (vmGun.userData.slide) vmGun.userData.slideAge = 0;
       const fl = vmGun.userData.flash;
       fl.visible = true;
@@ -6842,6 +6847,10 @@ function updateCameraAndViewmodel(dt) {
       mag.rotation.z = (pull.rz || 0) * rOut;
     }
     const mechanism = vmGun.userData;
+    if (mechanism.spent && pOut > .55) {
+      FX.casings.eject(vmGun,def,player.pos.y);
+      mechanism.spent = false;
+    }
     if (mechanism.slide) {
       // Slide and iron sights recoil together. On empty, hold open until
       // the fresh magazine seats. The barrel and frame stay in the grip.
