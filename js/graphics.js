@@ -152,5 +152,54 @@ const Graphics = (() => {
     });
   }
 
-  return { addSky, bevel, groundShadows, flash:makeFlash() };
+  // Group static scenery in local cells so the camera can still cull distant
+  // sections. Preserve UVs and bake each tint into the merged vertex colors.
+  function batchScenery(scene) {
+    const cells = new Map();
+    for (const mesh of scene.children) {
+      if (!mesh.isMesh || mesh.isInstancedMesh || mesh.children.length || mesh.name) continue;
+      const { geometry, material, position } = mesh;
+      if (geometry.type !== 'BoxGeometry' || !geometry.index || !material.isMeshLambertMaterial ||
+          material.aoMap || material.transparent || material.vertexColors || !material.map) continue;
+      const { width, depth } = geometry.parameters;
+      if (Math.max(width, depth) > 24) continue;
+      const key = [Math.floor(position.x/12), Math.floor(position.z/12), material.map.id,
+        mesh.castShadow, mesh.receiveShadow].join('/');
+      if (!cells.has(key)) cells.set(key, []);
+      cells.get(key).push(mesh);
+    }
+    for (const group of cells.values()) {
+      if (group.length < 3) continue;
+      const merged = new THREE.BufferGeometry();
+      const indices = [], colors = [], positions = [], normals = [], uvs = [];
+      for (const mesh of group) {
+        mesh.updateMatrix();
+        const geo = mesh.geometry.clone().applyMatrix4(mesh.matrix);
+        const offset = positions.length / 3;
+        const { position, normal, uv } = geo.attributes;
+        const { r,g,b } = mesh.material.color;
+        positions.push(...position.array);
+        normals.push(...normal.array);
+        uvs.push(...uv.array);
+        for (let i=0; i<position.count; i++) colors.push(r,g,b);
+        for (const i of geo.index.array) indices.push(offset+i);
+        scene.remove(mesh);
+      }
+      merged.setAttribute('position', new THREE.Float32BufferAttribute(positions,3));
+      merged.setAttribute('normal', new THREE.Float32BufferAttribute(normals,3));
+      merged.setAttribute('uv', new THREE.Float32BufferAttribute(uvs,2));
+      merged.setAttribute('color', new THREE.Float32BufferAttribute(colors,3));
+      merged.setIndex(indices);
+      const first = group[0];
+      const material = first.material.clone();
+      material.color.setHex(0xffffff);
+      material.vertexColors = true;
+      const batch = new THREE.Mesh(merged, material);
+      batch.castShadow = first.castShadow;
+      batch.receiveShadow = first.receiveShadow;
+      scene.add(batch);
+    }
+  }
+
+  return { addSky, bevel, groundShadows, batchScenery, flash:makeFlash() };
 })();
