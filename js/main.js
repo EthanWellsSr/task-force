@@ -6826,6 +6826,7 @@ window.MAIN = {
     ladder: isGunGameMode() ? GUN_LADDER.map(key => WEAPONS[key].name) : null,
     tier: player.tier || 0,
   }),
+  isPaused: () => G.state === 'paused',
   inMatch: () => G.state !== 'menu',
   canReturnToMapSelect: () => G.state === 'spawn' && !G.matchStarted,
   resume() {

@@ -261,9 +261,18 @@ const UI = {
     this.$('btnClassBack').onclick = () => { AudioSys.uiClick(); this.saveClasses(); this.show(MAIN.inMatch() ? 'spawnScreen' : 'menu'); if (MAIN.inMatch()) this.renderSpawnScreen(); };
     this.$('btnSettingsBack').onclick = () => { AudioSys.uiClick(); this.capturingBind = null; this.show('menu'); };
     this.$('btnSpawnBack').onclick = () => { AudioSys.uiClick(); MAIN.returnToMapSelect(); };
-    this.$('btnDeploy').onclick = () => { AudioSys.uiClick(); MAIN.deploy(); };
+    this.$('btnDeploy').onclick = () => {
+      AudioSys.uiClick();
+      if (MAIN.isPaused()) MAIN.resume();
+      else MAIN.deploy();
+    };
     this.$('btnResume').onclick = () => MAIN.resume();
-    this.$('btnChangeClass').onclick = () => { AudioSys.uiClick(); this.renderClassEditor(); this.show('classScreen'); };
+    this.$('btnChangeClass').onclick = () => {
+      AudioSys.uiClick();
+      if (this.classes[this.selectedClass]) this.editIdx = this.selectedClass;
+      this.renderClassEditor();
+      this.show('classScreen');
+    };
     this.$('btnQuitMatch').onclick = () => {
       AudioSys.uiClick();
       // P10: deliberate quit — lifetime stats stay, quit recorded, no XP
@@ -737,7 +746,9 @@ const UI = {
     this.$('btnSpawnBack').classList.toggle('hidden', !MAIN.canReturnToMapSelect());
     this.$('deathInfo').classList.toggle('hidden', !deathInfo);
     this.$('killedByText').textContent = deathInfo || '';
-    this.$('spawnTitle').textContent = deathInfo ? 'CHANGE LOADOUT' : 'CHOOSE LOADOUT';
+    this.$('btnDeploy').textContent = MAIN.isPaused() ? 'RESUME' : 'DEPLOY';
+    this.$('spawnTitle').textContent = MAIN.isPaused() ? 'NEXT RESPAWN' :
+      deathInfo ? 'CHANGE LOADOUT' : 'CHOOSE LOADOUT';
     const { mapId, mode, ladder, tier } = MAIN.matchInfo();
     this.$('spawnLocation').textContent = [MAP_NAMES[mapId], mode.name].filter(Boolean).join(' / ');
     this.$('spawnBackdrop').className = mapId + '-art';
