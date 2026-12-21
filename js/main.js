@@ -616,17 +616,17 @@ const VM_RECIPES = {
     }
     return .998;
   },
-  m9({ p, s, m, cyl, mid, dark, black }) {
+  m9({ p, k, s, m, cyl, mid, dark, black }) {
     // Open slide, grooved grip and contrasting sight dots.
     p(.047,.035,.211,mid,0,.008,-.087);
-    p(.048,.038,.089,dark,0,.042,-.023);
+    k(.048,.038,.089,dark,0,.042,-.023);
     cyl(.014,.173,0x636970,0,.042,-.154);
-    p(.047,.039,.027,dark,0,.041,-.209);
+    k(.047,.039,.027,dark,0,.041,-.209);
     p(.042,.12,.066,black,0,-.052,-.008).rotation.x = -.19;
     m(.041,.012,.061,mid,0,-.112,.004);
     for (const side of [-1,1]) {
-      p(.009,.031,.15,dark,side*.019,.039,-.134);
-      for (let i=0; i<6; i++) p(.004,.027,.003,mid,side*.024,.041,-.005-i*.006);
+      k(.009,.031,.15,dark,side*.019,.039,-.134);
+      for (let i=0; i<6; i++) k(.004,.027,.003,mid,side*.024,.041,-.005-i*.006);
       s(.012,.024,.019,black,side*.014,.069,.002);
       s(.005,.005,.002,0xe8ebd5,side*.014,.076,.012);
     }
@@ -1011,8 +1011,8 @@ const VM_RECIPES = {
     p(0.02, 0.05, 0.3, mid, 0, -0.062, -0.55);       // lower spring housing
     return 1.06;
   },
-  usp({ p, s, dark, mid }) {
-    p(0.04, 0.052, 0.25, dark, 0, 0.036, -0.105);    // squared slide
+  usp({ p, k, s, dark, mid }) {
+    k(0.04, 0.052, 0.25, dark, 0, 0.036, -0.105);    // squared slide
     p(0.038, 0.028, 0.2, mid, 0, 0, -0.1);           // frame w/ rail
     p(0.036, 0.115, 0.06, mid, 0, -0.055, -0.01);    // grip
     p(0.012, 0.01, 0.05, dark, 0, -0.022, -0.16);    // trigger guard
@@ -1020,10 +1020,10 @@ const VM_RECIPES = {
     s(0.016, 0.024, 0.015, dark, 0, 0.073, -0.01);
     return 0.24;
   },
-  deagle({ p, s, dark }) {
+  deagle({ p, k, s, dark }) {
     const steel = 0x565b63;
-    p(0.05, 0.06, 0.31, steel, 0, 0.03, -0.135);     // huge slab slide
-    p(0.028, 0.018, 0.3, steel, 0, 0.066, -0.13);    // flat top rib
+    k(0.05, 0.06, 0.31, steel, 0, 0.03, -0.135);     // huge slab slide
+    k(0.028, 0.018, 0.3, steel, 0, 0.066, -0.13);    // flat top rib
     p(0.044, 0.03, 0.22, dark, 0, -0.005, -0.1);     // frame
     p(0.04, 0.12, 0.065, dark, 0, -0.062, 0);        // big grip
     p(0.014, 0.012, 0.05, dark, 0, -0.028, -0.17);   // trigger guard
@@ -1031,9 +1031,9 @@ const VM_RECIPES = {
     s(0.018, 0.022, 0.015, dark, 0, 0.083, -0.02);
     return 0.29;
   },
-  g18({ p, s, m, dark, mid }) {
+  g18({ p, k, s, m, dark, mid }) {
     const poly = 0x33363b;
-    p(0.038, 0.048, 0.22, dark, 0, 0.032, -0.095);   // compact slide
+    k(0.038, 0.048, 0.22, dark, 0, 0.032, -0.095);   // compact slide
     p(0.036, 0.026, 0.17, poly, 0, -0.002, -0.085);  // frame
     p(0.034, 0.1, 0.055, poly, 0, -0.052, 0);        // grip
     m(0.026, 0.1, 0.038, mid, 0, -0.15, 0.005);      // 33-rd extended mag
@@ -1394,7 +1394,11 @@ function buildViewModel(w, switching = false) {
     const pg = new THREE.Group();
     g.add(pg);
     for (const pm of cycleParts) pg.add(pm);
-    g.userData.pumpPart = pg;
+    if (type === 'pistol') {
+      pg.add(...irons);
+      g.userData.slide = pg;
+      g.userData.slideAge = Infinity;
+    } else g.userData.pumpPart = pg;
   }
   if (arrowParts.length) {
     const ag = new THREE.Group();
@@ -1476,7 +1480,7 @@ function buildViewModel(w, switching = false) {
   // Match attachments, flash and tracer origin to the slide on each pistol.
   const muzzleY = ({ m9:.042, usp:.036, deagle:.03, g18:.032 })[w.key] ?? .005;
   if (w.key === 'usp' || w.key === 'g18' || w.key === 'deagle') {
-    cyl(.013,.024,0x31343a,0,muzzleY,-len+.011);
+    cyl(.013,.074,0x31343a,0,muzzleY,-len+.036);
     cyl(.008,.003,0x090a0b,0,muzzleY,-len);
   }
   let muzzleZ = -len, fSize = flashSize;
@@ -6568,6 +6572,7 @@ function firePlayerShot(w) {
   if (!isCrossbow) {
     muzzleLight.intensity = 1.4;
     if (vmGun) {
+      if (vmGun.userData.slide) vmGun.userData.slideAge = 0;
       const fl = vmGun.userData.flash;
       fl.visible = true;
       fl.rotation.z = Math.random() * 3;
@@ -6766,7 +6771,7 @@ function updateCameraAndViewmodel(dt) {
         rOut = _ss(t / 0.3) - _ss((t - 0.38) / 0.3);      // mag out 0→0.3, back in by 0.68
         // The AK does not lock open on empty. Its handle is worked only after
         // an empty-mag change; a tactical reload leaves the live chamber alone.
-        if (!isAk || player.reloadWasEmpty)
+        if (def.model !== 'pistol' && (!isAk || player.reloadWasEmpty))
           rRack = _ss((t - 0.8) / 0.09) - _ss((t - 0.9) / 0.09); // handle jerk at the end
       }
     }
@@ -6799,6 +6804,19 @@ function updateCameraAndViewmodel(dt) {
       mag.position.set(pull.x * rOut, pull.y * rOut, pull.z * rOut);
       mag.rotation.x = pull.rx * rOut;
       mag.rotation.z = (pull.rz || 0) * rOut;
+    }
+    const mechanism = vmGun.userData;
+    if (mechanism.slide) {
+      // Slide and iron sights recoil together. On empty, hold open until
+      // the fresh magazine seats. The barrel and frame stay in the grip.
+      const age = mechanism.slideAge;
+      const cycle = Math.min(.095, 60/def.rpm);
+      const progress = (age + Math.min(dt*.5,cycle*.28))/cycle;
+      const open = _ss(progress/.28);
+      const closed = curW().mag > 0 ? _ss((progress-.28)/.72)
+        : player.reloadT > 0 ? _ss((.28-player.reloadT/liveReloadDuration)/.1) : 0;
+      mechanism.slide.position.z = .043*open*(1-closed);
+      mechanism.slideAge += dt;
     }
     const cyc = vmGun.userData.pumpPart;
     if (cyc) cyc.position.z = isAk ? rRack * 0.09 : pOut * (boltMode ? 0.06 : 0.075);
