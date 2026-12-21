@@ -607,7 +607,7 @@ function buildTsarTaverns(scene, colliders) {
     t.wall('z', 7.4, 8.8, -18, 2.2, T, wood);
     // garden plot at the very rear + shed + spawn cover
     t.box(-25.6, 0.03, -7.8, 3.6, 0.06, 3.6, DIRT, nsf);
-    for (let i = 0; i < 3; i++) t.box(-25.6, 0.2, -9.0 + 1.2 * i, 3.2, 0.32, 0.4, hedge, ns);
+    for (let i = 0; i < 3; i++) t.box(-25.6, .084, -9.0 + 1.2 * i, 3.2, .055, .4, 0x483224, ns);
     t.box(-26.2, 1.05, -4.65, 1.8, 2.1, 1.7, 0xdad7cc);
     t.box(-26.2, 2.2, -4.65, 2.1, 0.2, 2.0, wood, ns);
     t.box(-25.28, 0.95, -4.65, 0.06, 1.7, 0.7, 0x8a8478, ns);

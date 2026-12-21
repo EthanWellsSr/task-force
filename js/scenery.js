@@ -70,6 +70,41 @@ const Scenery = (() => {
     return new THREE.CanvasTexture(canvas);
   }
 
+  function kitchenGardens(group) {
+    // Fold each broad leaf around a central vein, curving the tip back down.
+    const leaf = new THREE.PlaneGeometry(1,1,4,8);
+    const { position } = leaf.attributes;
+    const colors = [];
+    for (let i=0;i<position.count;i++) {
+      const t = position.getY(i)+.5, x = position.getX(i);
+      const width = Math.sin(t*Math.PI)*(.13+t*.17);
+      position.setXYZ(i,x*width,.23*Math.sin(t*2.2)+Math.abs(x)*width*.35,t*.24);
+      const light = .45+.54*t+(x===0 ? .22 : 0);
+      colors.push(light,light,light);
+    }
+    leaf.computeVertexNormals();
+    leaf.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+    const plants = new THREE.InstancedMesh(leaf,new THREE.MeshLambertMaterial({
+      side:THREE.DoubleSide,vertexColors:true,
+    }),2*3*8*8);
+    const pose = new THREE.Object3D(), random = randomSequence(125);
+    let index = 0;
+    for (const side of [-1,1]) for (let row=0;row<3;row++) {
+      for (let i=0;i<8;i++) {
+        pose.position.set(side*(-27+i*.4),.103,side*(-9+row*1.2)+random()*.05);
+        for (let j=0;j<8;j++) {
+          pose.rotation.set(.28-j*.1,2.4*j+i,0,'YXZ');
+          pose.scale.setScalar(.9+random()*.25-j*.038);
+          pose.updateMatrix();
+          plants.setMatrixAt(index,pose.matrix);
+          plants.setColorAt(index++,new THREE.Color().setHSL(.21+random()*.06,.52,.28+j*.036));
+        }
+      }
+    }
+    plants.receiveShadow = plants.castShadow = true;
+    group.add(plants);
+  }
+
   function grove(group, trees) {
     const random = randomSequence(342);
     const limbs = new THREE.InstancedMesh(new THREE.CylinderGeometry(.55,1,1,7),
@@ -352,6 +387,7 @@ const Scenery = (() => {
       ridges(group, mapId, scene.fog.color);
     }
     if (mapId === 'tsartaverns') {
+      kitchenGardens(group);
       grove(group, [
         [-35,-20,12],[-36,-14,10],[-39,2,14],[-34,14,11],[-32,23,9],
         [36,-15,13],[34,-3,10],[36,7,12],[34,19,8],[41,23,13],
