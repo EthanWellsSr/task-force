@@ -126,10 +126,10 @@ const CombatEffects = (() => {
     }
     return { burst, update, clear };
   }
-  function casings(scene) {
+  function casings(scene,colliders) {
     const random = sequence(91);
     const pool = Array.from({length:28}, () => ({
-      position:new THREE.Vector3(), velocity:new THREE.Vector3(), life:0,
+      position:new THREE.Vector3(), velocity:new THREE.Vector3(), nearby:[], life:0,
     }));
     const batch = new THREE.InstancedMesh(new THREE.CylinderGeometry(1,1,1,9),
       new THREE.MeshPhongMaterial({specular:0xb29a6c,shininess:22}),pool.length*2);
@@ -138,7 +138,8 @@ const CombatEffects = (() => {
     const pose = new THREE.Object3D(), brass = new THREE.Color(0xe8b658);
     const red = new THREE.Color(0x9e3022), base = new THREE.Color(0xac772e);
     let cursor = 0;
-    function eject(gun,def,floor) {
+    const path = new THREE.Ray(), hit = new THREE.Vector3();
+    function eject(gun,def) {
       const p = pool[cursor];
       cursor = (cursor+1)%pool.length;
       const forward = def.key === 'f2000', down = def.key === 'p90';
@@ -152,7 +153,11 @@ const CombatEffects = (() => {
       p.velocity.set(down ? .14 : 1.65+random()*.6, down ? -1.4 : 1.25+random()*.65,
         forward ? -1.35 : random()*.55).applyQuaternion(pose.quaternion);
       p.spin = 19+random()*22;
-      p.floor = floor+p.radius;
+      // Only nearby static cover can be reached in the casing's short life.
+      p.nearby.length = 0;
+      for (const box of colliders) {
+        if (box.distanceToPoint(p.position)<6) p.nearby.push(box);
+      }
       p.life = 1.1;
     }
     function update(dt) {
@@ -160,11 +165,31 @@ const CombatEffects = (() => {
       for (const p of pool) {
         if (p.life<=0) continue;
         p.life -= dt;
-        p.position.addScaledVector(p.velocity,dt);
+        if (p.life<=0) continue;
         p.velocity.y -= 9.81*dt;
-        if (p.position.y < p.floor) {
-          p.position.y = p.floor;
-          p.velocity.y *= -.29;
+        path.origin.copy(p.position);
+        path.direction.copy(p.velocity).normalize();
+        let travel = p.velocity.length()*dt;
+        let axis = null, sign = 0;
+        for (const box of p.nearby) {
+          if (!path.intersectBox(box,hit)) continue;
+          const distance = hit.distanceTo(p.position);
+          if (distance>travel) continue;
+          for (const key of ['x','y','z']) {
+            const side = Math.sign(p.velocity[key]);
+            if (!side) continue;
+            const face = side>0 ? box.min[key] : box.max[key];
+            if (Math.abs(face-hit[key])>1e-5) continue;
+            travel = distance;
+            axis = key;
+            sign = side;
+            break;
+          }
+        }
+        p.position.addScaledVector(path.direction,travel);
+        if (axis) {
+          p.position[axis] -= sign*p.radius;
+          p.velocity[axis] *= -.32;
           p.velocity.multiplyScalar(.74);
           p.spin *= .6;
         }

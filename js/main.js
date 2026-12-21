@@ -1700,7 +1700,7 @@ function impactBatch(scene) {
 function initFxPools(scene) {
   FX.streaks = CombatEffects.sparks(scene);
   FX.dust = CombatEffects.blastDust(scene);
-  FX.casings = CombatEffects.casings(scene);
+  FX.casings = CombatEffects.casings(scene,G.colliders);
   FX.mark = impactBatch(scene);
   FX.tracers = []; FX.sparks = []; FX.fires = []; FX.smokes = [];
   for (let i = 0; i < 30; i++) {
@@ -6591,7 +6591,7 @@ function firePlayerShot(w) {
     muzzleLight.intensity = 1.4;
     if (vmGun) {
       if (def.mode === 'pump' || def.mode === 'bolt') vmGun.userData.spent = true;
-      else FX.casings.eject(vmGun,def,player.pos.y);
+      else FX.casings.eject(vmGun,def);
       if (vmGun.userData.slide) vmGun.userData.slideAge = 0;
       const fl = vmGun.userData.flash;
       fl.visible = true;
@@ -6848,7 +6848,7 @@ function updateCameraAndViewmodel(dt) {
     }
     const mechanism = vmGun.userData;
     if (mechanism.spent && pOut > .55) {
-      FX.casings.eject(vmGun,def,player.pos.y);
+      FX.casings.eject(vmGun,def);
       mechanism.spent = false;
     }
     if (mechanism.slide) {
