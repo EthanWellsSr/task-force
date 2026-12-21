@@ -606,6 +606,43 @@ function buildTsarTaverns(scene, colliders) {
   // room on the street, kitchen/back room behind. Second storey with
   // street-facing windows, a rear deck and a garage-roof window.
   const H1 = 2.8, H2 = 2.6, TOP = H1 + H2, GROOF = 2.75; // garage roof centre
+  function pitchedRoof(x,y,z,half,depth,rise,color,wall) {
+    const pitch = Math.atan2(rise,half);
+    const run = Math.hypot(half,rise);
+    // One solid triangular gable under two sloping roof planes.
+    const shape = new THREE.Shape();
+    shape.moveTo(-half,0);
+    shape.lineTo(half,0);
+    shape.lineTo(0,rise);
+    shape.closePath();
+    const gable = new THREE.ExtrudeGeometry(shape,{depth:depth-.32,bevelEnabled:false});
+    const {position,normal,uv} = gable.attributes;
+    for (let i=0;i<position.count;i++) {
+      uv.setXY(i,(normal.getZ(i) ? position.getX(i) : position.getZ(i))/6,position.getY(i)/6);
+    }
+    const end = new THREE.Mesh(gable,k.mat(wall));
+    end.position.set(x,y,z-depth/2+.16);
+    end.castShadow = end.receiveShadow = true;
+    scene.add(end);
+    for (const side of [-1,1]) {
+      const center = x+side*half/2;
+      const panel = k.box(center,y+rise/2,z,run+.12,.105,depth,color,ns);
+      panel.rotation.z = -side*pitch;
+      for (const edge of [-1,1]) {
+        const rake = k.box(center,y+rise/2-.05,z+edge*depth/2,run+.16,.158,.105,TRIM,ns);
+        rake.rotation.z = -side*pitch;
+      }
+      k.box(x+side*half,y-.056,z,.17,.155,depth+.11,TRIM,ns);
+    }
+    k.box(x,y+rise+.04,z,.23,.085,depth+.12,color,ns);
+    k.trim(scene,add => {
+      for (const edge of [-1,1]) {
+        const face = z+edge*(depth/2-.13);
+        add(x,y+rise*.38,face,1.04,rise*.46,.1,TRIM);
+        for (let i=0;i<4;i++) add(x,y+rise*(.23+i*.093),face+edge*.056,.89,rise*.048,.025,0x4d5351);
+      }
+    });
+  }
   function house(s, wallC, innerC, roofC) {
     const t = xform(s);
     // ---- ground floor shell
@@ -657,10 +694,11 @@ function buildTsarTaverns(scene, colliders) {
       const tread = 0.4 * (i + 1);
       t.box(stairX0 - 0.53 * i, tread + 0.45, -7.52, 0.56, 0.9, 0.12, stairRailC);
     }
-    // ---- roof + chimney (stepped slabs fake a gable, wide eaves)
-    t.box(-13.75, TOP + 0.14, -3, 9.9, 0.28, 13.4, roofC);
-    t.box(-13.75, TOP + 0.42, -3, 6.6, 0.28, 13.4, roofC);
-    t.box(-13.75, TOP + 0.7, -3, 3.4, 0.28, 13.4, roofC);
+    // Retain the stepped collision envelope for the pitched roof.
+    t.blocker(-13.75, TOP + .14, -3, 9.9, .28, 13.4);
+    t.blocker(-13.75, TOP + .42, -3, 6.6, .28, 13.4);
+    t.blocker(-13.75, TOP + .7, -3, 3.4, .28, 13.4);
+    pitchedRoof(-13.75*s,TOP,-3*s,4.95,13.4,.88,roofC,wallC);
     t.box(-16.2, TOP + 0.95, -6.5, 0.8, 1.5, 0.8, 0x8a5a4a);
     t.box(-13.75, TOP - 0.1, -3, 10.1, 0.2, 13.6, TRIM, ns);   // fascia
     // ---- white trim: floor band + slim corner boards (not fence posts)
@@ -793,8 +831,9 @@ function buildTsarTaverns(scene, colliders) {
   });
   // ---- west dead end: pink house, closed, with the lone car in front
   k.box(0, 2.5, -17.4, 15, 5.0, 4.8, PINK);
-  k.box(0, 5.14, -17.4, 16.4, 0.28, 5.8, 0x6a6660);
-  k.box(0, 5.42, -17.4, 11.0, 0.28, 5.8, 0x6a6660);
+  k.blocker(0,5.14,-17.4,16.4,.28,5.8);
+  k.blocker(0,5.42,-17.4,11,.28,5.8);
+  pitchedRoof(0,5,-17.4,8.2,5.8,.72,0x6a6660,PINK);
   k.box(-3.6, 5.8, -17.6, 0.8, 1.4, 0.8, 0x8a5a4a);         // chimney
   k.box(0, 4.9, -14.95, 15.2, 0.24, 0.14, TRIM, ns);        // fascia
   for (const sx of [-4.6, 4.6]) {
