@@ -5475,8 +5475,8 @@ function applyReplayFrameToMesh(mesh, frame, replayT, fall = 0, weaponOverride =
   mesh.rotation.set(-Math.PI * 0.5 * fall, frame.meshYaw || 0, 0);
   const ud = mesh.userData || {};
   if (ud.body) {
-    ud.body.scale.y = THREE.MathUtils.lerp(THREE.MathUtils.lerp(1, 0.87, frame.crouchAmt || 0), 0.36, frame.proneAmt || 0);
-    ud.body.scale.z = THREE.MathUtils.lerp(1, 1.35, frame.proneAmt || 0);
+    poseSoldier(ud, frame.crouchAmt || 0, frame.proneAmt || 0,
+      frame.pitch || 0, frame.sprinting, frame.flash ? 1 : 0);
     ud.body.rotation.x = -0.16 * (frame.throwAmt || 0);
   }
   if (ud.gun) ud.gun.visible = (frame.throwAmt || 0) < 0.08;
@@ -5581,13 +5581,8 @@ function createKillCamVictim() {
   const mesh = buildSoldierMesh(player.team, 'YOU', false, combatantReplayWeapon(player));
   mesh.position.copy(player.pos);
   mesh.rotation.set(0, (player.yaw || 0) + Math.PI, 0);
-  const body = mesh.userData && mesh.userData.body;
-  if (body) {
-    const crouchAmt = player.crouchAmt || 0;
-    const proneAmt = player.proneAmt || 0;
-    body.scale.y = THREE.MathUtils.lerp(THREE.MathUtils.lerp(1, 0.73, crouchAmt), 0.36, proneAmt);
-    body.scale.z = THREE.MathUtils.lerp(1, 1.35, proneAmt);
-  }
+  poseSoldier(mesh.userData, player.crouchAmt, player.proneAmt, player.pitch);
+  animateStride(mesh.userData, 0, 0, false, player.crouchAmt, player.proneAmt);
   mesh.visible = true;
   G.scene.add(mesh);
   _killCamVictim = mesh;

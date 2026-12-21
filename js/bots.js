@@ -161,9 +161,9 @@ function setSoldierWeapon(mesh, ref) {
   const def = soldierWeaponDef(ref);
   const key = def ? def.key : '';
   if (mesh.userData.weaponKey === key && mesh.userData.gun) return;
-  if (mesh.userData.gun) mesh.userData.body.remove(mesh.userData.gun);
+  if (mesh.userData.gun) mesh.userData.weaponMount.remove(mesh.userData.gun);
   const gun = buildSoldierWeaponMesh(ref);
-  mesh.userData.body.add(gun);
+  mesh.userData.weaponMount.add(gun);
   mesh.userData.gun = gun;
   mesh.userData.flash.position.z = gun.userData.muzzle;
   mesh.userData.weaponKey = key;
@@ -200,6 +200,30 @@ function soldierSection(key, build) {
   return mesh;
 }
 
+// All joint locations use the hip as their origin. Rotate the chest forward
+// on the way down, keeping the head and sight line facing the target.
+function poseSoldier(ud, crouch, prone, pitch = 0, sprint = false, recoil = 0) {
+  const lean = Math.acos(1 - .9*prone);
+  const height = .75 - .28*crouch;
+  const hipY = THREE.MathUtils.lerp(height, .213, prone);
+  const hipZ = -.61*prone;
+  const up = Math.cos(lean), forward = Math.sin(lean);
+  ud.chest.rotation.x = lean;
+  ud.chest.position.set(0,hipY-.75*up,hipZ-.75*forward);
+  for (const joint of [ud.legL,ud.legR]) {
+    joint.position.y = hipY;
+    joint.position.z = hipZ;
+  }
+  ud.head.position.set(0,hipY+.65*up,hipZ+.65*forward);
+  ud.shoulders.position.set(0,hipY+.53*up,hipZ+.53*forward);
+  const aim = THREE.MathUtils.clamp(pitch,-.52,.62);
+  ud.head.rotation.x = -aim*.72;
+  if (ud.tag) ud.tag.position.y = THREE.MathUtils.lerp(2.05-.47*crouch,.96,prone);
+  ud.shoulders.rotation.x = -aim + (sprint ? .29 : 0) - recoil*.09;
+  ud.shoulders.position.z -= recoil*.04;
+  ud.body.scale.y = 1-.13*crouch*(1-prone);
+}
+
 // Solve hip and knee angles from each ankle target. The swing foot lifts
 // while the other leg bears weight. Counter-rotate boots to keep soles level.
 function animateStride(ud, phase, speed, sprint, crouch, prone) {
@@ -207,18 +231,19 @@ function animateStride(ud, phase, speed, sprint, crouch, prone) {
   const motion = Math.min(1, speed / 3) * (1 - prone);
   const reach = motion * (sprint ? .37 : .29) * (1 - .4*crouch);
   const stride = Math.sin(phase) * reach;
-  const drop = .025 + stride * stride + .28*crouch;
+  const drop = .025 + stride * stride;
   ud.body.position.y = -drop * ud.body.scale.y * (1 - prone);
   for (const side of [-1,1]) {
     const hip = side < 0 ? ud.legL : ud.legR;
     const knee = hip.userData.knee;
     const lift = Math.max(0, side * Math.cos(phase)) * motion * (sprint ? .24 : .14);
-    const vertical = .64 - drop - lift;
+    const vertical = .64 - .28*crouch - drop - lift;
     const forward = stride * side;
     const bend = Math.acos(Math.min(1, Math.hypot(vertical, forward) / .64));
-    hip.rotation.x = -Math.atan2(forward, vertical) - bend;
-    knee.rotation.x = 2 * bend;
-    hip.userData.boot.rotation.x = -hip.rotation.x - knee.rotation.x;
+    hip.rotation.x = (-Math.atan2(forward, vertical) - bend)*(1-prone) + Math.acos(1-.76*prone);
+    hip.rotation.z = side * prone * .23;
+    knee.rotation.x = THREE.MathUtils.lerp(2 * bend, .24, prone);
+    hip.userData.boot.rotation.x = -(hip.rotation.x + knee.rotation.x)*(1-prone);
   }
 }
 
@@ -252,7 +277,7 @@ function buildSoldierMesh(team, name, showTag, weaponRef = null) {
     return joint;
   }
   const legL = leg(-1), legR = leg(1);
-  body.add(soldierSection('body/' + c.uniform + '/' + helmet, (pad, oval) => {
+  const chest = soldierSection('body/' + c.uniform + '/' + helmet, (pad, oval) => {
     pad(.49,.59,.323,c.uniform,0,1.06,0);
     pad(.453,.185,.302,c.uniform,0,.758,0);
     pad(.47,.436,.386,c.vest,0,1.137,0);
@@ -267,6 +292,17 @@ function buildSoldierMesh(team, name, showTag, weaponRef = null) {
     for (const side of [-1,1]) {
       pad(.077,.223,.056,webbing,side*.15,1.274,.167);
       pad(.067,.037,.024,trim,side*.15,1.215,.195);
+    }
+    pad(.186,.196,.182,webbing,0,1.405,0);
+  });
+  body.add(chest);
+  const shoulders = new THREE.Group();
+  const weaponMount = new THREE.Group();
+  weaponMount.position.y = -1.28;
+  shoulders.add(weaponMount);
+  body.add(shoulders);
+  weaponMount.add(soldierSection('arms/' + c.uniform + '/' + helmet, (pad, oval) => {
+    for (const side of [-1,1]) {
       oval(.194,.218,.245,c.uniform,side*.283,1.278,.015);
       pad(.172,.204,.212,c.uniform,side*.30,1.17,.074,-.35);
       pad(.18,.072,.22,helmet,side*.299,1.214,.066,-.35);
@@ -276,7 +312,9 @@ function buildSoldierMesh(team, name, showTag, weaponRef = null) {
         support ? .313 : .241,-.29,0,-side*(support ? .51 : .73));
       oval(.155,.146,.169,rubber,side*.063,1.253,support ? .515 : .381);
     }
-    pad(.186,.196,.182,webbing,0,1.405,0);
+  }));
+  const head = new THREE.Group();
+  const mask = soldierSection('head/' + helmet, (pad, oval) => {
     oval(.298,.377,.313,rubber,0,1.556,.025);
     pad(.242,.133,.104,0x292e30,0,1.505,.132);
     pad(.311,.106,.233,rubber,0,1.609,.083);
@@ -289,19 +327,24 @@ function buildSoldierMesh(team, name, showTag, weaponRef = null) {
       oval(.071,.17,.135,webbing,side*.16,1.591,.006);
       pad(.034,.048,.188,rubber,side*.175,1.7,-.02);
     }
-  }));
+  });
+  mask.position.y = -1.4;
+  head.add(mask);
+  body.add(head);
   const gun = buildSoldierWeaponMesh(weaponRef);
-  body.add(gun);
+  weaponMount.add(gun);
   // muzzle flash sprite
   const flash = new THREE.Mesh(
     new THREE.PlaneGeometry(0.4, 0.4),
     Graphics.flash);
   flash.position.set(0, 1.324, gun.userData.muzzle);
   flash.visible = false;
-  body.add(flash);
-  if (showTag) g.add(makeNameSprite(name, '#7ab4f0'));
-  g.userData = { body, legL, legR, gun, flash,
+  weaponMount.add(flash);
+  const tag = showTag ? makeNameSprite(name, '#7ab4f0') : null;
+  if (tag) g.add(tag);
+  g.userData = { body, tag, chest, shoulders, weaponMount, head, legL, legR, gun, flash,
     weaponKey: gun.userData.weaponKey };
+  poseSoldier(g.userData, 0, 0);
   return g;
 }
 
@@ -462,12 +505,8 @@ class Bot {
     const pWant = this.prone ? 1 : 0;
     this.crouchAmt += (cWant - this.crouchAmt) * Math.min(1, dt * 10);
     this.proneAmt += (pWant - this.proneAmt) * Math.min(1, dt * 8);
-    const body = this.mesh.userData.body;
-    if (body) {
-      const yScale = THREE.MathUtils.lerp(THREE.MathUtils.lerp(1, 0.87, this.crouchAmt), 0.36, this.proneAmt);
-      const zScale = THREE.MathUtils.lerp(1, 1.35, this.proneAmt);
-      body.scale.set(1, yScale, zScale);
-    }
+    poseSoldier(this.mesh.userData, this.crouchAmt, this.proneAmt,
+      this.canSee ? this.pitch : 0, this.sprinting, Math.max(0, this.flashT/.05));
     this.mesh.userData.botPose = {
       crouched: this.crouched,
       prone: this.prone,
