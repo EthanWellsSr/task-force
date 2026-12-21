@@ -103,6 +103,13 @@ function finishTexture(kind) {
   if (finishes.has(kind)) return finishes.get(kind);
   const { data, width, height } = surfaceGrain.image;
   const pixels = new Uint8ClampedArray(data);
+  function weather(x,y,sx,sy) {
+    const col = Math.floor(x/sx), row = Math.floor(y/sy);
+    const at = (u,v) => data[4*((u*sx)%width+width*((v*sy)%height))]-230;
+    const fx = x/sx-col, fy = y/sy-row;
+    return (1-fy)*((1-fx)*at(col,row)+fx*at(col+1,row))+
+      fy*((1-fx)*at(col,row+1)+fx*at(col+1,row+1));
+  }
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
       const i = (y * width + x) * 4;
@@ -113,6 +120,26 @@ function finishTexture(kind) {
           value = 222 + grain * .48 + (y % 16) * 2;
           if (y % 16 === 0) value -= 66;
           break;
+        case 'stucco': {
+          // Aggregate, rain streaks and irregular low patches of exposed brick.
+          const patch = weather(x,y,32,32);
+          const streak = weather(x,y,4,64);
+          const wear = grain*.26+patch*.87+streak*.16 - Math.max(0,64-Math.min(y,height-y))*.23;
+          const row = Math.floor(y/16);
+          const joint = (x+(row%2)*16)%32;
+          if (wear < -23) {
+            const mortar = joint<2 || y%16<2;
+            const block = Math.floor((x+(row%2)*16)/32);
+            value = mortar ? 130 : 183+grain*.6+19*Math.sin(row*71+block*37);
+            pixels[i] = value;
+            pixels[i+1] = value*(mortar ? 1 : .86);
+            pixels[i+2] = value*(mortar ? 1 : .73);
+            continue;
+          }
+          value = 224+grain*.74+streak*.19;
+          if (wear < -20) value -= 17;
+          break;
+        }
         case 'oak': {
           const plank = Math.floor(x/16);
           const crosscut = (y+plank*83)%256;
@@ -2561,6 +2588,8 @@ function buildChinooksRest(scene, colliders) {
 
   k.finish('sand', SAND, 0xb59767, 0x9a8a6c);
   k.finish('plywood', SHIELD, STALL);
+  k.finish('stucco',BLDG,SHOP,YARD,NWALL,SWALL,EWALL,WWALL);
+  k.finish('corrugated',0x4a6a8a,0x5a7a9a);
   // ground: sun-bleached town floor over a wider desert plain, with
   // dust/track decals (#23k)
   k.box(0, -0.55, 0, 1200, 1, 1200, PLAIN, nsf); // fills the nuke-cutscene horizon
