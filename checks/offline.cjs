@@ -51,6 +51,31 @@ async function checkFileLaunch(browser, root) {
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.click('#btnDeploy');
   assert.ok(await page.isVisible('#hud'));
+  // Sample within one frame to hold the camera and actor poses constant.
+  const { weapons, arenas } = await page.evaluate(() => {
+    const { G } = DEBUG;
+    const memory = () => ({ ...G.renderer.info.memory });
+    const render = () => G.renderer.render(G.scene, G.camera);
+    const weapons = [], arenas = [];
+    for (let i = 0; i < 4; i++) {
+      buildViewModel(DEBUG.curW().def);
+      render();
+      weapons.push(memory());
+    }
+    MAIN.quitMatch();
+    for (let i = 0; i < 3; i++) {
+      MAIN.startMatch('deadlease');
+      MAIN.deploy();
+      G.camera.position.set(-8, 1.6, 2.4);
+      G.camera.rotation.set(0, -.4, 0);
+      render();
+      MAIN.quitMatch();
+      arenas.push(memory());
+    }
+    return { weapons, arenas };
+  });
+  for (const sample of weapons) assert.deepStrictEqual(sample, weapons[0], 'Weapon rebuild leaked GPU resources');
+  for (const sample of arenas) assert.deepStrictEqual(sample, arenas[0], 'Arena teardown leaked GPU resources');
   assert.deepStrictEqual(errors, []);
   await page.close();
 }
