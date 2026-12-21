@@ -77,8 +77,40 @@ async function checkFileLaunch(browser, root) {
   for (const sample of weapons) assert.deepStrictEqual(sample, weapons[0], 'Weapon rebuild leaked GPU resources');
   for (const sample of arenas) assert.deepStrictEqual(sample, arenas[0], 'Arena teardown leaked GPU resources');
   await checkCombatGraphics(page);
+  await checkSoldierRig(page);
   assert.deepStrictEqual(errors, []);
   await page.close();
+}
+
+async function checkSoldierRig(page) {
+  const result = await page.evaluate(() => {
+    const actor = buildSoldierMesh('tf','',false,'f2000');
+    const rig = actor.userData;
+    const bounds = new THREE.Box3(), end = new THREE.Vector3();
+    let jointError = 0, penetration = 0, soleGap = 0;
+    for (const crouched of [0,1]) {
+      for (let i=0;i<=40;i++) {
+        const prone = i/40, crouch = crouched*(1-prone);
+        poseSoldier(rig,crouch,prone,.42*Math.sin(i),false,i%2);
+        animateStride(rig,0,0,false,crouch,prone);
+        actor.updateMatrixWorld(true);
+        for (const leg of [rig.legL,rig.legR]) {
+          penetration = Math.max(penetration,-bounds.setFromObject(leg).min.y);
+          soleGap = Math.max(soleGap,bounds.setFromObject(leg.userData.boot).min.y);
+        }
+        for (const {upper,lower,hand} of rig.arms) {
+          for (const [segment,next] of [[upper,lower],[lower,hand]]) {
+            end.set(0,-.305,0).applyMatrix4(segment.matrix);
+            jointError = Math.max(jointError,end.distanceTo(next.position));
+          }
+        }
+      }
+    }
+    return {penetration,soleGap,jointError};
+  });
+  assert.ok(result.penetration < .002,'Leg intersects the floor during stance transition');
+  assert.ok(result.soleGap < .01,'Planted boot floats above the floor');
+  assert.ok(result.jointError < .001,'Arm separates from the elbow or wrist');
 }
 
 async function checkCombatGraphics(page) {
