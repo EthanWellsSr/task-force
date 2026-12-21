@@ -706,11 +706,25 @@ const UI = {
     this.$('deathInfo').classList.toggle('hidden', !deathInfo);
     this.$('killedByText').textContent = deathInfo || '';
     this.$('spawnTitle').textContent = deathInfo ? 'CHANGE LOADOUT' : 'CHOOSE LOADOUT';
-    const { mapId, mode } = MAIN.matchInfo();
+    const { mapId, mode, ladder, tier } = MAIN.matchInfo();
     this.$('spawnLocation').textContent = [MAP_NAMES[mapId], mode.name].filter(Boolean).join(' / ');
     this.$('spawnBackdrop').className = mapId + '-art';
     const wrap = this.$('spawnClasses');
     wrap.replaceChildren();
+    this.$('btnChangeClass').classList.toggle('hidden', !!ladder);
+    if (ladder) {
+      this.$('spawnTitle').textContent = 'WEAPON LADDER';
+      const steps = document.createElement('ol');
+      steps.className = 'ladder';
+      ladder.forEach((name, i) => {
+        const step = document.createElement('li');
+        step.textContent = name;
+        if (i === tier) step.setAttribute('aria-current', 'step');
+        steps.append(step);
+      });
+      wrap.append(steps);
+      return;
+    }
     const unlocked = Profile.daringDavidUnlocked();
     if (!unlocked && this.selectedClass === DARING_DAVID_INDEX) this.selectedClass = 0;
     const choices = [...this.classes, DARING_DAVID];

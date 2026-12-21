@@ -553,3 +553,12 @@ tr.me td { color:#ff863d; font-weight:700; }
 
 /* ================= PAUSE ================= */
 #pauseScreen { display:flex; align-items:center; justify-content:center; background:rgba(5,10,15,.8); }
+
+.ladder {
+  grid-column:1/-1; display:grid; grid-template-columns:repeat(2,1fr);
+  list-style:decimal-leading-zero inside; background:#080f16de; padding:16px;
+}
+.ladder li { padding:10px; font-weight:700; font-size:14px; }
+.ladder li::marker { color:#ff9959; font-family:monospace; }
+.ladder [aria-current] { background:#ff863d; color:#100c08; }
+.ladder [aria-current]::marker { color:inherit; }

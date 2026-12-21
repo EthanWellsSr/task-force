@@ -6803,7 +6803,11 @@ function loop() {
 // ============================================================
 window.MAIN = {
   startMatch, deploy, quitMatch, returnToMapSelect, rematch,
-  matchInfo: () => ({ mapId: G.mapId, mode: G.mode }),
+  matchInfo: () => ({
+    mapId: G.mapId, mode: G.mode,
+    ladder: isGunGameMode() ? GUN_LADDER.map(key => WEAPONS[key].name) : null,
+    tier: player.tier || 0,
+  }),
   inMatch: () => G.state !== 'menu',
   canReturnToMapSelect: () => G.state === 'spawn' && !G.matchStarted,
   resume() {
