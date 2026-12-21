@@ -715,6 +715,13 @@ function buildTsarTaverns(scene, colliders) {
     t.box(-13.75,2.642,-2.2,8.45,.016,10.4,TRIM,nsf);
     t.box(-16,2.642,-8.2,4,.016,1.6,TRIM,nsf);
     t.box(-13.75,5.19,-3,8.45,.02,12,TRIM,nsf);
+    k.mat(0xffefcf).emissive.setHex(0xc7ab83);
+    for (const y of [2.54,5.09]) for (const x of [-15.68,-11.58]) {
+      for (const z of [-5.85,-.15]) {
+        t.box(x,y+.065,z,.51,.072,.51,0x534f47,nsf);
+        t.box(x,y,z,.441,.078,.441,0xffefcf,nsf);
+      }
+    }
     // ---- upstairs floor slab, hole over the staircase
     t.box(-13.75, H1 - 0.075, -2.2, 8.5, 0.15, 10.4, fC);
     t.box(-16.0, H1 - 0.075, -8.2, 4.0, 0.15, 1.6, fC);

@@ -5228,6 +5228,7 @@ function startMatch(mapId, modeId = 'tdm') {
   G.map = MAPS[mapId](G.scene, G.colliders);
   Graphics.groundShadows(G.scene, G.map.bounds);
   Graphics.batchScenery(G.scene);
+  if (mapId === 'tsartaverns') Graphics.lightHomes(G.scene);
   const sun = new THREE.DirectionalLight(G.map.sun.color, G.map.sun.intensity * .78);
   sun.shadow.normalBias = .028;
   sun.shadow.bias = -.00012;

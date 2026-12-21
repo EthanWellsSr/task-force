@@ -158,6 +158,43 @@ const Graphics = (() => {
     });
   }
 
+  // Both homes share a mirrored floor plan. Evaluate the nearest ceiling
+  // fixture in house coordinates instead of adding sixteen scene lights.
+  function lightHomes(scene) {
+    function indoorShader(shader) {
+      shader.vertexShader = 'varying vec3 housePosition;\n' + shader.vertexShader.replace(
+        '#include <project_vertex>',`
+        vec4 localPoint = vec4(transformed,1.);
+        #ifdef USE_INSTANCING
+          localPoint = instanceMatrix * localPoint;
+        #endif
+        housePosition = (modelMatrix * localPoint).xyz;
+        #include <project_vertex>`);
+      shader.fragmentShader = 'varying vec3 housePosition;\n' + shader.fragmentShader.replace(
+        '#include <envmap_fragment>',`
+        vec3 room = housePosition;
+        room.xz *= -sign(room.x);
+        if (room.x > -17.89 && room.x < -9.61 && room.z > -8.89 && room.z < 2.89
+            && room.y >= 0. && room.y < 5.21) {
+          float ceiling = room.y < 2.72 ? 2.54 : 5.09;
+          vec3 fixture = vec3(room.x < -13.5 ? -15.68 : -11.58,ceiling,
+                              room.z < -3. ? -5.85 : -.15);
+          vec3 delta = fixture-room;
+          float light = 1. / (1.+dot(delta,delta)*.58);
+          float base = mod(room.y + .005,2.8);
+          float edge = min(min(room.x+17.89,-9.61-room.x),min(room.z+8.89,2.89-room.z));
+          float corner = 1.-.29*exp(-7.*(edge+base));
+          outgoingLight = (outgoingLight+diffuseColor.rgb*vec3(1.,.79,.57)*(.10+.88*light))*corner;
+        }
+        #include <envmap_fragment>`);
+    }
+    scene.traverse(mesh => {
+      const mat = mesh.material;
+      if (!mat || (!mat.isMeshLambertMaterial && !mat.isMeshPhongMaterial)) return;
+      mat.onBeforeCompile = indoorShader;
+    });
+  }
+
   // Group static scenery in local cells so the camera can still cull distant
   // sections. Preserve UVs and bake each tint into the merged vertex colors.
   function batchScenery(scene) {
@@ -208,5 +245,5 @@ const Graphics = (() => {
     }
   }
 
-  return { addSky, bevel, groundShadows, batchScenery, flash:makeFlash() };
+  return { addSky, lightHomes, bevel, groundShadows, batchScenery, flash:makeFlash() };
 })();
