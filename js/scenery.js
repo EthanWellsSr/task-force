@@ -168,6 +168,49 @@ const Scenery = (() => {
     return repaint;
   }
 
+  function framedPrints(group) {
+    for (const side of [-1,1]) {
+      const random = randomSequence(side>0 ? 49 : 12);
+      placard(group,-13.326*side,1.635,-5.93*side,1.55,.88,side*Math.PI/2,(ctx,w,h) => {
+        ctx.fillStyle = '#432e20';
+        ctx.fillRect(0,0,w,h);
+        ctx.fillStyle = '#b69d71';
+        ctx.fillRect(10,10,w-20,h-20);
+        ctx.fillStyle = '#d8cdb4';
+        ctx.fillRect(14,14,w-28,h-28);
+        ctx.beginPath();
+        ctx.rect(31,31,w-62,h-62);
+        ctx.clip();
+        const sky = ctx.createLinearGradient(0,31,0,175);
+        sky.addColorStop(0,side>0?'#567d8b':'#946344');
+        sky.addColorStop(1,'#f4d9a8');
+        ctx.fillStyle = sky;
+        ctx.fillRect(0,0,w,h);
+        ctx.fillStyle = '#fff0c7';
+        ctx.beginPath();
+        ctx.arc(side>0?329:145,111,31,0,Math.PI*2);
+        ctx.fill();
+        for (const [i,color] of ['#a89f82','#788a81','#496666','#243f44'].entries()) {
+          const phase = random()*6;
+          ctx.fillStyle = color;
+          for (let x=30;x<w-30;x++) {
+            const y = 124+31*i+24*Math.sin(phase+x*.024)+9*Math.sin(phase+x*.071)+random()*6;
+            ctx.fillRect(x,y,1,h-y);
+            if (i<2 || random()>.14) continue;
+            const size = 7+random()*(i===3 ? 56 : 22);
+            ctx.beginPath();
+            ctx.moveTo(x-size*.18,y+7);
+            ctx.lineTo(x,y-size);
+            ctx.lineTo(x+size*.18,y+7);
+            ctx.fill();
+          }
+        }
+        ctx.fillStyle = 'rgba(235,225,191,.14)';
+        for (let i=0;i<5200;i++) ctx.fillRect(random()*w,random()*h,2,1);
+      });
+    }
+  }
+
   function tavernSigns(group) {
     placard(group,-7.72,2.5,-13.6,3.95,1.46,-Math.PI/2,(ctx,w,h) => {
       ctx.fillStyle = '#eee5c8';
@@ -387,6 +430,7 @@ const Scenery = (() => {
       ridges(group, mapId, scene.fog.color);
     }
     if (mapId === 'tsartaverns') {
+      framedPrints(group);
       kitchenGardens(group);
       grove(group, [
         [-35,-20,12],[-36,-14,10],[-39,2,14],[-34,14,11],[-32,23,9],
