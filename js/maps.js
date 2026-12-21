@@ -914,6 +914,26 @@ function buildTsarTaverns(scene, colliders) {
   }
   powerPole(-6.1, -7.0); powerPole(6.1, 7.0);
   powerPole(-6.1, 9.6); powerPole(6.1, -9.6);
+  // Poles face each other across the street. Sample sag in world units so
+  // both ends meet their insulators despite the offset between sidewalks.
+  const wires = [];
+  k.trim(scene, add => {
+    for (const end of [-1,1]) for (const offset of [-1,-.43,.43,1]) {
+      const z = end*8.3+offset;
+      for (const side of [-1,1]) {
+        const x = side*6.1;
+        add(x,4.92,z-side*1.3,.073,.22,.073,0x4a4844);
+        for (const y of [4.9,4.97]) add(x,y,z-side*1.3,.13,.038,.13,0xb3bdb6);
+      }
+      for (let i=0;i<16;i++) for (const j of [i,i+1]) {
+        const t = j/8-1;
+        wires.push(6.1*t,5.03-(.56+offset*.12)*(1-t*t),z-t*1.3);
+      }
+    }
+  });
+  const cables = new THREE.BufferGeometry();
+  cables.setAttribute('position',new THREE.Float32BufferAttribute(wires,3));
+  scene.add(new THREE.LineSegments(cables,new THREE.LineBasicMaterial({color:0x303335})));
   function lamp(x, z, armDir) {
     k.box(x, 1.9, z, 0.18, 3.8, 0.18, 0x8a8d90);
     k.box(x + armDir * 0.55, 3.75, z, 1.1, 0.1, 0.12, 0x8a8d90, ns);
