@@ -227,7 +227,27 @@ function soldierSection(key, build, fabric) {
     const pad = (w,h,d,...args) => add(Graphics.bevel(w,h,d,.32), ...args);
     const oval = (w,h,d,...args) => add(new THREE.SphereGeometry(.5,12,8).scale(w,h,d), ...args);
     const strip = (w,h,d,...args) => add(new THREE.BoxGeometry(w,h,d), ...args);
-    build(pad, oval, strip);
+    // Loft elliptical cross sections from bottom to top. Offset each ring
+    // independently to shape calves, folded cloth and bent sleeves.
+    function profile(rings, color) {
+      const xyz = [], triangles = [];
+      const sides = 12;
+      rings.forEach(([y,rx,rz,z=0],row) => {
+        for (let i=0;i<sides;i++) {
+          const angle = i*2*Math.PI/sides;
+          xyz.push(rx*Math.sin(angle),y,z+rz*Math.cos(angle));
+          if (!row) continue;
+          const a = (row-1)*sides+i, b = (row-1)*sides+(i+1)%sides;
+          triangles.push(a,b,a+sides,b,b+sides,a+sides);
+        }
+      });
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position',new THREE.Float32BufferAttribute(xyz,3));
+      geo.setIndex(triangles);
+      geo.computeVertexNormals();
+      add(geo,color,0,0,0);
+    }
+    build(pad, oval, strip, profile);
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
     geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
@@ -245,18 +265,18 @@ function soldierSection(key, build, fabric) {
 // on the way down, keeping the head and sight line facing the target.
 function poseSoldier(ud, crouch, prone, pitch = 0, sprint = false, recoil = 0) {
   const lean = Math.acos(1 - .9*prone);
-  const height = .75 - .28*crouch;
+  const height = .88 - .31*crouch;
   const hipY = THREE.MathUtils.lerp(height, .213, prone);
   const hipZ = -.61*prone;
   const up = Math.cos(lean), forward = Math.sin(lean);
   ud.chest.rotation.x = lean;
-  ud.chest.position.set(0,hipY-.75*up,hipZ-.75*forward);
+  ud.chest.position.set(0,hipY-.675*up,hipZ-.675*forward);
   for (const joint of [ud.legL,ud.legR]) {
     joint.position.y = hipY;
     joint.position.z = hipZ;
   }
-  ud.head.position.set(0,hipY+.65*up,hipZ+.65*forward);
-  ud.shoulders.position.set(0,hipY+.53*up,hipZ+.53*forward);
+  ud.head.position.set(0,hipY+.615*up,hipZ+.615*forward+.038);
+  ud.shoulders.position.set(0,hipY+.487*up,hipZ+.487*forward);
   const aim = THREE.MathUtils.clamp(pitch,-.52,.62);
   ud.head.rotation.x = -aim*.72;
   if (ud.tag) ud.tag.position.y = THREE.MathUtils.lerp(2.05-.47*crouch,.96,prone);
@@ -278,9 +298,9 @@ function animateStride(ud, phase, speed, sprint, crouch, prone) {
     const hip = side < 0 ? ud.legL : ud.legR;
     const knee = hip.userData.knee;
     const lift = Math.max(0, side * Math.cos(phase)) * motion * (sprint ? .24 : .14);
-    const vertical = .64 - .28*crouch - drop - lift;
+    const vertical = .77 - .31*crouch - drop - lift;
     const forward = stride * side;
-    const bend = Math.acos(Math.min(1, Math.hypot(vertical, forward) / .64));
+    const bend = Math.acos(Math.min(1, Math.hypot(vertical, forward) / .77));
     hip.rotation.x = (-Math.atan2(forward, vertical) - bend)*(1-prone) + Math.acos(1-.76*prone);
     hip.rotation.z = side * prone * .23;
     knee.rotation.x = THREE.MathUtils.lerp(2 * bend, .24, prone);
@@ -295,25 +315,38 @@ function buildSoldierMesh(team, name, showTag, weaponRef = null) {
   g.add(body);
   const rubber = 0x1d2024, webbing = 0x323631, trim = 0x777863;
   function leg(side) {
-    const joint = soldierSection('thigh/' + c.uniform + '/' + side, pad => {
-      pad(.218,.38,.255,c.uniform,0,-.155,0);
-      pad(.074,.18,.19,c.vest,side*.11,-.19,-.01);
+    const joint = soldierSection('thigh/' + c.uniform + '/' + side, (pad,oval,strip,profile) => {
+      profile([
+        [-.421,0,0],[-.389,.07,.072],[-.35,.085,.09],[-.32,.078,.09],
+        [-.29,.094,.105],[-.21,.096,.115],[-.12,.106,.122],
+        [-.05,.109,.132,-.013],[.028,.087,.106],[.078,0,0],
+      ],c.uniform);
+      pad(.043,.153,.154,c.vest,side*.091,-.211,-.012);
+      pad(.051,.047,.157,c.uniform,side*.093,-.157,-.012);
+      strip(.009,.048,.024,webbing,side*.118,-.18,-.012);
     }, c.uniform);
-    const knee = soldierSection('shin/' + c.uniform, (pad, oval) => {
-      pad(.185,.343,.21,c.uniform,0,-.136,0);
-      pad(.18,.17,.09,webbing,0,-.01,.103);
-      oval(.142,.134,.067,rubber,0,-.01,.14);
+    const knee = soldierSection('shin/' + c.uniform, (pad,oval,strip,profile) => {
+      profile([
+        [-.385,0,0],[-.343,.065,.067],[-.30,.085,.083],[-.285,.072,.073],
+        [-.26,.082,.084],[-.235,.073,.076],[-.167,.085,.098,-.012],
+        [-.109,.088,.103,-.012],[-.046,.08,.084],[.008,.085,.089],[.067,0,0],
+      ],c.uniform);
+      oval(.158,.184,.092,webbing,0,-.016,.077);
+      oval(.121,.14,.062,rubber,0,-.016,.108);
+      for (const y of [-.068,.022]) oval(.174,.035,.19,webbing,0,y,0);
     }, c.uniform);
-    const boot = soldierSection('boot', pad => {
-      pad(.193,.17,.237,rubber,0,.019,-.02);
-      pad(.198,.126,.345,rubber,0,-.04,.038);
-      pad(.204,.032,.352,0x101318,0,-.094,.038);
+    const boot = soldierSection('boot', (pad,oval,strip) => {
+      pad(.137,.175,.174,rubber,0,.03,-.016);
+      oval(.145,.133,.282,rubber,0,-.037,.041);
+      pad(.148,.085,.154,0x292928,0,-.052,.112);
+      pad(.152,.032,.298,0x101318,0,-.094,.044);
+      for (let i=0;i<4;i++) strip(.093,.013,.016,webbing,0,.048-i*.019,.069+i*.008);
     });
-    knee.position.y = boot.position.y = -.32;
+    knee.position.y = boot.position.y = -.385;
     joint.add(knee);
     knee.add(boot);
     joint.userData = { knee, boot };
-    joint.position.set(side*.133,.75,0);
+    joint.position.set(side*.109,.88,0);
     body.add(joint);
     return joint;
   }
@@ -353,8 +386,9 @@ function buildSoldierMesh(team, name, showTag, weaponRef = null) {
     pad(.082,.215,.093,webbing,-.184,1.208,-.19);
     strip(.012,.212,.012,rubber,-.188,1.397,-.194,.12);
     pad(.267,.094,.262,c.vest,0,1.367,0);
-    pad(.186,.196,.182,webbing,0,1.405,0);
+    oval(.192,.252,.204,webbing,0,1.423,.021);
   }, c.uniform);
+  chest.scale.set(.85,.9,.86);
   body.add(chest);
   const shoulders = new THREE.Group();
   const weaponMount = new THREE.Group();
@@ -363,9 +397,9 @@ function buildSoldierMesh(team, name, showTag, weaponRef = null) {
   body.add(shoulders);
   weaponMount.add(soldierSection('arms/' + c.uniform + '/' + helmet, (pad, oval) => {
     for (const side of [-1,1]) {
-      oval(.194,.218,.245,c.uniform,side*.283,1.278,.015);
-      pad(.172,.204,.212,c.uniform,side*.30,1.17,.074,-.35);
-      pad(.18,.072,.22,helmet,side*.299,1.214,.066,-.35);
+      oval(.194,.218,.245,c.uniform,side*.228,1.278,.015);
+      pad(.172,.204,.212,c.uniform,side*.245,1.17,.074,-.35);
+      pad(.18,.072,.22,helmet,side*.244,1.214,.066,-.35);
       // Offset the support hand farther down the barrel.
       const support = side < 0;
       pad(.148,.16,support ? .465 : .326,c.uniform,side*.192,1.184,
@@ -402,6 +436,7 @@ function buildSoldierMesh(team, name, showTag, weaponRef = null) {
     oval(.043,.034,.054,0x0d1012,-.156,1.51,.195);
   });
   mask.position.y = -1.4;
+  head.scale.set(.735,.78,.79);
   head.add(mask);
   body.add(head);
   const gun = buildSoldierWeaponMesh(weaponRef);
