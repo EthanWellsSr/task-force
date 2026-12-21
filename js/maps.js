@@ -1616,13 +1616,6 @@ function buildBreachworks(scene, colliders) {
   k.box(22, 6, -5, 8, 12, 16, 0x707a86, nsf);              // warehouse north
   k.box(-22.5, 5, 4, 7, 10, 12, 0x66707c, nsf);            // warehouse south
   k.box(-21, 8, -15, 1.4, 16, 1.4, 0x7d8791, nsf);         // boiler stack SW
-  function tree(x, z, h) {
-    k.box(x, h * 0.3, z, 0.5, h * 0.6, 0.5, 0x5a4632, nsf);
-    k.box(x, h * 0.75, z, h * 0.55, h * 0.7, h * 0.55, 0x3e5a34, nsf);
-  }
-  tree(19, 14.5, 9); tree(23, 12, 11); tree(-18, -15.5, 10);
-  tree(-23, -12, 8); tree(-19, 16, 12); tree(20, -14, 9);
-
   // ---- A. spawn-end shields: tall plywood pairs at x = ±10.4 covering
   // z ±2.6..±7.4 on BOTH flanks of BOTH ends (point- and axis-symmetric).
   // 2.6 m tall so neither the watchtower (eye ~4.9) nor the enemy spawn

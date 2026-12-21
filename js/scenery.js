@@ -48,11 +48,84 @@ const Scenery = (() => {
     })));
   }
 
+  // A cutout branch covers many leaves. Crossed instances give the crown
+  // volume from the rooftops as well as at street level.
+  function leafCluster(random) {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 256;
+    const ctx = canvas.getContext('2d');
+    for (let i=0; i<105; i++) {
+      const a = random()*Math.PI*2, r = Math.sqrt(random());
+      const x = 128 + Math.cos(a)*r*100;
+      const y = 128 + Math.sin(a)*r*96;
+      const light = 108 + (256-y)*.39 + random()*42;
+      for (let j=0; j<32; j++) {
+        const v = Math.floor(light + random()*30);
+        ctx.fillStyle = 'rgb(' + v + ',' + v + ',' + v + ')';
+        ctx.beginPath();
+        ctx.ellipse(x+random()*42-21,y+random()*42-21,3,6,random()*3,0,Math.PI*2);
+        ctx.fill();
+      }
+    }
+    return new THREE.CanvasTexture(canvas);
+  }
+
+  function grove(group, trees) {
+    const random = randomSequence(342);
+    const limbs = new THREE.InstancedMesh(new THREE.CylinderGeometry(.55,1,1,7),
+      new THREE.MeshLambertMaterial({ color:0x503f30 }), trees.length*10);
+    const leaves = new THREE.InstancedMesh(new THREE.PlaneGeometry(),
+      new THREE.MeshBasicMaterial({ map:leafCluster(random), alphaTest:.50,
+        side:THREE.DoubleSide }), trees.length*27);
+    let trunkIndex = 0, leafIndex = 0;
+    const transform = new THREE.Object3D();
+    const up = new THREE.Vector3(0,1,0);
+    function branch(root,tip,radius) {
+      const delta = tip.clone().sub(root);
+      transform.position.lerpVectors(root,tip,.5);
+      transform.scale.set(radius,delta.length(),radius);
+      transform.quaternion.setFromUnitVectors(up,delta.normalize());
+      transform.updateMatrix();
+      limbs.setMatrixAt(trunkIndex++,transform.matrix);
+    }
+    for (const [x,z,h] of trees) {
+      const tint = new THREE.Color().setHSL(.19+random()*.09,.31+random()*.25,.28+random()*.12);
+      branch(new THREE.Vector3(x,0,z),new THREE.Vector3(x,h*.9,z),.026*h);
+      for (let j=0; j<9; j++) {
+        const a = j*2.4 + x;
+        const spread = h*(.25-j*.025);
+        const tip = new THREE.Vector3(x+Math.sin(a)*spread,h*(.57+j*.048),z+Math.cos(a)*spread);
+        branch(new THREE.Vector3(x,h*(.29+j*.05),z),tip,.011*h);
+        const scale = h*(.45+random()*.15);
+        for (let k=0; k<3; k++) {
+          transform.position.copy(tip);
+          transform.rotation.set(k === 2 ? 1.28 : random()*.45-.2,a+k*1.57,random()*.4-.2,'YXZ');
+          transform.scale.set(scale,scale*.85,1);
+          transform.updateMatrix();
+          leaves.setMatrixAt(leafIndex,transform.matrix);
+          leaves.setColorAt(leafIndex++,tint.clone().multiplyScalar(.77+j*.072));
+        }
+      }
+    }
+    group.add(limbs,leaves);
+  }
+
   function build(scene, mapId) {
     const group = new THREE.Group();
     group.name = 'arena-horizon';
     if (['tsartaverns','derrickdunes','chinooksrest'].includes(mapId)) {
       ridges(group, mapId, scene.fog.color);
+    }
+    if (mapId === 'tsartaverns') {
+      grove(group, [
+        [-35,-20,12],[-36,-14,10],[-39,2,14],[-34,14,11],[-32,23,9],
+        [36,-15,13],[34,-3,10],[36,7,12],[34,19,8],[41,23,13],
+        [-25,28,11],[-19,31,14],[-9,28,8],[11,28,12],[17,27,9],[24,29,13],
+        [-24,-31,9],[-13,-32,12],[-8,-30,9],[9,-30,11],[18,-28,10],[24,-33,14],
+      ]);
+    }
+    if (mapId === 'breachworks') {
+      grove(group, [[19,14.5,9],[23,12,11],[-18,-15.5,10],[-23,-12,8],[-19,16,12],[20,-14,9]]);
     }
     scene.add(group);
   }
