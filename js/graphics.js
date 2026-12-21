@@ -67,5 +67,27 @@ const Graphics = (() => {
     scene.add(sky);
   }
 
-  return { addSky };
+  // Keep the original bounding dimensions and face UVs. The outer ring
+  // rounds toward the inset core, leaving the center of each face flat.
+  function bevel(w, h, d, fraction = 0.18) {
+    const radius = Math.min(w, h, d) * fraction;
+    const geo = new THREE.BoxGeometry(w, h, d, 3, 3, 3);
+    const { position, normal } = geo.attributes;
+    const point = new THREE.Vector3(), core = new THREE.Vector3(), direction = new THREE.Vector3();
+    const half = new THREE.Vector3(w, h, d).multiplyScalar(0.5);
+    for (let i = 0; i < position.count; i++) {
+      point.fromBufferAttribute(position, i);
+      for (const axis of ['x', 'y', 'z']) {
+        core[axis] = Math.sign(point[axis]) * (half[axis] - radius);
+        if (Math.abs(point[axis]) < half[axis] * 0.8) point[axis] = core[axis];
+      }
+      direction.subVectors(point, core).normalize();
+      point.copy(core).addScaledVector(direction, radius);
+      position.setXYZ(i, point.x, point.y, point.z);
+      normal.setXYZ(i, direction.x, direction.y, direction.z);
+    }
+    return geo;
+  }
+
+  return { addSky, bevel };
 })();

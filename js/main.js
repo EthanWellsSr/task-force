@@ -977,11 +977,13 @@ function buildViewModel(w) {
   // mounted attachments (optic, foregrip) keep their black furniture
   const camoId = w.attachments && w.attachments.find(id => VM_CAMOS[id]);
   let camoOn = camoId ? VM_CAMOS[camoId] : null;
-  const mat = c => new THREE.MeshLambertMaterial(camoOn
-    ? { color: camoShade(c, camoOn.shades), map: camoOn.pattern ? camoTexture() : null }
-    : { color: c });
+  const mat = c => new THREE.MeshPhongMaterial({
+    color: camoOn ? camoShade(c, camoOn.shades) : c,
+    map: camoOn?.pattern ? camoTexture() : null,
+    specular: 0x343a43, shininess: 34,
+  });
   const part = (wd, h, d, c, x, y, z) => {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(wd, h, d), mat(c));
+    const m = new THREE.Mesh(Graphics.bevel(wd, h, d), mat(c));
     m.position.set(x, y, z);
     g.add(m);
     return m;
@@ -1277,13 +1279,14 @@ function buildViewModel(w) {
   // The sleeve hangs off a wrist pivot GROUP behind the hand, so wrist +
   // cuff + forearm rotate together like a joint — no hand/sleeve gap at
   // any angle. Built after camoOn clears so skin/sleeve never remap;
-  // mat() is plain Lambert here.
-  const skin = 0xc49a6c, glove = 0x24261f, sleeve = 0x44503b;
+  // Glove and sleeve shapes use a broader radius than hard surfaces.
+  const cloth = color => new THREE.MeshLambertMaterial({ color, map:surfaceGrain });
+  const glove = 0x282c2d, fabric = 0x42443e, sleeve = 0x465442;
   const arm = (hy, hz, style, side, foreYaw, forePitch) => {
     const a = new THREE.Group();
     a.position.set(style === 'grip' ? side * 0.006 : 0, hy, hz);
     const b = (wd, hh, dd, c, px, py, pz) => {
-      const m = new THREE.Mesh(new THREE.BoxGeometry(wd, hh, dd), mat(c));
+      const m = new THREE.Mesh(Graphics.bevel(wd, hh, dd, 0.37), cloth(c));
       m.position.set(px, py, pz);
       a.add(m);
       return m;
@@ -1291,28 +1294,33 @@ function buildViewModel(w) {
     if (style === 'grip') {
       b(0.05, 0.052, 0.055, glove, 0, 0.004, 0.012);        // back of hand over the grip
       for (let i = 0; i < 3; i++)                           // fingers wrap the front face
-        b(0.048, 0.0125, 0.026, skin, 0, 0.014 - i * 0.016, -0.024);
-      b(0.014, 0.03, 0.018, skin, side * -0.03, 0.014, -0.002); // thumb, camera side
+        b(0.048, 0.0125, 0.026, fabric, 0, 0.014 - i * 0.016, -0.024);
+      b(0.014, 0.03, 0.018, fabric, side * -0.03, 0.014, -0.002); // thumb, camera side
     } else {
       b(0.056, 0.05, 0.062, glove, 0, -0.006, 0);           // palm under the handguard
       for (let i = 0; i < 3; i++)                           // fingers curl up the far side
-        b(0.014, 0.038, 0.014, skin, 0.028, 0.018, -0.018 + i * 0.018);
-      b(0.014, 0.03, 0.017, skin, -0.029, 0.01, 0.01);      // thumb, camera side
+        b(0.014, 0.038, 0.014, fabric, 0.028, 0.018, -0.018 + i * 0.018);
+      b(0.014, 0.03, 0.017, fabric, -0.029, 0.01, 0.01);      // thumb, camera side
     }
     const wrist = new THREE.Group();                        // joint pivot at the hand's back edge
     wrist.position.set(side * 0.004, -0.01, style === 'grip' ? 0.03 : 0.046);
     wrist.rotation.set(forePitch, foreYaw, side * -0.12);
     a.add(wrist);
     const seg = (wd, hh, dd, c, pz) => {                    // origin at the segment's front face
-      const geo = new THREE.BoxGeometry(wd, hh, dd);
+      const geo = Graphics.bevel(wd, hh, dd, 0.37);
       geo.translate(0, 0, dd / 2 + pz);
-      const m = new THREE.Mesh(geo, mat(c));
+      const m = new THREE.Mesh(geo, cloth(c));
       wrist.add(m);
       return m;
     };
-    seg(0.042, 0.042, 0.034, skin, -0.01);                  // bare wrist
+    seg(0.042, 0.042, 0.034, fabric, -0.01);                  // glove cuff
     seg(0.066, 0.062, 0.05, sleeve, 0.02);                  // rolled jacket cuff
-    seg(0.058, 0.054, 0.5, sleeve, 0.064);                  // forearm sleeve (runs off-frame)
+    seg(0.067, 0.063, 0.014, glove, 0.043);
+    seg(0.076, 0.072, 0.5, sleeve, 0.064);                  // forearm sleeve (runs off-frame)
+    for (let i = 0; i < 4; i++) {
+      const fold = seg(0.081, 0.078, 0.04, 0x414d3c, 0.09 + i * 0.058);
+      fold.rotation.z = i * 0.21;
+    }
     g.add(a);
     return a;
   };
