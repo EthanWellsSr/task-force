@@ -222,6 +222,22 @@ const UI = {
 
   bindMenus() {
     this.renderProfileBadge(); // P8: initial render (menu shows at load)
+    for (const nav of document.querySelectorAll('.sections')) {
+      for (const button of nav.children) {
+        button.onclick = () => {
+          AudioSys.uiClick();
+          if (this.capturingBind) {
+            this.capturingBind = null;
+            this.renderKeybinds();
+            this.$('keybindStatus').textContent = '';
+          }
+          for (const item of nav.children) {
+            item.setAttribute('aria-pressed', item === button);
+            this.$(item.getAttribute('aria-controls')).hidden = item !== button;
+          }
+        };
+      }
+    }
     this.bindDevTools();       // P9: progression dev tools in Options
     document.querySelectorAll('.map-card').forEach(card => {
       card.addEventListener('click', () => {
@@ -287,6 +303,12 @@ const UI = {
     this.$('setTimeLimit').addEventListener('change', e => { this.settings.timeLimit = parseInt(e.target.value); this.saveSettings(); });
 
     document.addEventListener('keydown', e => this.captureKeybind(e), true);
+    document.addEventListener('keydown', e => {
+      if (e.code !== 'Escape' || e.repeat) return;
+      if (!this.$('settingsScreen').classList.contains('hidden')) this.$('btnSettingsBack').click();
+      else if (!this.$('classScreen').classList.contains('hidden')) this.$('btnClassBack').click();
+      else if (MAIN.canReturnToMapSelect()) this.$('btnSpawnBack').click();
+    });
 
     this.$('className').addEventListener('input', e => {
       this.classes[this.editIdx].name = e.target.value.toUpperCase() || 'CUSTOM ' + (this.editIdx + 1);

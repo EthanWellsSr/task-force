@@ -140,7 +140,7 @@
         <div id="classSlots" class="class-slots"></div>
         <div class="class-editor">
           <div class="editor-row">
-            <label>CLASS NAME</label>
+            <label for="className">CLASS NAME</label>
             <input id="className" type="text" maxlength="18">
           </div>
           <div class="editor-cols">
@@ -185,57 +185,67 @@
   <div id="settingsScreen" class="screen hidden">
     <div class="panel">
       <h2>OPTIONS</h2>
-      <div class="setting-row"><label>MOUSE SENSITIVITY</label>
-        <input id="setSens" type="range" min="0.2" max="3" step="0.1"><span id="setSensVal"></span></div>
-      <div class="setting-row"><label>FIELD OF VIEW</label>
-        <input id="setFov" type="range" min="60" max="110" step="1"><span id="setFovVal"></span></div>
-      <div class="setting-row"><label>VOLUME</label>
-        <input id="setVol" type="range" min="0" max="1" step="0.05"><span id="setVolVal"></span></div>
-      <div class="setting-row"><label>FRIENDLY BOT DIFFICULTY</label>
-        <select id="setFriendlyDiff">
-          <option value="recruit">RECRUIT</option>
-          <option value="regular" selected>REGULAR</option>
-          <option value="hardened">HARDENED</option>
-          <option value="veteran">VETERAN</option>
-        </select></div>
-      <div class="setting-row"><label>ENEMY BOT DIFFICULTY</label>
-        <select id="setEnemyDiff">
-          <option value="recruit">RECRUIT</option>
-          <option value="regular" selected>REGULAR</option>
-          <option value="hardened">HARDENED</option>
-          <option value="veteran">VETERAN</option>
-        </select></div>
-      <div class="setting-row"><label>PLAYERS PER TEAM</label>
-        <select id="setTeamSize">
-          <option value="4">4 v 4</option>
-          <option value="6" selected>6 v 6</option>
-          <option value="8">8 v 8</option>
-        </select></div>
-      <div class="setting-row"><label>SCORE LIMIT</label>
-        <select id="setScoreLimit">
-          <option value="30">30 KILLS</option>
-          <option value="50">50 KILLS</option>
-          <option value="75" selected>75 KILLS</option>
-        </select></div>
-      <div class="setting-row"><label>TIME LIMIT</label>
-        <select id="setTimeLimit">
-          <option value="300">5 MIN</option>
-          <option value="600" selected>10 MIN</option>
-          <option value="900">15 MIN</option>
-          <option value="0">NONE</option>
-        </select></div>
-      <div class="settings-section-title">KEY BINDS</div>
-      <div id="keybindList" class="keybind-list"></div>
-      <div id="keybindStatus" class="keybind-status"></div>
-      <div class="settings-section-title dev">PROGRESSION — DEV / TESTING</div>
-      <div class="dev-tools">
-        <button id="devAddXp" class="menu-btn dev-btn">+500 XP</button>
-        <button id="devNearLevel" class="menu-btn dev-btn">NEAR NEXT LEVEL</button>
-        <button id="devSetL10" class="menu-btn dev-btn">SET LEVEL 10</button>
-        <button id="devMaxLevel" class="menu-btn dev-btn">MAX LEVEL</button>
-        <button id="devResetProfile" class="menu-btn dev-btn danger">RESET PROFILE</button>
-      </div>
-      <div id="devBadge" class="profile-badge"></div>
+      <nav class="sections" aria-label="Options">
+        <button aria-controls="gameOptions" aria-pressed="true">Game</button>
+        <button aria-controls="bindOptions" aria-pressed="false">Key binds</button>
+        <button aria-controls="devOptions" aria-pressed="false">Dev tools</button>
+      </nav>
+      <section id="gameOptions">
+        <div class="setting-row"><label for="setSens">MOUSE SENSITIVITY</label>
+          <input id="setSens" type="range" min="0.2" max="3" step="0.1"><span id="setSensVal"></span></div>
+        <div class="setting-row"><label for="setFov">FIELD OF VIEW</label>
+          <input id="setFov" type="range" min="60" max="110" step="1"><span id="setFovVal"></span></div>
+        <div class="setting-row"><label for="setVol">VOLUME</label>
+          <input id="setVol" type="range" min="0" max="1" step="0.05"><span id="setVolVal"></span></div>
+        <div class="setting-row"><label for="setFriendlyDiff">FRIENDLY BOT DIFFICULTY</label>
+          <select id="setFriendlyDiff">
+            <option value="recruit">RECRUIT</option>
+            <option value="regular" selected>REGULAR</option>
+            <option value="hardened">HARDENED</option>
+            <option value="veteran">VETERAN</option>
+          </select></div>
+        <div class="setting-row"><label for="setEnemyDiff">ENEMY BOT DIFFICULTY</label>
+          <select id="setEnemyDiff">
+            <option value="recruit">RECRUIT</option>
+            <option value="regular" selected>REGULAR</option>
+            <option value="hardened">HARDENED</option>
+            <option value="veteran">VETERAN</option>
+          </select></div>
+        <div class="setting-row"><label for="setTeamSize">PLAYERS PER TEAM</label>
+          <select id="setTeamSize">
+            <option value="4">4 v 4</option>
+            <option value="6" selected>6 v 6</option>
+            <option value="8">8 v 8</option>
+          </select></div>
+        <div class="setting-row"><label for="setScoreLimit">SCORE LIMIT</label>
+          <select id="setScoreLimit">
+            <option value="30">30 KILLS</option>
+            <option value="50">50 KILLS</option>
+            <option value="75" selected>75 KILLS</option>
+          </select></div>
+        <div class="setting-row"><label for="setTimeLimit">TIME LIMIT</label>
+          <select id="setTimeLimit">
+            <option value="300">5 MIN</option>
+            <option value="600" selected>10 MIN</option>
+            <option value="900">15 MIN</option>
+            <option value="0">NONE</option>
+          </select></div>
+      </section>
+      <section id="bindOptions" hidden>
+        <div id="keybindList" class="keybind-list"></div>
+        <div id="keybindStatus" class="keybind-status"></div>
+      </section>
+      <section id="devOptions" hidden>
+        <p>These tools change your saved progression.</p>
+        <div class="dev-tools">
+          <button id="devAddXp" class="menu-btn dev-btn">+500 XP</button>
+          <button id="devNearLevel" class="menu-btn dev-btn">NEAR NEXT LEVEL</button>
+          <button id="devSetL10" class="menu-btn dev-btn">SET LEVEL 10</button>
+          <button id="devMaxLevel" class="menu-btn dev-btn">MAX LEVEL</button>
+          <button id="devResetProfile" class="menu-btn dev-btn danger">RESET PROFILE</button>
+        </div>
+        <div id="devBadge" class="profile-badge"></div>
+      </section>
       <div class="panel-buttons">
         <button id="btnSettingsBack" class="menu-btn">BACK</button>
       </div>
@@ -265,11 +275,11 @@
   <div id="pauseScreen" class="screen hidden">
     <div class="panel">
       <h2>PAUSED</h2>
-      <div class="setting-row"><label>MOUSE SENSITIVITY</label>
+      <div class="setting-row"><label for="pauseSens">MOUSE SENSITIVITY</label>
         <input id="pauseSens" type="range" min="0.2" max="3" step="0.1"><span id="pauseSensVal"></span></div>
-      <div class="setting-row"><label>FIELD OF VIEW</label>
+      <div class="setting-row"><label for="pauseFov">FIELD OF VIEW</label>
         <input id="pauseFov" type="range" min="60" max="110" step="1"><span id="pauseFovVal"></span></div>
-      <div class="setting-row"><label>VOLUME</label>
+      <div class="setting-row"><label for="pauseVol">VOLUME</label>
         <input id="pauseVol" type="range" min="0" max="1" step="0.05"><span id="pauseVolVal"></span></div>
       <div class="panel-buttons vertical">
         <button id="btnResume" class="menu-btn deploy">RESUME</button>
