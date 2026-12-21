@@ -265,7 +265,7 @@ function buildSoldierMesh(team, name, showTag, weaponRef = null) {
   // muzzle flash sprite
   const flash = new THREE.Mesh(
     new THREE.PlaneGeometry(0.4, 0.4),
-    new THREE.MeshBasicMaterial({ color: 0xffd080, transparent: true, opacity: 0.95, depthWrite: false, side: THREE.DoubleSide }));
+    Graphics.flash);
   flash.position.set(0, 1.324, gun.userData.muzzle);
   flash.visible = false;
   body.add(flash);

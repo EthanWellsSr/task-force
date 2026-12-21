@@ -130,5 +130,27 @@ const Graphics = (() => {
     }
   }
 
-  return { addSky, bevel, groundShadows };
+  // A transparent radial burst replaces the solid yellow plane. Reuse the
+  // same material across view models and replays; rotation lives on the mesh.
+  function makeFlash() {
+    const size = 128;
+    const pixels = new Uint8Array(size * size * 4);
+    for (let i = 0; i < size * size; i++) {
+      const x = (i % size - 63.5) / 64, y = (Math.floor(i / size) - 63.5) / 64;
+      const r = Math.hypot(x,y), a = Math.atan2(y,x);
+      const flare = Math.pow(.5 + .5 * Math.cos(7*a + Math.sin(3*a)), 6);
+      const strength = Math.exp(-5*r) + Math.max(0, 1-r/(.28 + flare*.68));
+      pixels.set([255, 132 + 123 * Math.max(0,1-r*2), 28 + 197 * Math.max(0,1-r*3),
+        255 * Math.min(1,strength) * Math.min(1, Math.max(0, 8*(1-r)))], i*4);
+    }
+    const texture = new THREE.DataTexture(pixels, size, size, THREE.RGBAFormat);
+    texture.magFilter = THREE.LinearFilter;
+    texture.needsUpdate = true;
+    return new THREE.MeshBasicMaterial({
+      map:texture, transparent:true, blending:THREE.AdditiveBlending,
+      depthWrite:false, side:THREE.DoubleSide,
+    });
+  }
+
+  return { addSky, bevel, groundShadows, flash:makeFlash() };
 })();

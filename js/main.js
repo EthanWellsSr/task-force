@@ -1396,7 +1396,7 @@ function buildViewModel(w) {
   // muzzle flash quad
   const flash = new THREE.Mesh(
     new THREE.PlaneGeometry(fSize, fSize),
-    new THREE.MeshBasicMaterial({ color: 0xffd080, transparent: true, opacity: 0.7, depthWrite: false, side: THREE.DoubleSide }));
+    Graphics.flash);
   flash.position.set(0, 0.005, muzzleZ);
   flash.visible = false;
   g.add(flash);
