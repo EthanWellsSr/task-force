@@ -611,8 +611,8 @@ function buildTsarTaverns(scene, colliders) {
     t.box(-26.2, 1.05, -4.65, 1.8, 2.1, 1.7, 0xdad7cc);
     t.box(-26.2, 2.2, -4.65, 2.1, 0.2, 2.0, wood, ns);
     t.box(-25.28, 0.95, -4.65, 0.06, 1.7, 0.7, 0x8a8478, ns);
-    t.box(-23.2, 0.6, -9.6, 1.2, 1.2, 1.2, 0x7a6a4a);
-    t.box(-26.2, 0.5, 3.2, 1.0, 1.0, 1.0, 0x6e5e40);
+    k.crate(-23.2*s,-9.6*s,1.2);
+    k.crate(-26.2*s,3.2*s,1,0x6e5e40);
     // corner-lawn dressing on the side lane
     t.box(-20.5, 1.45, 14.5, 2.3, 2.5, 5.6, s > 0 ? 0xd8d5c8 : 0xcfd4c4); // camper
     t.box(-20.5, 0.11, 14.5, 2.1, 0.18, 5.4, 0x2a2c30);   // skirt: bottom floats
