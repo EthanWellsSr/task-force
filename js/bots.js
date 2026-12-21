@@ -187,7 +187,8 @@ function soldierSection(key, build) {
     }
     const pad = (w,h,d,...args) => add(Graphics.bevel(w,h,d,.32), ...args);
     const oval = (w,h,d,...args) => add(new THREE.SphereGeometry(.5,12,8).scale(w,h,d), ...args);
-    build(pad, oval);
+    const strip = (w,h,d,...args) => add(new THREE.BoxGeometry(w,h,d), ...args);
+    build(pad, oval, strip);
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
     geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
@@ -314,19 +315,32 @@ function buildSoldierMesh(team, name, showTag, weaponRef = null) {
     }
   }));
   const head = new THREE.Group();
-  const mask = soldierSection('head/' + helmet, (pad, oval) => {
+  const mask = soldierSection('head/' + helmet, (pad, oval, strip) => {
     oval(.298,.377,.313,rubber,0,1.556,.025);
-    pad(.242,.133,.104,0x292e30,0,1.505,.132);
+    // Tapered respirator with cheek seams and a ribbed filter.
+    oval(.246,.171,.159,0x353b38,0,1.503,.117);
+    pad(.102,.078,.04,webbing,0,1.494,.193,.19);
+    for (let i=-2;i<=2;i++) strip(.008,.047,.007,0x14181a,.016*i,1.495,.213,.19);
     pad(.311,.106,.233,rubber,0,1.609,.083);
-    pad(.269,.073,.065,0x354b54,0,1.612,.175);
-    pad(.241,.013,.013,0x9aaeb2,0,1.63,.205);
     oval(.375,.255,.407,helmet,0,1.715,.008);
     oval(.391,.077,.431,helmet,0,1.682,.025);
     pad(.076,.089,.045,rubber,0,1.747,.206);
+    strip(.044,.041,.012,0x515956,0,1.756,.231);
     for (const side of [-1,1]) {
+      const yaw = side*.22;
+      pad(.144,.093,.054,0x141a1c,side*.07,1.608,.184,0,0,yaw);
+      pad(.123,.068,.029,0x38596a,side*.07,1.61,.206,0,0,yaw);
+      strip(.101,.009,.003,0xaccbd1,side*.07,1.628,.221,0,0,yaw);
+      strip(.048,.012,.018,0x676a60,side*.084,1.523,.176,.26,-side*.46,side*.5);
       oval(.071,.17,.135,webbing,side*.16,1.591,.006);
+      oval(.044,.13,.108,0x55594a,side*.19,1.591,.006);
       pad(.034,.048,.188,rubber,side*.175,1.7,-.02);
+      strip(.018,.12,.026,rubber,side*.197,1.654,.008,0,-side*.14);
+      for (let i=-2;i<=2;i++) strip(.012,.024,.012,trim,side*.192,1.7,i*.027-.02);
     }
+    // Headset boom follows the jaw as the actor looks up and down.
+    strip(.014,.015,.192,rubber,-.176,1.544,.105,.38,0,.19);
+    oval(.043,.034,.054,0x0d1012,-.156,1.51,.195);
   });
   mask.position.y = -1.4;
   head.add(mask);
