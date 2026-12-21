@@ -152,6 +152,7 @@ function buildSoldierWeaponMesh(ref) {
     }));
   }
   if (key === 'ak47') g.userData.muzzle = g.position.z + .955;
+  g.userData.compact = def?.model === 'pistol' || def?.model === 'tomahawk';
   g.userData.weaponKey = key;
   return g;
 }
@@ -261,6 +262,38 @@ function soldierSection(key, build, fabric) {
   return mesh;
 }
 
+// Solve the elbow in a plane through the shoulder and grip. Both sleeves
+// share the elbow endpoint, even while the weapon pitches or recoils.
+const armAxis = new THREE.Vector3(0,-1,0);
+const reachDir = new THREE.Vector3(), bendDir = new THREE.Vector3(), armSpan = new THREE.Vector3();
+function poseArms(ud, prone, recoil) {
+  const compact = ud.gun.userData.compact;
+  for (const {upper,lower,hand,side} of ud.arms) {
+    const support = side < 0;
+    hand.position.set(support ? .022 : .096, support ? -.033 : -.045,
+      support ? (compact ? .345 : .545) : .31);
+    hand.position.applyQuaternion(ud.shoulders.quaternion).add(ud.shoulders.position);
+    hand.quaternion.copy(ud.shoulders.quaternion);
+    upper.position.copy(ud.shoulders.position);
+    upper.position.x = side*.217;
+    upper.position.z += recoil*.04;
+    reachDir.subVectors(hand.position,upper.position);
+    const half = reachDir.length()*.5;
+    reachDir.normalize();
+    bendDir.set(side*(.52+prone*.69),-1+prone*.84,-.14);
+    bendDir.addScaledVector(reachDir,-bendDir.dot(reachDir)).normalize();
+    const bend = Math.sqrt(Math.max(0,.305*.305-half*half));
+    lower.position.lerpVectors(upper.position,hand.position,.5).addScaledVector(bendDir,bend);
+    alignSleeve(upper,lower.position);
+    alignSleeve(lower,hand.position);
+  }
+}
+function alignSleeve(sleeve,end) {
+  armSpan.subVectors(end,sleeve.position);
+  sleeve.scale.y = armSpan.length()/.305;
+  sleeve.quaternion.setFromUnitVectors(armAxis,armSpan.normalize());
+}
+
 // All joint locations use the hip as their origin. Rotate the chest forward
 // on the way down, keeping the head and sight line facing the target.
 function poseSoldier(ud, crouch, prone, pitch = 0, sprint = false, recoil = 0) {
@@ -282,6 +315,7 @@ function poseSoldier(ud, crouch, prone, pitch = 0, sprint = false, recoil = 0) {
   if (ud.tag) ud.tag.position.y = THREE.MathUtils.lerp(2.05-.47*crouch,.96,prone);
   ud.shoulders.rotation.x = -aim + (sprint ? .29 : 0) - recoil*.09;
   ud.shoulders.position.z -= recoil*.04;
+  poseArms(ud,prone,recoil);
   ud.body.scale.y = 1-.13*crouch*(1-prone);
 }
 
@@ -392,21 +426,34 @@ function buildSoldierMesh(team, name, showTag, weaponRef = null) {
   body.add(chest);
   const shoulders = new THREE.Group();
   const weaponMount = new THREE.Group();
-  weaponMount.position.y = -1.28;
+  weaponMount.position.set(.074,-1.25,-.10);
   shoulders.add(weaponMount);
   body.add(shoulders);
-  weaponMount.add(soldierSection('arms/' + c.uniform + '/' + helmet, (pad, oval) => {
-    for (const side of [-1,1]) {
-      oval(.194,.218,.245,c.uniform,side*.228,1.278,.015);
-      pad(.172,.204,.212,c.uniform,side*.245,1.17,.074,-.35);
-      pad(.18,.072,.22,helmet,side*.244,1.214,.066,-.35);
-      // Offset the support hand farther down the barrel.
-      const support = side < 0;
-      pad(.148,.16,support ? .465 : .326,c.uniform,side*.192,1.184,
-        support ? .313 : .241,-.29,0,-side*(support ? .51 : .73));
-      oval(.155,.146,.169,rubber,side*.063,1.253,support ? .515 : .381);
-    }
-  }, c.uniform));
+  const arms = [-1,1].map(side => {
+    const upper = soldierSection('sleeve/'+c.uniform+'/'+helmet, (pad,oval,strip,profile) => {
+      profile([
+        [-.342,0,0],[-.30,.066,.068],[-.26,.072,.073],[-.24,.064,.07],
+        [-.204,.073,.078],[-.135,.08,.086],[-.057,.09,.096],
+        [0,.087,.088],[.043,.068,.068],[.073,0,0],
+      ],c.uniform);
+      oval(.182,.087,.194,helmet,0,-.122,0);
+    },c.uniform);
+    const lower = soldierSection('forearm/'+c.uniform,(pad,oval,strip,profile) => {
+      profile([
+        [-.31,0,0],[-.285,.052,.047],[-.232,.052,.055],[-.202,.066,.068],
+        [-.182,.057,.06],[-.138,.072,.075],[-.072,.073,.079],
+        [-.024,.071,.072],[.017,.064,.063],[.056,0,0],
+      ],c.uniform);
+      pad(.107,.046,.107,webbing,0,-.25,0);
+    },c.uniform);
+    const hand = soldierSection('glove/'+side,(pad,oval) => {
+      oval(.092,.11,.108,rubber,0,0,0);
+      for (let i=0;i<4;i++) pad(.059,.022,.049,0x343533,-side*.019,.031-i*.021,.036);
+      oval(.039,.063,.055,webbing,side*.029,.032,-.01);
+    });
+    body.add(upper,lower,hand);
+    return {upper,lower,hand,side};
+  });
   const head = new THREE.Group();
   const mask = soldierSection('head/' + helmet, (pad, oval, strip) => {
     oval(.298,.377,.313,rubber,0,1.556,.025);
@@ -450,7 +497,7 @@ function buildSoldierMesh(team, name, showTag, weaponRef = null) {
   weaponMount.add(flash);
   const tag = showTag ? makeNameSprite(name, '#7ab4f0') : null;
   if (tag) g.add(tag);
-  g.userData = { body, tag, chest, shoulders, weaponMount, head, legL, legR, gun, flash,
+  g.userData = { body, tag, chest, shoulders, weaponMount, arms, head, legL, legR, gun, flash,
     weaponKey: gun.userData.weaponKey };
   poseSoldier(g.userData, 0, 0);
   return g;
