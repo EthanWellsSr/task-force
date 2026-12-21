@@ -1412,7 +1412,7 @@ function buildViewModel(w, switching = false) {
     for (const pm of stringParts) sg.add(pm);
     g.userData.bowString = sg;
   }
-  // hands (#10a): box-built arms as children of the gun group, so bob/
+  // hands (#10a): gloved arms as children of the gun group, so bob/
   // kick/sprint pose carries them for free. Two hand styles: 'grip'
   // wraps a vertical grip (fingers stacked down the front face), 'cup'
   // cradles the handguard from below (fingers curling up the far side).
@@ -1431,16 +1431,38 @@ function buildViewModel(w, switching = false) {
       a.add(m);
       return m;
     };
+    // Each digit follows a curled path from knuckle to finger pad.
+    function finger(r,points) {
+      const path = new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(...p)));
+      const geo = new THREE.TubeGeometry(path,8,r,8,false);
+      const {position,normal} = geo.attributes;
+      for (let i=0;i<position.count;i++) {
+        const u = Math.floor(i/9)/8;
+        const taper = u===1 ? 1 : u>.8 ? .23 : 0;
+        position.setXYZ(i,position.getX(i)-normal.getX(i)*r*taper,
+          position.getY(i)-normal.getY(i)*r*taper,position.getZ(i)-normal.getZ(i)*r*taper);
+      }
+      a.add(new THREE.Mesh(geo,cloth(fabric)));
+    }
     if (style === 'grip') {
-      b(0.05, 0.052, 0.055, glove, 0, 0.004, 0.012);        // back of hand over the grip
-      for (let i = 0; i < 3; i++)                           // fingers wrap the front face
-        b(0.048, 0.0125, 0.026, fabric, 0, 0.014 - i * 0.016, -0.024);
-      b(0.014, 0.03, 0.018, fabric, side * -0.03, 0.014, -0.002); // thumb, camera side
+      b(.053,.067,.061,glove,side*.003,-.003,.012);
+      for (let i=0;i<4;i++) {
+        const y = .022-i*.016, z = -.024+i*.001;
+        finger(.0086,[[side*.018,y,.002],[side*.027,y,z+.01],
+          [side*.017,y,z],[-side*.009,y,z],[-side*.023,y,z+.016]]);
+      }
+      finger(.011,[[-side*.008,-.008,.024],[-side*.033,.014,.006],
+        [-side*.029,.024,-.014],[-side*.015,.025,-.023]]);
     } else {
-      b(0.056, 0.05, 0.062, glove, 0, -0.006, 0);           // palm under the handguard
-      for (let i = 0; i < 3; i++)                           // fingers curl up the far side
-        b(0.014, 0.038, 0.014, fabric, 0.028, 0.018, -0.018 + i * 0.018);
-      b(0.014, 0.03, 0.017, fabric, -0.029, 0.01, 0.01);      // thumb, camera side
+      b(.062,.043,.076,glove,0,-.009,.004);
+      for (let i=0;i<4;i++) {
+        const z = -.029+i*.017;
+        finger(.009,[[.009,-.014,z],[.031,-.005,z],[.035,.019,z],
+          [.031,.033-i*.003,z],[.019,.034-i*.003,z]]);
+      }
+      finger(.012,[[-.016,-.012,.031],[-.036,.006,.018],
+        [-.039,.024,-.007],[-.033,.028,-.032]]);
+      b(.014,.029,.045,0x181d1f,-.028,-.008,.013).rotation.x = -.24;
     }
     const wrist = new THREE.Group();                        // joint pivot at the hand's back edge
     wrist.position.set(side * 0.004, -0.01, style === 'grip' ? 0.03 : 0.046);
@@ -1485,7 +1507,7 @@ function buildViewModel(w, switching = false) {
     : hnd.sup || (gm ? [gm.y - 0.024, gm.z] : [-0.05, -0.4]);
   // #10b/#10c animate the support arm — rest pose saved so the animator
   // can offset from it and snap back
-  g.userData.armSupport = arm(sup[0], sup[1], sup[2] || 'cup', -1, -0.38, 0.68);
+  g.userData.armSupport = arm(sup[0], sup[1], sup[2] || 'cup', -1, -0.58, 0.55);
   g.userData.armSupport.userData.rest = g.userData.armSupport.position.clone();
   // Match attachments, flash and tracer origin to the slide on each pistol.
   const muzzleY = ({ m9:.042, usp:.036, deagle:.03, g18:.032 })[w.key] ?? .005;
