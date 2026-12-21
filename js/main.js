@@ -1080,8 +1080,19 @@ const VM_RECIPES = {
   },
 };
 
+// Models own their geometry and materials, but share the flash and camo maps.
+function releaseViewModel() {
+  if (!vmGun) return;
+  vmRoot.remove(vmGun);
+  vmGun.traverse(part => {
+    part.geometry?.dispose();
+    if (part.material && part.material !== Graphics.flash) part.material.dispose();
+  });
+  vmGun = null;
+}
+
 function buildViewModel(w) {
-  if (vmGun) { vmRoot.remove(vmGun); }
+  releaseViewModel();
   // #16c: the tomahawk is its own held viewmodel (an axe + one fist), built
   // apart from the gun machinery — no sights/mag/attachments. axeBody groups
   // the hatchet so it can hide while the axe is out (thrown, mag 0).
@@ -5510,7 +5521,8 @@ function combatantReplayWeapon(ent) {
 }
 
 function restorePlayerViewModel(visible = true) {
-  if (player.weapons && player.weapons.length) buildViewModel(curW().def);
+  if (visible && player.weapons && player.weapons.length) buildViewModel(curW().def);
+  else releaseViewModel();
   vmRoot.visible = visible;
   vmKnife.visible = false;
   document.getElementById('scopeOverlay').classList.add('hidden');
