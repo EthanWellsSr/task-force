@@ -5949,7 +5949,8 @@ function updateKillCam(dt) {
       muzzle.y -= 0.12;
       fxTracer(muzzle, _killCam.aim);
       fxSpark(_killCam.aim, false, 0.28);
-      muzzleLight.intensity = 1.4;
+      muzzleLight.position.set(.12,-.12,-.72);
+      muzzleLight.intensity = _killCam.suppressed ? .32 : 1.4;
       AudioSys.shot(_killCam.shotModel, 0, 0, _killCam.suppressed);
     }
   }
@@ -6588,7 +6589,6 @@ function firePlayerShot(w) {
 
   // muzzle flash — a crossbow has none; the arrow launch is the whole event
   if (!isCrossbow) {
-    muzzleLight.intensity = 1.4;
     if (vmGun) {
       if (def.mode === 'pump' || def.mode === 'bolt') vmGun.userData.spent = true;
       else FX.casings.eject(vmGun,def);
@@ -6597,7 +6597,7 @@ function firePlayerShot(w) {
       fl.visible = true;
       fl.rotation.z = Math.random() * 3;
       fl.scale.setScalar(0.75 + Math.random() * 0.5);
-      setTimeout(() => { if (vmGun) vmGun.userData.flash.visible = false; }, 45);
+      vmGun.userData.flashTime = .045;
     }
   }
   vmKick = Math.min(1, vmKick + (isCrossbow ? 0.3 : 0.6));
@@ -7032,7 +7032,18 @@ function updateCameraAndViewmodel(dt) {
     vmGun.visible = !scoped && !melee && !holstering;
     document.getElementById('scopeOverlay').classList.toggle('hidden', !scoped);
   }
-  muzzleLight.intensity = Math.max(0, muzzleLight.intensity - dt * 22);
+  // Advance in match time. A delayed browser timer could extinguish a
+  // subsequent shot or the flash on a newly equipped weapon.
+  const shot = vmGun?.userData;
+  if (shot?.flashTime > 0) {
+    vmGun.updateMatrix();
+    muzzleLight.position.copy(shot.muzzleLocal).applyMatrix4(vmGun.matrix);
+    muzzleLight.intensity = (def.suppressed ? .32 : 1.4)*shot.flashTime/.045;
+    shot.flashTime = Math.max(0,shot.flashTime-dt);
+  } else {
+    if (shot?.flash) shot.flash.visible = false;
+    muzzleLight.intensity = 0;
+  }
 }
 
 // enemy name under crosshair
