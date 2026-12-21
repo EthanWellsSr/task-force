@@ -171,18 +171,57 @@ function setSoldierWeapon(mesh, ref) {
 
 // Merge fixed pieces per joint. Extra armor detail costs no extra draw calls.
 const soldierParts = new Map();
-const soldierMaterial = new THREE.MeshLambertMaterial({ vertexColors:true });
-function soldierSection(key, build) {
+// One shared swatch for all faction colors. The white gutter keeps equipment
+// untinted when cloth and hard surfaces share an articulated mesh.
+function uniformFabric() {
+  const size = 256;
+  const pixels = new Uint8Array(size*size*4).fill(255);
+  let seed = 41;
+  const random = () => {
+    seed = (Math.imul(seed,1664525)+1013904223) >>> 0;
+    return seed/4294967296;
+  };
+  for (let i=0;i<1250;i++) {
+    const x = Math.floor(random()*224), y = Math.floor(random()*256);
+    const shade = [118,162,194,218][i%4];
+    for (let j=0;j<7;j++) {
+      const u = x+Math.floor(random()*6)*2, v = y+Math.floor(random()*5)*2;
+      for (let row=0;row<4;row++) {
+        const start = (u+(v+row)%size*size)*4;
+        pixels.fill(shade,start,start+16);
+      }
+    }
+  }
+  const texture = new THREE.DataTexture(pixels,size,size,THREE.RGBAFormat);
+  texture.generateMipmaps = true;
+  texture.minFilter = THREE.LinearMipmapLinearFilter;
+  texture.magFilter = THREE.LinearFilter;
+  return texture;
+}
+const soldierMaterial = new THREE.MeshLambertMaterial({ vertexColors:true, map:uniformFabric() });
+function soldierSection(key, build, fabric) {
   if (!soldierParts.has(key)) {
-    const positions = [], normals = [], colors = [], indices = [];
+    const positions = [], normals = [], colors = [], indices = [], uvs = [];
     function add(geo, color, x, y, z, rx = 0, rz = 0, ry = 0) {
-      geo.rotateX(rx).rotateZ(rz).rotateY(ry).translate(x, y, z);
+
       const offset = positions.length / 3;
       const tint = new THREE.Color(color);
       const { position, normal } = geo.attributes;
+      const cloth = color === fabric;
+      if (cloth) tint.multiplyScalar(1.24);
+      for (let i = 0; i < position.count; i++) {
+        colors.push(tint.r,tint.g,tint.b);
+        if (cloth) {
+          const x = position.getX(i), y = position.getY(i), z = position.getZ(i);
+          const nx = Math.abs(normal.getX(i)), ny = Math.abs(normal.getY(i));
+          const nz = Math.abs(normal.getZ(i));
+          // Project before rotation so the patterned sleeve follows the arm.
+          uvs.push(.45+(nx>ny && nx>nz ? z : x)*1.35, .5+(ny>nz && ny>nx ? z : y)*1.35);
+        } else uvs.push(.972,.5);
+      }
+      geo.rotateX(rx).rotateZ(rz).rotateY(ry).translate(x, y, z);
       positions.push(...position.array);
       normals.push(...normal.array);
-      for (let i = 0; i < position.count; i++) colors.push(tint.r, tint.g, tint.b);
       for (const index of geo.index.array) indices.push(offset + index);
     }
     const pad = (w,h,d,...args) => add(Graphics.bevel(w,h,d,.32), ...args);
@@ -192,6 +231,7 @@ function soldierSection(key, build) {
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
     geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+    geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
     geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
     geometry.setIndex(indices);
     soldierParts.set(key, geometry);
@@ -258,12 +298,12 @@ function buildSoldierMesh(team, name, showTag, weaponRef = null) {
     const joint = soldierSection('thigh/' + c.uniform + '/' + side, pad => {
       pad(.218,.38,.255,c.uniform,0,-.155,0);
       pad(.074,.18,.19,c.vest,side*.11,-.19,-.01);
-    });
+    }, c.uniform);
     const knee = soldierSection('shin/' + c.uniform, (pad, oval) => {
       pad(.185,.343,.21,c.uniform,0,-.136,0);
       pad(.18,.17,.09,webbing,0,-.01,.103);
       oval(.142,.134,.067,rubber,0,-.01,.14);
-    });
+    }, c.uniform);
     const boot = soldierSection('boot', pad => {
       pad(.193,.17,.237,rubber,0,.019,-.02);
       pad(.198,.126,.345,rubber,0,-.04,.038);
@@ -295,7 +335,7 @@ function buildSoldierMesh(team, name, showTag, weaponRef = null) {
       pad(.067,.037,.024,trim,side*.15,1.215,.195);
     }
     pad(.186,.196,.182,webbing,0,1.405,0);
-  });
+  }, c.uniform);
   body.add(chest);
   const shoulders = new THREE.Group();
   const weaponMount = new THREE.Group();
@@ -313,7 +353,7 @@ function buildSoldierMesh(team, name, showTag, weaponRef = null) {
         support ? .313 : .241,-.29,0,-side*(support ? .51 : .73));
       oval(.155,.146,.169,rubber,side*.063,1.253,support ? .515 : .381);
     }
-  }));
+  }, c.uniform));
   const head = new THREE.Group();
   const mask = soldierSection('head/' + helmet, (pad, oval, strip) => {
     oval(.298,.377,.313,rubber,0,1.556,.025);
