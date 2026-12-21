@@ -321,16 +321,16 @@ class MapKit {
     bags.castShadow = bags.receiveShadow = true;
     this.scene.add(bags);
   }
-  car(cx, cz, color) {
+  car(cx, cz, color, burnt = false) {
     // Preserve the full lower hull and cabin for shots, movement and vaulting.
     this.blocker(cx,.55,cz,1.8,1.1,4.2);
     this.blocker(cx,1.35,cz+.2,1.7,.7,2);
-    const trim = 0x272b2c, chrome = 0x93928a;
+    const trim = 0x272b2c, chrome = burnt ? 0x433e37 : 0x93928a;
     const panel = (x,y,z,w,h,d,tint) =>
       this.box(cx+x,y,cz+z,w,h,d,tint,{solid:false});
     panel(0,.18,0,1.53,.36,3.65,0x101214);
     panel(0,.71,0,1.8,.78,4.2,color);
-    const cabin = panel(0,1.37,.2,1.69,.61,2,0x273640);
+    const cabin = panel(0,1.37,.2,1.69,.61,2,burnt ? 0x17191b : 0x273640);
     const points = cabin.geometry.attributes.position;
     for (let i=0;i<points.count;i++) {
       if (points.getY(i)>0) points.setZ(i,points.getZ(i)*.71+.07);
@@ -350,8 +350,8 @@ class MapKit {
       for (const side of [-1,1]) {
         detail(0,.48,side*2.1,1.83,.14,.11,trim);
         detail(0,.52,side*2.15,1.79,.035,.027,chrome);
-        detail(side*.71,.85,-2.11,.31,.21,.06,0xe2d7ae);
-        detail(side*.715,.86,2.11,.32,.18,.05,0x94291e);
+        detail(side*.71,.85,-2.11,.31,.21,.06,burnt ? 0x222425 : 0xe2d7ae);
+        detail(side*.715,.86,2.11,.32,.18,.05,burnt ? 0x2a2220 : 0x94291e);
         detail(side*.847,1.37,.31,.045,.57,.084,trim);
         detail(side*.936,1.16,-.58,.21,.11,.14,trim);
         detail(side*.902,.58,0,.018,.065,4.11,trim);
@@ -797,11 +797,7 @@ function buildTsarTaverns(scene, colliders) {
   k.blocker(0,1.25,11.2,1.7,.55,1.9);
   const wreck = new THREE.Group();
   const wreckKit = new MapKit(wreck,[]);
-  wreckKit.car(0,0,0x4c3a31);
-  wreckKit.mat(0x273640).color.setHex(0x17191b);
-  wreckKit.mat(0xe2d7ae).color.setHex(0x222425);
-  wreckKit.mat(0x94291e).color.setHex(0x2a2220);
-  wreckKit.mat(0x93928a).color.setHex(0x433e37);
+  wreckKit.car(0,0,0x4c3a31,true);
   wreckKit.trim(wreck,add => {
     add(0,1.108,-1.46,1.62,.025,1.18,0x262427);
     for (const side of [-1,1]) {
