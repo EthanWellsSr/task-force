@@ -2220,23 +2220,51 @@ function buildChinooksRest(scene, colliders) {
     g.position.set(HX, 0, HZ);
     g.rotation.y = HY;
     const add = (w, h, d, x, y, z, color) => {
-      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), k.mat(color));
+      const m = new THREE.Mesh(Graphics.bevel(w, h, d, .31), k.mat(color));
       m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true;
       g.add(m); return m;
     };
-    add(7.6, 2.2, 2.8, 0.2, 1.25, 0, OLIVE);               // fuselage body
-    add(1.6, 1.7, 2.2, -3.9, 0.95, 0, OLIVE2);             // cockpit (nose, SW)
-    add(4.6, 0.55, 1.6, 0.4, 2.6, 0, 0x4a523c);            // spine/engine hump
-    add(1.5, 1.3, 1.3, 3.6, 2.5, 0, OLIVE2);               // aft pylon stump
-    add(0.9, 0.5, 0.9, -2.6, 2.75, 0, 0x3a4034);           // fwd rotor mast
-    // #23k art (visible mesh only — the stepped hull is untouched):
-    add(1.2, 0.65, 2.24, -4.05, 1.55, 0, 0x22282c);        // cockpit glass wrap
-    add(5.6, 0.34, 2.84, 0.1, 1.9, 0, 0x22282c);           // cabin window strip
-    add(1.0, 1.3, 2.86, -0.9, 0.95, 0, 0x3a4034);          // side door (open, dark)
-    add(7.7, 0.5, 2.9, 0.2, 0.3, 0, 0x6a7256);             // belly band (faded)
-    add(2.2, 1.0, 3.1, 0.9, 0.55, 0, OLIVE2);              // sponson stubs
-    add(0.9, 0.5, 1.1, 3.9, 1.65, -1.15, 0x8a8478);        // tail-number panel
-    add(2.4, 0.16, 2.92, -2.2, 0.35, 0, 0x8a4b34);         // oxide/burn streak
+    add(7.6, 2.42, 2.8, .2, 1.27, 0, OLIVE);
+    add(1.67, 1.91, 2.32, -3.68, 1.04, 0, OLIVE2);
+    add(1.59, 1.01, 2.38, -3.73, 1.59, 0, 0x222e34);
+    add(.1, 1.12, 2.39, -3.94, 1.56, 0, OLIVE2).rotation.z = -.22;
+    add(4.6,.68,1.6,.4,2.45,0,0x4a523c);
+    add(1.5,1.3,1.3,3.32,2.5,0,OLIVE2);
+    add(.9,.65,.9,-2.6,2.62,0,0x3a4034);
+    const tube = (r,len,x,y,z,color) => {
+      const part = new THREE.Mesh(new THREE.CylinderGeometry(r,r,len,24), k.mat(color));
+      part.position.set(x,y,z);
+      part.receiveShadow = true;
+      g.add(part);
+      return part;
+    };
+    for (const side of [-1,1]) {
+      for (const x of [-2.56,-1.84,.17,.97,1.77,2.57]) {
+        tube(.246,.072,x,1.54,1.39*side,0x252921).rotation.x = Math.PI/2;
+        tube(.191,.074,x,1.54,1.405*side,0x172229).rotation.x = Math.PI/2;
+      }
+      add(1.08,1.57,.07,-.91,1.15,side*1.4,0x313832);
+      add(.86,1.43,.07,-.91,1.15,side*1.41,0x15191c);
+      add(2.83,.64,.51,1.46,.48,side*1.29,OLIVE2);
+      tube(.33,1.6,2.83,2.36,.825*side,0x494c40).rotation.z = Math.PI/2;
+      tube(.256,.13,2,2.36,.825*side,0x191e1e).rotation.z = Math.PI/2;
+      for (const x of [-2.64,2.75]) {
+        tube(.32,.245,x,.31,side*1.226,0x171b1a).rotation.x = Math.PI/2;
+        tube(.147,.251,x,.31,side*1.23,0x525649).rotation.x = Math.PI/2;
+      }
+    }
+    k.trim(g, panel => {
+      for (const side of [-1,1]) {
+        panel(1.46,.96,side*1.405,3.45,.046,.028,0x363c2d);
+        panel(-.91,1.96,side*1.405,1.52,.066,.05,0x282e23);
+        for (let i=0; i<25; i++) panel(-3+i*.263,1.07,side*1.413,.031,.031,.03,0x2c3327);
+        for (let i=0; i<7; i++) panel(3.12+i*.073,1.53,side*1.4,.044,.25,.03,0x242b21);
+      }
+    });
+    for (const [x,y] of [[-2.6,3.1],[3.6,3.35]]) {
+      tube(.16,.52,x,y-.19,0,0x313832);
+      tube(.375,.16,x,y,0,0x272b2d);
+    }
     for (const [hx, hy] of [[-2.6, 3.1], [3.6, 3.35]])     // drooped rotor blades
       for (const ang of [0.5, 2.6, 4.7]) {
         const b = add(5.6, 0.07, 0.42, 0, 0, 0, 0x2e3230);
