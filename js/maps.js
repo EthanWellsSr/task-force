@@ -231,6 +231,34 @@ class MapKit {
     mesh.receiveShadow = true;
     parent.add(mesh);
   }
+  cargo(x, y, z, w, h, d, color) {
+    this.box(x,y,z,w,h,d,color);
+    const alongX = w > d;
+    const half = Math.max(w,d)/2, side = Math.min(w,d)/2;
+    const dark = new THREE.Color(color).multiplyScalar(.63).getHex();
+    this.trim(this.scene, add => {
+      const panel = (u,v,t,a,b,c,tint) => alongX
+        ? add(x+u,y+v,z+t,a,b,c,tint)
+        : add(x+t,y+v,z+u,c,b,a,tint);
+      for (const sign of [-1,1]) {
+        for (let i=-half+.18; i<half-.1; i+=.31) {
+          panel(i,0,sign*side,.09,h-.22,.048,dark);
+        }
+        for (const edge of [-1,1]) {
+          panel(0,edge*(h/2-.06),sign*side,half*2,.12,.09,dark);
+          panel(sign*half,edge*(h/2-.06),0,.09,.12,side*2,dark);
+          panel(sign*half,0,edge*(side-.065),.1,h,.13,0x35393b);
+          for (const offset of [.25,.92]) {
+            panel(sign*(half+.046),0,edge*offset,.057,h-.24,.056,0x919695);
+            panel(sign*(half+.079),-.52,edge*offset,.046,.073,.31,0x52585d);
+          }
+        }
+        panel(sign*half,0,0,.04,h-.22,.047,0x282d31);
+        panel(sign*(half+.023),.57,.625,.025,.33,.414,0xe1c272);
+        for (const t of [.47,.56,.65]) panel(sign*(half+.04),t,.625,.02,.023,.32,0x4d4230);
+      }
+    });
+  }
   car(cx, cz, color) {
     this.box(cx, 0.55, cz, 1.8, 1.1, 4.2, color);
     this.box(cx, 1.35, cz + 0.2, 1.7, 0.7, 2.0, 0x1a1d20);
@@ -994,8 +1022,8 @@ function buildDerrickDunes(scene, colliders) {
 
   // ---- Red Containers + fuel tank (east edge): transition lane between
   // Front Gate and Fuel Depot; hosts the tower mid-platform route (#8c)
-  k.box(4, 1.3, 20.5, 6.5, 2.6, 2.5, 0x8a4a35);
-  k.box(-2.5, 1.3, 19, 2.5, 2.6, 6, 0x9a4a30);
+  k.cargo(4, 1.3, 20.5, 6.5, 2.6, 2.5, 0x8a4a35);
+  k.cargo(-2.5, 1.3, 19, 2.5, 2.6, 6, 0x9a4a30);
   const tank = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.4, 5, 14), k.mat(0x8a8a45));
   tank.rotation.z = Math.PI / 2;
   tank.position.set(1, 1.4, 23);
@@ -1084,16 +1112,16 @@ function buildDerrickDunes(scene, colliders) {
 
   // ---- Loading Dock (tf spawn, SW): container stack + barriers shield
   // the spawn pocket from the map without walling in the spawn points
-  k.box(-15.5, 1.3, -16, 2.5, 2.6, 6, 0x4a6a8a);
-  k.box(-15.5, 3.9, -15.2, 2.5, 2.6, 6, 0x5a7a4a);    // stacked second container
-  k.box(-13.5, 1.3, -21.5, 6, 2.6, 2.5, 0x8a8a45);
+  k.cargo(-15.5, 1.3, -16, 2.5, 2.6, 6, 0x4a6a8a);
+  k.cargo(-15.5, 3.9, -15.2, 2.5, 2.6, 6, 0x5a7a4a);    // stacked second container
+  k.cargo(-13.5, 1.3, -21.5, 6, 2.6, 2.5, 0x8a8a45);
   k.box(-12.5, 0.55, -16.5, 0.9, 1.1, 3.2, SANDBAG);
   k.box(-15, 0.55, -11.5, 3.2, 1.1, 0.9, SANDBAG);
 
   // ---- Blue Containers (mid-west edge): staggered pair forming the
   // short covered dogleg between Oil Derrick and Loading Dock
-  k.box(3, 1.3, -18.5, 6, 2.6, 2.5, 0x4a6a8a);
-  k.box(-3, 1.3, -22.3, 6, 2.6, 2.5, 0x3a5a7a);
+  k.cargo(3, 1.3, -18.5, 6, 2.6, 2.5, 0x4a6a8a);
+  k.cargo(-3, 1.3, -22.3, 6, 2.6, 2.5, 0x3a5a7a);
 
   // ---- prop garnish (#8d): drums / pallets / tires per zone, placed
   // clear of waypoint seeds, spawn points, and the north under-pipe lane
@@ -1634,7 +1662,7 @@ function buildBreachworks(scene, colliders) {
   k.box(3.4, 1.1, -2.2, 4.0, 2.2, 0.1, PLY);               // T1 mirror
   k.box(3.3, 0.85, 4.9, 4.2, 1.7, 0.1, PLY);               // P2: x 1.2..5.4
   k.box(-3.3, 0.85, -4.9, 4.2, 1.7, 0.1, PLY);             // P2 mirror
-  k.box(3.4, 1.3, -4.6, 6, 2.6, 2.6, 0x3d6b64);            // container (solid)
+  k.cargo(3.4, 1.3, -4.6, 6, 2.6, 2.6, 0x3d6b64);            // container (solid)
   k.car(-3.4, 4.6, 0x6a6660);                              // ruined car (mirror-weight)
   k.box(-8.9, 0.55, -2.2, 0.9, 1.1, 3.2, SANDBAG);         // sandbag runs
   k.box(8.9, 0.55, 2.2, 0.9, 1.1, 3.2, SANDBAG);
@@ -1917,8 +1945,8 @@ function buildDeadLease(scene, colliders) {
   // ---- container yard (x 10..17): sp spawn cover — containers, shed.
   // The x-long container splits the yard; its west gap (x ~10.1..12.8)
   // is the only yard N↔S lane besides the alley — deliberate choke.
-  k.box(14.2, 1.3, -6.5, 2.6, 2.6, 6, 0x8a4a35);     // z-long container (alley screen)
-  k.box(14.8, 1.3, 1.5, 4, 2.6, 2.6, 0x4a6a8a);      // x-long container (yard split)
+  k.cargo(14.2, 1.3, -6.5, 2.6, 2.6, 6, 0x8a4a35);     // z-long container (alley screen)
+  k.cargo(14.8, 1.3, 1.5, 4, 2.6, 2.6, 0x4a6a8a);      // x-long container (yard split)
   k.box(14.2, 1.5, 9, 3, 3, 3.5, 0x7a6a55);          // substation shed mass
   k.crate(11.0, -2.6, 1.2, CRATE);
   // container door seams + shed hazard stripe (decorative)
