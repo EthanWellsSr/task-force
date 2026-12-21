@@ -134,8 +134,11 @@
   <!-- ============ CREATE A CLASS ============ -->
   <div id="classScreen" class="screen hidden">
     <div class="panel wide">
-      <h2>CREATE A CLASS</h2>
-      <div id="classBadge" class="profile-badge"></div>
+      <header class="armory-head">
+        <h2>CREATE A CLASS</h2>
+        <div id="classBadge" class="profile-badge"></div>
+        <button id="btnClassBack" class="menu-btn">BACK</button>
+      </header>
       <div class="class-layout">
         <div id="classSlots" class="class-slots"></div>
         <div class="class-editor">
@@ -143,40 +146,32 @@
             <label for="className">CLASS NAME</label>
             <input id="className" type="text" maxlength="18">
           </div>
-          <div class="editor-cols">
-            <div class="editor-col">
-              <label>PRIMARY WEAPON</label>
-              <div id="primaryList" class="weapon-list"></div>
-              <label style="margin-top:14px">PRIMARY ATTACHMENTS</label>
-              <div id="primaryAttach" class="attach-list"></div>
-            </div>
-            <div class="editor-col">
-              <label>SECONDARY WEAPON</label>
-              <div id="secondaryList" class="weapon-list"></div>
-              <label style="margin-top:14px">SECONDARY ATTACHMENTS</label>
-              <div id="secondaryAttach" class="attach-list"></div>
-              <label style="margin-top:14px">WEAPON STATS</label>
-              <div id="weaponStats" class="weapon-stats"></div>
-            </div>
-            <div class="editor-col">
-              <label>PERK 1</label>
-              <div id="perk1List" class="perk-list"></div>
-              <label>PERK 2</label>
-              <div id="perk2List" class="perk-list"></div>
-              <label>PERK 3</label>
-              <div id="perk3List" class="perk-list"></div>
-              <label id="lethalLabel" style="margin-top:14px">LETHAL [F]</label>
-              <div id="lethalList" class="weapon-list"></div>
-              <label id="tacticalLabel">TACTICAL [T]</label>
-              <div id="tacticalList" class="weapon-list"></div>
-              <label id="streakLabel" style="margin-top:14px">KILLSTREAKS</label>
-              <div id="streakList" class="weapon-list streak-list"></div>
-            </div>
-          </div>
+          <nav class="sections" aria-label="Class equipment">
+            <button aria-controls="primaryKit" aria-pressed="true">Primary</button>
+            <button aria-controls="secondaryKit" aria-pressed="false">Secondary</button>
+            <button aria-controls="perksKit" aria-pressed="false">Perks</button>
+            <button aria-controls="gearKit" aria-pressed="false">Gear</button>
+          </nav>
+          <section id="primaryKit">
+            <div><label>PRIMARY WEAPON</label><div id="primaryList" class="weapon-list"></div></div>
+            <div><label>PRIMARY ATTACHMENTS</label><div id="primaryAttach" class="attach-list"></div></div>
+          </section>
+          <section id="secondaryKit" hidden>
+            <div><label>SECONDARY WEAPON</label><div id="secondaryList" class="weapon-list"></div></div>
+            <div><label>SECONDARY ATTACHMENTS</label><div id="secondaryAttach" class="attach-list"></div></div>
+          </section>
+          <div id="weaponStats" class="weapon-stats"></div>
+          <section id="perksKit" hidden>
+            <div><label>PERK 1</label><div id="perk1List" class="perk-list"></div></div>
+            <div><label>PERK 2</label><div id="perk2List" class="perk-list"></div></div>
+            <div><label>PERK 3</label><div id="perk3List" class="perk-list"></div></div>
+          </section>
+          <section id="gearKit" hidden>
+            <div><label id="lethalLabel">LETHAL [F]</label><div id="lethalList" class="weapon-list"></div></div>
+            <div><label id="tacticalLabel">TACTICAL [T]</label><div id="tacticalList" class="weapon-list"></div></div>
+            <div><label id="streakLabel">KILLSTREAKS</label><div id="streakList" class="weapon-list streak-list"></div></div>
+          </section>
         </div>
-      </div>
-      <div class="panel-buttons">
-        <button id="btnClassBack" class="menu-btn">BACK</button>
       </div>
     </div>
   </div>

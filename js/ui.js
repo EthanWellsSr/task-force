@@ -235,6 +235,7 @@ const UI = {
             item.setAttribute('aria-pressed', item === button);
             this.$(item.getAttribute('aria-controls')).hidden = item !== button;
           }
+          if (nav.closest('.class-editor')) this.renderKitStats();
         };
       }
     }
@@ -458,14 +459,16 @@ const UI = {
     const wrap = this.$('classSlots');
     wrap.innerHTML = '';
     this.classes.forEach((c, i) => {
-      const div = document.createElement('div');
+      const div = document.createElement('button');
+      div.setAttribute('aria-pressed', i === this.editIdx);
       div.className = 'class-slot' + (i === this.editIdx ? ' active' : '');
       const camoLine = this.classCamoLine(c);
       const streakLine = this.classStreakLine(c);
-      div.innerHTML = `<div class="cs-name">${c.name}</div>
+      div.innerHTML = `<div class="cs-name"></div>
         <div class="cs-detail">${WEAPONS[c.primary].name} + ${WEAPONS[c.secondary].name}</div>
         ${streakLine ? `<div class="cs-streaks">${streakLine}</div>` : ''}
         ${camoLine ? `<div class="cs-camo">${camoLine}</div>` : ''}`;
+      div.querySelector('.cs-name').textContent = c.name;
       div.onclick = () => { AudioSys.uiClick(); this.editIdx = i; this.renderClassEditor(); };
       wrap.appendChild(div);
     });
@@ -491,6 +494,7 @@ const UI = {
     const mkWeaponList = (elId, slot, selectedKey, onPick) => {
       const wrap = this.$(elId);
       wrap.innerHTML = '';
+      wrap.onmouseleave = () => this.renderKitStats();
       for (const key in WEAPONS) {
         const w = WEAPONS[key];
         if (w.slot !== slot) continue;
@@ -629,7 +633,7 @@ const UI = {
     };
     mkAttachList('primaryAttach', 'primary');
     mkAttachList('secondaryAttach', 'secondary');
-    this.renderWeaponStats(c.primary);
+    this.renderKitStats();
 
     [1, 2, 3].forEach(tier => {
       const wrap = this.$('perk' + tier + 'List');
@@ -700,6 +704,11 @@ const UI = {
     }
   },
 
+  renderKitStats() {
+    const c = this.classes[this.editIdx];
+    this.renderWeaponStats(this.$('secondaryKit').hidden ? c.primary : c.secondary);
+  },
+
   renderWeaponStats(key) {
     // the class's equipped weapons show attachment-modified stats; hovering
     // an unequipped weapon shows its base def (no attachments picked yet)
@@ -710,7 +719,7 @@ const UI = {
       c.attachments[slot + 'AcogReticle']) : WEAPONS[key];
     const wrap = this.$('weaponStats');
     const ammoStore = w.perShotReload ? `${w.mag + w.reserve} ARROW QUIVER` : `${w.mag} RND MAG`;
-    let html = `<div style="font-weight:700;letter-spacing:1px;margin-bottom:8px">${w.name} <span style="color:#6a7060;font-size:9px">${w.cat} &middot; ${fireModeLabel(w)} &middot; ${ammoStore}</span></div>`;
+    let html = `<div style="font-weight:700;letter-spacing:1px;margin-bottom:8px">${w.name} <span style="color:#b7c1c9;font-size:11px">${w.cat} &middot; ${fireModeLabel(w)} &middot; ${ammoStore}</span></div>`;
     if (slot) {
       const camo = this.classCamo(c, slot);
       html += `<div class="weapon-camo-note">CAMO: ${camo ? camo.name + ' - ' + attachmentDesc(camo) : 'NONE'}</div>`;
