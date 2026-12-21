@@ -290,6 +290,60 @@ const Scenery = (() => {
     });
   }
 
+  // Paint the paper flush against the actual hit surface, leaving enough
+  // clearance for the pooled marks to remain visible on top of the print.
+  function rangeTargets(group) {
+    const canvas = document.createElement('canvas');
+    canvas.width = 512;
+    canvas.height = 768;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#c5b995';
+    ctx.fillRect(0,0,512,768);
+    ctx.strokeStyle = '#544c3f';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(12,12,488,744);
+    ctx.fillStyle = '#262b2e';
+    ctx.beginPath();
+    ctx.moveTo(66,680);
+    ctx.lineTo(66,265);
+    ctx.lineTo(192,206);
+    ctx.lineTo(177,80);
+    ctx.lineTo(216,44);
+    ctx.lineTo(296,44);
+    ctx.lineTo(335,80);
+    ctx.lineTo(320,206);
+    ctx.lineTo(446,265);
+    ctx.lineTo(446,680);
+    ctx.fill();
+    ctx.strokeStyle = '#e0d9bf';
+    ctx.lineWidth = 3;
+    for (let i=1;i<=5;i++) {
+      ctx.beginPath();
+      ctx.ellipse(256,413,i*34,i*40,0,0,Math.PI*2);
+      if (i===1) {
+        ctx.fillStyle = '#d05423';
+        ctx.fill();
+      }
+      ctx.stroke();
+    }
+    ctx.fillStyle = '#383530';
+    ctx.font = 'bold 28px monospace';
+    ctx.fillText('BW  /  PRACTICE     05',64,730);
+    const geometry = new THREE.PlaneGeometry(.94,1.41);
+    const material = new THREE.MeshLambertMaterial({map:new THREE.CanvasTexture(canvas)});
+    function paper(x,y,z,yaw) {
+      const mesh = new THREE.Mesh(geometry,material);
+      mesh.position.set(x,y,z);
+      mesh.rotation.y = yaw;
+      mesh.receiveShadow = true;
+      group.add(mesh);
+    }
+    for (const side of [-1,1]) {
+      for (const x of [-3,3]) paper(x+side*.071,1.12,8.5,side*Math.PI/2);
+      paper(side*6,.93,9.489,Math.PI);
+    }
+  }
+
   function build(scene, mapId) {
     const group = new THREE.Group();
     group.name = 'arena-horizon';
@@ -306,6 +360,7 @@ const Scenery = (() => {
       ]);
     }
     if (mapId === 'breachworks') {
+      rangeTargets(group);
       grove(group, [[19,14.5,9],[23,12,11],[-18,-15.5,10],[-23,-12,8],[-19,16,12],[20,-14,9]]);
     }
     if (mapId === 'deadlease') officeSigns(group);

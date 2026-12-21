@@ -1576,7 +1576,6 @@ function buildBreachworks(scene, colliders) {
         SHIELD = 0x9c7a42, // spawn shield plywood (darker sheet grade)
         WOOD = 0x8a6d4a,   // tower / platform timber
         BOARD = 0x8a8478,  // target boards/stands
-        SILH = 0x33383d,   // target silhouette paint
         SANDBAG = 0x8f8060, CRATE = 0x6f5f3f;
   const ns = { solid: false }, nsf = { solid: false, shadow: false };
 
@@ -1746,21 +1745,12 @@ function buildBreachworks(scene, colliders) {
   k.box(-3, 0.95, 8.5, 0.14, 1.9, 1.6, BOARD);             // mid-lane target boards
   k.box(3, 0.95, 8.5, 0.14, 1.9, 1.6, BOARD);
   k.box(-1.4, 0.55, 8.6, 0.9, 1.1, 1.6, SANDBAG);
-  // #23d target art: torso+head silhouettes on both faces of each
-  // mid-lane board (decorative paint, the boards are the colliders)
-  for (const bx of [-3, 3])
-    for (const f of [-1, 1]) {
-      k.box(bx + f * 0.085, 1.1, 8.5, 0.03, 0.85, 0.62, SILH, ns);   // torso
-      k.box(bx + f * 0.085, 1.67, 8.5, 0.03, 0.32, 0.26, SILH, ns);  // head
-    }
   // wall-line target stands against the east shell (SOLID) + silhouettes
   // facing the room — shot at through the z = 7 doorways — and a dark
   // back-stop band behind them (decorative)
   k.box(0, 1.5, 9.66, 16.4, 2.0, 0.06, 0x3a4046, ns);      // back-stop band
   for (const tx of [-6, 6]) {
     k.box(tx, 0.85, 9.55, 1.1, 1.7, 0.12, BOARD);          // stand (collider)
-    k.box(tx, 1.05, 9.47, 0.6, 0.8, 0.03, SILH, ns);       // torso
-    k.box(tx, 1.58, 9.47, 0.25, 0.28, 0.03, SILH, ns);     // head
   }
   // AK-47 diagram poster (#23d): parchment panel on the east shell wall
   // at x = 0 — read from map center through the middle z = 7 doorway.
