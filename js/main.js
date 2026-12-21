@@ -4981,6 +4981,7 @@ function startMatch(mapId, modeId = 'tdm') {
   sun.shadow.camera.top = S; sun.shadow.camera.bottom = -S;
   sun.shadow.camera.far = 150;
   G.scene.add(sun);
+  Graphics.addSky(G.scene, mapId, sun);
   G.scene.add(new THREE.HemisphereLight(G.map.hemi.sky, G.map.hemi.ground, G.map.hemi.intensity));
 
   G.graph = buildNavGraph(G.map.waypointSeeds, G.colliders);
