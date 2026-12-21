@@ -189,9 +189,63 @@ const Scenery = (() => {
     };
   }
 
+  // Shipboard cargo derricks. Keep both jibs and their rigging outside the yard.
+  function deckCranes(group) {
+    const parts = [];
+    const gold = 0xc78839, steel = 0x303841, ivory = 0xe0d8c0;
+    const up = new THREE.Vector3(0,1,0);
+    for (const side of [-1,1]) {
+      const point = (x,y,z) => new THREE.Vector3(side*(x-9),y,side*(z+29));
+      function beam(a,b,width,depth,color) {
+        const direction = b.clone().sub(a);
+        const size = new THREE.Vector3(width,direction.length(),depth);
+        const rotation = new THREE.Quaternion().setFromUnitVectors(up,direction.normalize());
+        const matrix = new THREE.Matrix4().compose(a.lerp(b,.5),rotation,size);
+        parts.push({matrix,color});
+      }
+      function block(x,y,z,w,h,d,color) {
+        beam(point(x,y-h/2,z),point(x,y+h/2,z),w,d,color);
+      }
+      block(0,5,0,3,10,3,ivory);
+      block(0,10,0,4,.65,4,steel);
+      block(-1,12,0,5,3.4,3.5,gold);
+      for (let i=0;i<7;i++) block(-2.6+i*.4,12,-1.78,.19,1.5,.08,steel);
+      block(1,13,-1.8,2.4,2.6,1.6,ivory);
+      block(1,13.3,-1.8,2.46,1.55,1.66,steel);
+      block(1,14.4,-1.8,2.75,.2,1.95,gold);
+      const rise = side === 1 ? .35 : .19;
+      const jib = (i,h,z) => point(i*2,11+i*2*rise+h,z);
+      for (const z of [-.8,.8]) {
+        for (const x of [-3,.6]) beam(point(x,13,z),point(-1,21,z),.38,.38,gold);
+        for (const i of [6,11]) beam(point(-1,21,z),jib(i,1.5,z),.075,.075,steel);
+        for (const h of [0,1.5]) beam(jib(0,h,z),jib(11,h,z),.26,.26,gold);
+        for (let i=0;i<11;i++) {
+          beam(jib(i,i%2*1.5,z),jib(i+1,(i+1)%2*1.5,z),.15,.15,gold);
+        }
+        beam(jib(11,0,z),point(22,9,z*.35),.064,.064,steel);
+      }
+      block(-1,21,0,.9,.9,2.3,ivory);
+      block(22,11.75+22*rise,0,.9,1.95,2.2,ivory);
+      block(22,9,0,.82,1.1,.82,steel);
+      block(22,8.8,0,.86,.38,.86,gold);
+      for (let i=0;i<9;i++) {
+        const hook = a => point(22+.41*Math.sin(a),8+.41*Math.cos(a),0);
+        beam(hook(i*.56),hook((i+1)*.56),.16,.16,steel);
+      }
+    }
+    const cranes = new THREE.InstancedMesh(new THREE.BoxGeometry(),
+      new THREE.MeshLambertMaterial(),parts.length);
+    parts.forEach(({matrix,color},i) => {
+      cranes.setMatrixAt(i,matrix);
+      cranes.setColorAt(i,new THREE.Color(color));
+    });
+    group.add(cranes);
+  }
+
   function build(scene, mapId) {
     const group = new THREE.Group();
     group.name = 'arena-horizon';
+    if (mapId === 'freightlock') deckCranes(group);
     if (['tsartaverns','derrickdunes','chinooksrest'].includes(mapId)) {
       ridges(group, mapId, scene.fog.color);
     }
