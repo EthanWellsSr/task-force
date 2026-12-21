@@ -97,6 +97,51 @@ function makeSurfaceGrain() {
 }
 const surfaceGrain = makeSurfaceGrain();
 
+// The same six-meter texture repeat drives seams across neighboring meshes.
+const finishes = new Map();
+function finishTexture(kind) {
+  if (finishes.has(kind)) return finishes.get(kind);
+  const { data, width, height } = surfaceGrain.image;
+  const pixels = new Uint8ClampedArray(data);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const i = (y * width + x) * 4;
+      const grain = data[i] - 230;
+      let value = data[i];
+      switch (kind) {
+        case 'siding':
+          value = 222 + grain * .48 + (y % 16) * 2;
+          if (y % 16 === 0) value -= 66;
+          break;
+        case 'plywood': {
+          const wave = Math.sin(y * Math.PI / 128) + Math.sin(y * Math.PI / 32) * .3;
+          value += 14 * Math.sin(x * Math.PI / 4 + wave * 3);
+          if (x % 128 < 2 || y % 256 < 2) value *= .63;
+          if (x % 128 === 5 && y % 32 === 0) value *= .2;
+          break;
+        }
+        case 'concrete':
+          if (x % 128 < 2 || y % 128 < 2) value *= .72;
+          else if (x % 128 === 2 || y % 128 === 2) value += 19;
+          break;
+        case 'sand':
+          value += 10 * Math.sin(y * Math.PI / 8 + 3 * Math.sin(x * Math.PI / 64));
+          break;
+        case 'grass':
+          value += grain * .6 + .65 * (data[(Math.floor(y/4) * width + x)*4] - 230);
+          value -= (x % 256 < 128) ? 14 : 0;
+          break;
+      }
+      pixels.fill(value, i, i + 3);
+    }
+  }
+  const texture = surfaceGrain.clone();
+  texture.image = { data:new Uint8Array(pixels.buffer), width, height };
+  texture.needsUpdate = true;
+  finishes.set(kind, texture);
+  return texture;
+}
+
 // Project each face in world units so adjacent segments join without seams.
 function mapBoxGeometry(cx, cy, cz, w, h, d) {
   const geometry = new THREE.BoxGeometry(w, h, d);
@@ -114,6 +159,9 @@ class MapKit {
     this.colliders = colliders;
     this.windows = []; // vault-through traversal zones, filled by wall()
     this._mats = {};
+  }
+  finish(kind, ...colors) {
+    for (const color of colors) this.mat(color).map = finishTexture(kind);
   }
   mat(color) {
     if (!this._mats[color]) {
@@ -317,6 +365,9 @@ function buildTsarTaverns(scene, colliders) {
   scene.background = new THREE.Color(0x9fc4e0);
   scene.fog = new THREE.Fog(0x9fc4e0, 70, 160);
 
+  k.finish('siding', YELLOW, TEAL, PINK);
+  k.finish('grass', LAWN);
+  k.finish('concrete', SIDEWALK, CONCRETE);
   // ---- ground: desert beyond, lawn inside
   k.box(0, -0.55, 0, 1200, 1, 1200, DESERT, nsf); // extends past the nuke-cutscene fog so the map isn't a floating square
   k.box(0, -0.5, 0, W * 2 + 2, 1, D * 2 + 2, LAWN);
@@ -809,6 +860,7 @@ function buildDerrickDunes(scene, colliders) {
   scene.background = new THREE.Color(0xdcb887);
   scene.fog = new THREE.Fog(0xdcb887, 70, 150);
 
+  k.finish('sand', 0xc2a36b);
   // sand: desert plain beyond the dunes, solid slab inside
   k.box(0, -0.55, 0, 1200, 1, 1200, 0xbf9f68, { solid: false, shadow: false }); // fills the nuke-cutscene horizon
   k.box(0, -0.5, 0, W * 2 + 4, 1, W * 2 + 4, 0xc2a36b);
@@ -1158,6 +1210,7 @@ function buildFreightlock(scene, colliders) {
   scene.background = new THREE.Color(0x8f9aa6);
   scene.fog = new THREE.Fog(0x8f9aa6, 55, 120);
 
+  k.finish('concrete', 0x7c766a);
   // ground: gravel yard slab over a wider dirt plain
   k.box(0, -0.55, 0, 1200, 1, 1200, 0x6f6a60, { solid: false, shadow: false }); // fills the nuke-cutscene horizon
   k.box(0, -0.5, 0, W * 2 + 4, 1, D * 2 + 4, 0x7c766a);
@@ -1465,6 +1518,8 @@ function buildBreachworks(scene, colliders) {
   scene.background = new THREE.Color(0x9aa4ae);
   scene.fog = new THREE.Fog(0x9aa4ae, 50, 110);
 
+  k.finish('plywood', PLY, SHIELD, WOOD);
+  k.finish('concrete', FLOOR);
   // ground: concrete training floor over a wider grass plain
   k.box(0, -0.55, 0, 1200, 1, 1200, PLAIN, nsf); // fills the nuke-cutscene horizon
   k.box(0, -0.5, 0, W * 2 + 4, 1, D * 2 + 4, FLOOR);
@@ -1730,6 +1785,7 @@ function buildDeadLease(scene, colliders) {
   scene.background = new THREE.Color(0xa8b0b8);
   scene.fog = new THREE.Fog(0xa8b0b8, 55, 120);
 
+  k.finish('concrete', FLOOR, CONC, CONC2, 0x7c7468);
   // ground: office slab + asphalt lot strip over a wider plain
   k.box(0, -0.55, 0, 1200, 1, 1200, PLAIN, nsf); // fills the nuke-cutscene horizon
   k.box(0, -0.5, 0, W * 2 + 4, 1, D * 2 + 4, FLOOR);
@@ -2000,6 +2056,8 @@ function buildChinooksRest(scene, colliders) {
   scene.background = new THREE.Color(0xdcc49a);
   scene.fog = new THREE.Fog(0xdcc49a, 60, 130);
 
+  k.finish('sand', SAND, 0xb59767, 0x9a8a6c);
+  k.finish('plywood', SHIELD, STALL);
   // ground: sun-bleached town floor over a wider desert plain, with
   // dust/track decals (#23k)
   k.box(0, -0.55, 0, 1200, 1, 1200, PLAIN, nsf); // fills the nuke-cutscene horizon
