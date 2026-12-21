@@ -379,6 +379,7 @@ const VM_RETICLE = {
 // 0.039 above y; buildViewModel shifts userData.adsPos so it lands on
 // screen center at full ADS.
 const VM_OPTIC = {
+  f2000: { y: 0.056, z: -0.18 },
   crossbow: { y: 0.065, z: -0.16 },
   m4a1: { y: 0.059, z: -0.18 },
   scar: { y: 0.055, z: -0.14 },
@@ -410,6 +411,7 @@ const VM_OPTIC = {
 // (model-type keys cover the generic fallback bodies). Stats (recoil/bloom
 // ×.8) already flow through resolveWeaponDef; this table is visual only.
 const VM_GRIP = {
+  f2000: { y: -0.07, z: -0.46 },
   m4a1: { y: -0.039, z: -0.5 },
   scar: { y: -0.045, z: -0.42 },
   ak47: { y: -0.043, z: -0.52 },
@@ -439,6 +441,7 @@ const VM_GRIP = {
 // snipers: fore stock) or where the derivation sits wrong (MP5K wraps
 // its built-in vertical grip).
 const VM_HANDS = {
+  f2000: { trig: [-0.088, -0.266] },
   m4a1: { trig: [-0.09, -0.05] },
   scar: { trig: [-0.088, -0.02] },
   ak47: { trig: [-0.09, -0.035] },
@@ -554,6 +557,41 @@ function camoShade(orig, shades) {
 // go through `k` so the cycle anim (#10c) can slide them.
 // Weapons without a recipe fall back to the generic per-class body below.
 const VM_RECIPES = {
+  f2000({ p, s, m, ring, cyl, dark, mid, black }) {
+    const polymer = 0x555849, inset = 0x34372f;
+    // Enclosed bullpup stock, separate cheekpiece and rubber butt pad.
+    p(.092,.129,.405,polymer,0,-.028,-.085);
+    p(.096,.124,.034,black,0,-.031,.12);
+    p(.081,.034,.244,inset,0,.025,.002);
+    p(.078,.075,.335,polymer,0,-.003,-.4);
+    p(.082,.067,.224,inset,0,-.037,-.467);
+    p(.046,.095,.056,inset,0,-.078,-.266).rotation.x = -.18;
+    p(.035,.026,.145,polymer,0,-.112,-.325);
+    p(.036,.088,.037,polymer,0,-.079,-.386).rotation.x = .25;
+    m(.046,.118,.087,mid,0,-.115,-.112);
+    m(.052,.016,.092,black,0,-.171,-.112);
+    // Slotted rail, left charging handle, recessed panels and receiver pins.
+    p(.052,.017,.43,black,0,.041,-.295);
+    for (let i = 0; i < 19; i++) p(.048,.007,.012,mid,0,.052,-.094-i*.022);
+    p(.006,.018,.184,black,-.04,.009,-.396);
+    p(.042,.016,.028,mid,-.055,.01,-.336);
+    for (const side of [-1,1]) {
+      p(.004,.042,.16,inset,.046*side,-.022,-.045);
+      for (let i = 0; i < 6; i++) p(.006,.019,.009,black,.04*side,-.023,-.42-i*.021);
+      for (const z of [.067,-.156,-.238]) {
+        const pin = cyl(.006,.005,mid,.046*side,.008,z);
+        pin.rotation.y = Math.PI / 2;
+      }
+    }
+    cyl(.019,.125,dark,0,.005,-.609);
+    cyl(.022,.058,black,0,.005,-.667);
+    for (let i = 0; i < 3; i++) cyl(.023,.005,mid,0,.005,-.648-i*.014);
+    s(.04,.018,.022,black,0,.061,-.111);
+    ring(.021,.015,black,0,.082,-.111);
+    s(.004,.029,.009,black,0,.0675,-.498);
+    for (const side of [-1,1]) s(.005,.04,.014,dark,.018*side,.071,-.498);
+    return .696;
+  },
   // Crossbow: stock + grip + receiver toward the camera, a flight rail the bolt
   // rides forward on, and a bow (riser + two limbs + tip caps) at the front.
   // The bolt (a) and bowstring (str) go into their own groups so the reload
