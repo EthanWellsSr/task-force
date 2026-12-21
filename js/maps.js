@@ -170,6 +170,19 @@ class MapKit {
       else this.box(at, cy, mid, thick, h, len, color);
     }
   }
+  // Batch non-colliding trim separately from the gameplay hulls.
+  trim(parent, draw) {
+    const pieces = [];
+    draw((x, y, z, w, h, d, color) => pieces.push({ x, y, z, w, h, d, color }));
+    const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(), this.mat(0xffffff), pieces.length);
+    const matrix = new THREE.Matrix4();
+    pieces.forEach(({ x, y, z, w, h, d, color }, index) => {
+      mesh.setMatrixAt(index, matrix.makeScale(w, h, d).setPosition(x, y, z));
+      mesh.setColorAt(index, new THREE.Color(color));
+    });
+    mesh.receiveShadow = true;
+    parent.add(mesh);
+  }
   car(cx, cz, color) {
     this.box(cx, 0.55, cz, 1.8, 1.1, 4.2, color);
     this.box(cx, 1.35, cz + 0.2, 1.7, 0.7, 2.0, 0x1a1d20);
@@ -548,6 +561,30 @@ function buildTsarTaverns(scene, colliders) {
       busG.add(wheel);
     }
   }
+  const chrome = 0x888e91, gasket = 0x1d232a, headlight = 0xffebae;
+  k.trim(busG, add => {
+    add(0, 1.21, 5.67, 1.18, .69, .045, gasket);
+    for (let j = 0; j < 7; j++) add(0, .949 + j*.09, 5.7, 1.1, .026, .025, chrome);
+    add(0, 2.32, 4.31, .06, 1, .04, gasket);
+    add(0, 2.71, 4.3, 2.2, .14, .025, 0x485462);
+    add(0, 2.24, -4.22, 2.23, .93, .05, GLASS);
+    add(0, 1.59, -4.25, .973, 2.16, .06, 0xe8b820);
+    add(0, 2.24, -4.3, .81, .86, .05, GLASS);
+    add(0, .59, -4.24, 2.54, .24, .1, gasket);
+    for (const side of [-1,1]) {
+      add(side*.88,1.23,5.675,.42,.31,.06,gasket);
+      add(side*.88,1.23,5.713,.34,.21,.03,headlight);
+      add(side*.92,1.48,5.668,.23,.09,.05,0xdd651a);
+      add(side*1.1,2.9,4.24,.205,.14,.1,0xaa2720);
+      add(side*.99,1.14,-4.245,.22,.27,.06,0xbb241b);
+      add(side*1.32,2.36,-.4,.025,.034,6.83,chrome);
+      for (let i=0; i<=8; i++) add(side*1.32,2.35,-3.8+i*.85,.05,.9,.081,0xd3a321);
+      for (const y of [1.25,1.35,1.82]) add(side*1.26,y,0,.045,.061,8.39,gasket);
+      add(side*1.26,1.68,3.6,.041,2.16,.9,gasket);
+      for (const dz of [-.19,.19]) add(side*1.286,2.23,3.6+dz,.025,.935,.32,0x44505c);
+      for (const z of [-2.9,2.9]) add(side*1.31,.5,z,.04,.36,.36,chrome);
+    }
+  });
   const BUSX = -2.55, BUSZ = 0.7, BUSA = -0.22; // centre + yaw
   busG.position.set(BUSX, 0, BUSZ);
   busG.rotation.y = BUSA;
@@ -583,6 +620,22 @@ function buildTsarTaverns(scene, colliders) {
   k.box(TRUCKX, 1.15, 3.1, 2.1, 1.9, 2.6, 0xb03028);                    // cab
   k.box(TRUCKX, 2.2, 3.2, 1.9, 0.22, 2.2, 0x8a231e, ns);
   k.box(TRUCKX, 1.75, 4.42, 1.8, 0.7, 0.06, GLASS, ns);
+  k.trim(scene, add => {
+    add(TRUCKX,.43,4.44,2.16,.22,.14,chrome);
+    add(TRUCKX,.95,4.42,1.1,.67,.072,gasket);
+    for (let i=0; i<5; i++) add(TRUCKX,.72+i*.11,4.47,1.05,.04,.05,chrome);
+    add(TRUCKX,1.75,4.465,.044,.69,.04,gasket);
+    add(TRUCKX,1.84,-4.89,.05,2.79,.04,gasket);
+    for (const side of [-1,1]) {
+      add(TRUCKX+side*.819,.89,4.42,.336,.21,.085,headlight);
+      add(TRUCKX+side*1.057,1.76,3.58,.05,.616,1.337,GLASS);
+      add(TRUCKX+side*1.107,2.14,-1.5,.046,.31,6.597,0xa02b23);
+      add(TRUCKX+side*1.107,1.91,-1.5,.046,.067,6.597,gasket);
+      add(TRUCKX+side*.4,1.84,-4.9,.046,2.58,.05,chrome);
+      for (let i=0; i<12; i++) add(TRUCKX+side*1.1,1.89,-4.6+i*.56,.033,2.86,.043,chrome);
+      for (const z of [-3.9,-.5,3.8]) add(TRUCKX+side*1.16,.45,z,.04,.36,.36,chrome);
+    }
+  });
   for (const sx of [-1, 1])
     for (const zw of [-3.9, -0.5, 3.8]) {
       const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.3, 12), k.mat(0x1c1e22));
