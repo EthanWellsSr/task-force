@@ -759,6 +759,22 @@ function buildTsarTaverns(scene, colliders) {
       const tread = 0.4 * (i + 1);
       t.box(stairX0 - 0.53 * i, tread + 0.45, -7.52, 0.56, 0.9, 0.12, stairRailC);
     }
+    // Keep the stepped guard solid and bridge the posts with a continuous rail.
+    k.trim(scene,add => {
+      const panel = (x,y,z,w,h,d,tint) => add(x*s,y,z*s,w,h,d,tint);
+      for (let i=0;i<7;i++) {
+        const x = stairX0-.53*i, y = .4*(i+1);
+        panel(x,y-.019,-8.225,.61,.053,1.55,0xaf8252);
+        panel(x+.274,y-.215,-8.21,.032,.335,1.41,0xd4c9ac);
+        panel(x,(y+.86)*.5,-7.438,.525,y+.84,.024,0xcabda2);
+        panel(x+.225,(y+1)*.5,-7.52,.092,y+1,.201,0x604732);
+        panel(x+.225,y+.908,-7.52,.125,.048,.219,0xbe9660);
+        panel(x,y+.884,-7.52,.535,.048,.17,0x745336);
+        if (i<6) panel(x+.225,y+1.005,-7.52,.071,.095,.083,0x65513a);
+      }
+      panel(-11.85,3.66,-7.35,4.76,.073,.177,0x67452d);
+    });
+    k.beam(-10.69*s,1.42,-7.52*s,-14.03*s,3.94,-7.52*s,.102,0x734d2c,ns);
     // Retain the stepped collision envelope for the pitched roof.
     t.blocker(-13.75, TOP + .14, -3, 9.9, .28, 13.4);
     t.blocker(-13.75, TOP + .42, -3, 6.6, .28, 13.4);
