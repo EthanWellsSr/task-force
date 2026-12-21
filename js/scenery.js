@@ -242,6 +242,54 @@ const Scenery = (() => {
     group.add(cranes);
   }
 
+  function officeSigns(group) {
+    function sign(x,z,yaw,number,label) {
+      placard(group,x,2.58,z,1.66,.37,yaw,(ctx,w,h) => {
+        ctx.fillStyle = '#212c31';
+        ctx.fillRect(0,0,w,h);
+        ctx.fillStyle = number ? '#e9ad48' : '#216549';
+        ctx.fillRect(5,5,number ? 108 : w-10,h-10);
+        ctx.font = '900 65px Arial';
+        if (number) {
+          ctx.fillStyle = '#1b2123';
+          ctx.fillText(number,58,h/2+3);
+        }
+        ctx.fillStyle = '#fff5df';
+        ctx.fillText(label,number ? 309 : 256,h/2+3,number ? 364 : 470);
+      });
+    }
+    sign(-14.9,-3.86,0,null,'EXIT  ↓');
+    sign(-7.4,-3.86,0,null,'EXIT  ↓');
+    sign(3,-3.86,0,null,'EXIT  ↓');
+    sign(9.86,4.6,-Math.PI/2,null,'EXIT  ↓');
+    sign(-10.8,3.09,0,'01','ACCOUNTS');
+    sign(-4.6,3.09,0,'01','ACCOUNTS');
+    sign(-8.7,4.91,Math.PI,'02','SALES');
+    sign(-1.7,4.91,Math.PI,'03','RECORDS');
+    sign(7.1,4.91,Math.PI,'04','STORAGE');
+    sign(-2.09,-.2,-Math.PI/2,'00','LOBBY');
+    sign(3.91,2.1,-Math.PI/2,'05','LOCKERS');
+    // A stopped clock hanging in reception.
+    placard(group,3.895,2.3,.2,.5,.5,-Math.PI/2,(ctx,w,h) => {
+      ctx.fillStyle = '#252c30';
+      ctx.fillRect(0,0,w,h);
+      ctx.translate(256,256);
+      ctx.fillStyle = '#ddd6bf';
+      ctx.beginPath();
+      ctx.arc(0,0,235,0,Math.PI*2);
+      ctx.fill();
+      ctx.fillStyle = '#15181c';
+      for (let i=0;i<60;i++) {
+        ctx.fillRect(-5,-224,10,i%5 ? 15 : 44);
+        ctx.rotate(Math.PI/30);
+      }
+      ctx.rotate(-1.02);
+      ctx.fillRect(-14,-126,28,143);
+      ctx.rotate(2.22);
+      ctx.fillRect(-9,-190,18,205);
+    });
+  }
+
   function build(scene, mapId) {
     const group = new THREE.Group();
     group.name = 'arena-horizon';
@@ -260,6 +308,7 @@ const Scenery = (() => {
     if (mapId === 'breachworks') {
       grove(group, [[19,14.5,9],[23,12,11],[-18,-15.5,10],[-23,-12,8],[-19,16,12],[20,-14,9]]);
     }
+    if (mapId === 'deadlease') officeSigns(group);
     scene.add(group);
     if (mapId === 'tsartaverns') return tavernSigns(group);
   }
