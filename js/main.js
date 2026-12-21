@@ -3449,6 +3449,8 @@ function startNukeCinematic(endWin) {
   plane.position.set(planeStartX, planeAltitude, -B * 0.4);
   G.scene.add(plane);
   const hiddenDioramaObjects = [];
+  const horizon = G.scene.getObjectByName("arena-horizon");
+  if (horizon) { horizon.visible = false; hiddenDioramaObjects.push(horizon); }
   if (freightlockOcean) {
     for (const child of G.scene.children) {
       if (!child.visible || !child.geometry) continue;
@@ -5109,6 +5111,7 @@ function startMatch(mapId, modeId = 'tdm') {
   sun.shadow.camera.far = 150;
   G.scene.add(sun);
   Graphics.addSky(G.scene, mapId, sun);
+  Scenery.build(G.scene, mapId);
   G.scene.fog.near = 9;
   G.scene.fog.far = Math.max(95, G.scene.fog.far * .8);
   G.scene.add(new THREE.HemisphereLight(G.map.hemi.sky, G.map.hemi.ground, G.map.hemi.intensity * .92));
