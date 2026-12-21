@@ -285,6 +285,42 @@ class MapKit {
       }
     });
   }
+  sandbags(cx,cy,cz,w,h,d,color) {
+    this.blocker(cx,cy,cz,w,h,d);
+    // A recessed shadow core prevents see-through seams in solid cover.
+    this.box(cx,cy,cz,w-.12,h-.04,d-.12,0x413b2e,{solid:false});
+    // Compress the ends of a rounded sack and stagger the seams, clipping
+    // half bags at both ends so the stack stays inside the original cover.
+    const geo = new THREE.SphereGeometry(.5,12,8);
+    const points = geo.attributes.position;
+    const round = v => Math.sign(v)*Math.pow(Math.abs(2*v),.42)*.5;
+    for (let i=0;i<points.count;i++) {
+      const x = round(points.getX(i));
+      points.setXYZ(i,x,round(points.getY(i))*(1-.46*x*x),round(points.getZ(i)));
+    }
+    geo.computeVertexNormals();
+    const span = Math.max(w,d), depth = Math.min(w,d);
+    const cols = Math.round(span/.72), rows = Math.round(h/.22);
+    const bags = new THREE.InstancedMesh(geo,this.mat(0xffffff),rows*cols+Math.floor(rows/2));
+    const pose = new THREE.Object3D();
+    let index = 0;
+    for (let row=0;row<rows;row++) {
+      const offset = row%2;
+      for (let col=0;col<cols+offset;col++) {
+        const left = Math.max(0,col-offset*.5), right = Math.min(cols,col+1-offset*.5);
+        const u = span*((left+right)/cols-1)*.5;
+        pose.position.set(cx+(w>d?u:0),cy-h/2+(row+.5)*h/rows,cz+(w>d?0:u));
+        pose.rotation.y = (w>d ? 0 : Math.PI/2)+Math.sin(index*43)*.032;
+        pose.scale.set(span*(right-left)/cols,h/rows*1.07,depth*(.985+.015*Math.cos(index)));
+        pose.updateMatrix();
+        bags.setMatrixAt(index,pose.matrix);
+        bags.setColorAt(index,new THREE.Color(color).multiplyScalar(.92+.09*Math.sin(index*7)));
+        index++;
+      }
+    }
+    bags.castShadow = bags.receiveShadow = true;
+    this.scene.add(bags);
+  }
   car(cx, cz, color) {
     // Preserve the full lower hull and cabin for shots, movement and vaulting.
     this.blocker(cx,.55,cz,1.8,1.1,4.2);
@@ -743,9 +779,9 @@ function buildTsarTaverns(scene, colliders) {
   k.car(-2.6, -12.8, 0xd8d5c8);                              // the lone car
 
   // ---- east dead end: sandbag + barbed-wire blockade, army truck behind
-  k.box(0, 0.55, 16.3, 10.5, 1.1, 1.0, 0x8f8060);
-  k.box(-3.4, 0.35, 15.5, 2.2, 0.7, 0.8, 0x8f8060);
-  k.box(3.2, 0.35, 15.6, 1.8, 0.7, 0.8, 0x8f8060);
+  k.sandbags(0, 0.55, 16.3, 10.5, 1.1, 1.0, 0x8f8060);
+  k.sandbags(-3.4, 0.35, 15.5, 2.2, 0.7, 0.8, 0x8f8060);
+  k.sandbags(3.2, 0.35, 15.6, 1.8, 0.7, 0.8, 0x8f8060);
   for (let px = -5; px <= 5; px += 2.5) k.box(px, 0.9, 16.8, 0.1, 1.8, 0.1, 0x4a4a48);
   // The wire and posts are the collision here. A former 13 x 6 m invisible
   // blocker covered the entire barricade, so enemies visible between the
@@ -1165,8 +1201,8 @@ function buildDerrickDunes(scene, colliders) {
   // ---- south barricade CQB pocket (between Fuel Depot and Maintenance):
   // the tall scrap barricade is what kills the sightlines through here
   k.box(-19.5, 1.1, 9.5, 3.4, 2.2, 0.9, 0x6a5a45);
-  k.box(-21, 0.55, 6, 0.9, 1.1, 3.4, SANDBAG);
-  k.box(-22.5, 0.55, 11.5, 0.9, 1.1, 2.6, SANDBAG);
+  k.sandbags(-21, 0.55, 6, 0.9, 1.1, 3.4, SANDBAG);
+  k.sandbags(-22.5, 0.55, 11.5, 0.9, 1.1, 2.6, SANDBAG);
   k.crate(-18, 7, 1.2);
 
   // ---- Control Room (S-center): extremely small structure dividing
@@ -1236,8 +1272,8 @@ function buildDerrickDunes(scene, colliders) {
   k.cargo(-15.5, 1.3, -16, 2.5, 2.6, 6, 0x4a6a8a);
   k.cargo(-15.5, 3.9, -15.2, 2.5, 2.6, 6, 0x5a7a4a);    // stacked second container
   k.cargo(-13.5, 1.3, -21.5, 6, 2.6, 2.5, 0x8a8a45);
-  k.box(-12.5, 0.55, -16.5, 0.9, 1.1, 3.2, SANDBAG);
-  k.box(-15, 0.55, -11.5, 3.2, 1.1, 0.9, SANDBAG);
+  k.sandbags(-12.5, 0.55, -16.5, 0.9, 1.1, 3.2, SANDBAG);
+  k.sandbags(-15, 0.55, -11.5, 3.2, 1.1, 0.9, SANDBAG);
 
   // ---- Blue Containers (mid-west edge): staggered pair forming the
   // short covered dogleg between Oil Derrick and Loading Dock
@@ -1805,8 +1841,8 @@ function buildBreachworks(scene, colliders) {
   k.box(-3.3, 0.85, -4.9, 4.2, 1.7, 0.1, PLY);             // P2 mirror
   k.cargo(3.4, 1.3, -4.6, 6, 2.6, 2.6, 0x3d6b64);            // container (solid)
   k.car(-3.4, 4.6, 0x6a6660);                              // ruined car (mirror-weight)
-  k.box(-8.9, 0.55, -2.2, 0.9, 1.1, 3.2, SANDBAG);         // sandbag runs
-  k.box(8.9, 0.55, 2.2, 0.9, 1.1, 3.2, SANDBAG);
+  k.sandbags(-8.9, 0.55, -2.2, 0.9, 1.1, 3.2, SANDBAG);         // sandbag runs
+  k.sandbags(8.9, 0.55, 2.2, 0.9, 1.1, 3.2, SANDBAG);
 
   // ---- E. west rooms (z −7..−10): two plywood training rooms + center
   // cell forming a dogleg corridor loop. Outer wall at z = −7 with three
@@ -1828,7 +1864,7 @@ function buildBreachworks(scene, colliders) {
   k.wall('z', 7, 10, -9, 3.0, 0.15, PLY, [{ a: 7.9, b: 9.3 }]);
   k.box(-3, 0.95, 8.5, 0.14, 1.9, 1.6, BOARD);             // mid-lane target boards
   k.box(3, 0.95, 8.5, 0.14, 1.9, 1.6, BOARD);
-  k.box(-1.4, 0.55, 8.6, 0.9, 1.1, 1.6, SANDBAG);
+  k.sandbags(-1.4, 0.55, 8.6, 0.9, 1.1, 1.6, SANDBAG);
   // wall-line target stands against the east shell (SOLID) + silhouettes
   // facing the room — shot at through the z = 7 doorways — and a dark
   // back-stop band behind them (decorative)
