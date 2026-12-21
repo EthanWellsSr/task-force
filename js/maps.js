@@ -660,6 +660,21 @@ function buildTsarTaverns(scene, colliders) {
       }
     });
   }
+  const cushionGeo = new THREE.SphereGeometry(.5,16,12);
+  const vertices = cushionGeo.attributes.position;
+  const roundEdge = v => Math.sign(v)*Math.pow(Math.abs(2*v),.31)*.5;
+  for (let i=0;i<vertices.count;i++) {
+    vertices.setXYZ(i,roundEdge(vertices.getX(i)),roundEdge(vertices.getY(i)),roundEdge(vertices.getZ(i)));
+  }
+  cushionGeo.computeVertexNormals();
+  function cushion(s,x,y,z,w,h,d,color,tilt=0) {
+    const mesh = new THREE.Mesh(cushionGeo,k.mat(color));
+    mesh.position.set(s*x,y,s*z);
+    mesh.scale.set(w,h,d);
+    mesh.rotation.z = -tilt*s;
+    mesh.receiveShadow = mesh.castShadow = true;
+    scene.add(mesh);
+  }
   function house(s, wallC, innerC, roofC) {
     const t = xform(s);
     const wallStart = scene.children.length;
@@ -820,11 +835,30 @@ function buildTsarTaverns(scene, colliders) {
       t.box(-19.325, 0.2 * (i + 1), 4.9 - 0.52 * i, 2.35, 0.4 * (i + 1), 0.56, 0x7a6248);
     k.beam(s * -20.45, 1.0, s * 4.95, s * -20.45, 3.15, s * 1.65, 0.12, 0x7a6248, ns);
     k.beam(s * -20.45, 0.55, s * 4.95, s * -20.45, 2.45, s * 1.65, 0.08, 0x7a6248, ns);
-    // ---- furniture (kept against walls so bots keep clean lanes)
-    t.box(-12.8, 0.4, -6.0, 1.1, 0.8, 2.2, 0x7a4a3a);        // sofa
-    t.box(-17.3, 0.5, 1.4, 1.0, 1.0, 2.6, 0xb0aca0);         // kitchen counter
-    t.box(-17.0, H1 + 0.3, -6.6, 1.5, 0.6, 2.0, 0x6a7a94);   // bed
-    t.box(-16.8, H1 + 0.35, 2.0, 1.4, 0.7, 1.1, 0x84765a);   // dresser
+    // Fit upholstery inside the original cover envelopes. Sink the cushion
+    // edges into the frame and retain the solid backing toward the stairs.
+    const couch = s>0 ? 0x8a4736 : 0x476676;
+    t.blocker(-12.8,.4,-6,1.1,.8,2.2);
+    t.box(-12.82,.188,-6,1.01,.345,2.12,0x493124,ns);
+    t.box(-13.19,.535,-6,.302,.49,2.18,couch,ns);
+    for (const edge of [-1,1]) {
+      cushion(s,-12.8,.45,-6+edge*.971,1.105,.68,.262,couch);
+      cushion(s,-12.72,.391,-6+edge*.422,.895,.226,.861,couch);
+      cushion(s,-13.024,.596,-6+edge*.422,.247,.454,.855,couch,-.19);
+    }
+    t.box(-17.3,.5,1.4,1,1,2.6,0xb0aca0);
+    t.blocker(-17,H1+.3,-6.6,1.5,.6,2);
+    t.box(-17,H1+.172,-6.6,1.484,.344,1.985,0x53463a,ns);
+    cushion(s,-17,H1+.396,-6.6,1.51,.237,2.01,0xe5dcca);
+    cushion(s,-17,H1+.49,-6.38,1.523,.213,1.546,0x50657b);
+    for (const x of [-17.36,-16.64]) cushion(s,x,H1+.543,-7.31,.672,.18,.412,0xe6dcc8);
+    t.box(-16.8,H1+.35,2,1.4,.7,1.1,0x84765a);
+    k.trim(scene,add => {
+      for (let i=0;i<3;i++) {
+        add(-16.8*s,H1+.135+i*.215,1.443*s,1.32,.194,.04,0x6e513b);
+        for (const x of [-17.14,-16.46]) add(x*s,H1+.135+i*.215,1.406*s,.126,.037,.044,0xb29966);
+      }
+    });
   }
   house(1, YELLOW, 0xcfc7b2, 0x4e4a44);  // yellow house, south (shifted west)
   house(-1, TEAL, 0xcfc7b2, 0x55504a);   // green house, north (shifted east)
