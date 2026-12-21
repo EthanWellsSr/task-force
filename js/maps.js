@@ -2651,21 +2651,47 @@ function buildChinooksRest(scene, colliders) {
       puff.material.opacity = .65 * Math.min(1,age*10) * (1-age);
     }
   }
-  function burningBuilding(x, z, w, h, d) {
-    k.box(x, h / 2, z, w, h, d, 0x4a4038, nsf);            // charred shell
-    k.box(x, h * 0.55, z, w * 0.7, h * 0.16, d + 0.1, 0xd86a20, nsf); // fire band
-    k.box(x, h * 0.3, z, w + 0.1, h * 0.1, d * 0.7, 0xb04a18, nsf);
-    plume(x,h-.35,z,1.6);
-  }
-  burningBuilding(24, -4, 7, 8, 5);                        // beyond N wall
-  burningBuilding(26, 8, 5, 6.5, 5);
-  burningBuilding(6, 19.5, 6, 7, 4);                       // beyond E wall
-  for (const [sx, sz, sw, sh] of [[30, -12, 10, 11], [33, 2, 12, 14], [29, 14, 8, 9],
-                                  [-6, 22, 12, 10], [-16, 20, 8, 8], [16, 21, 9, 12]])
-    k.box(sx, sh / 2, sz, sw, sh, 4, 0x9a8e7c, nsf);       // skyline band
-  k.box(-24, 5, -2, 6, 10, 12, 0xb0a088, nsf);             // west town mass
-  k.box(-23, 4, -11, 5, 8, 7, 0xa89880, nsf);
-
+  // Model the upper stories visible beyond the perimeter in a single batch.
+  k.trim(scene,add => {
+    function tenement(x,z,w,h,d,burning=false) {
+      const plaster = burning ? 0x514338 : [0xae9981,0xb9afa1,0xa0896f,0xad8971][Math.abs(x+z)%4];
+      const frame = burning ? 0x312b28 : 0x806e57;
+      add(x,h/2,z,w,h,d,plaster);
+      add(x,h,z,w+.24,.24,d+.24,frame);
+      add(x-w*.23,h+.47,z,w*.38,.84,d*.57,plaster);
+      add(x-w*.23,h+.92,z,w*.39,.09,d*.59,frame);
+      add(x+w*.31,h+.79,z,.073,1.65,.073,0x443d34);
+      for (const y of [.91,1.31,1.56]) add(x+w*.31,h+y,z,.81,.052,.054,0x443d34);
+      for (const face of [0,1]) {
+        const length = face ? d : w;
+        const sign = (face ? x : z)>0 ? -1 : 1;
+        const panel = (u,v,off,a,b,c,tint) => face
+          ? add(x+sign*(w/2+off),v,z+u,c,b,a,tint)
+          : add(x+u,v,z+sign*(d/2+off),a,b,c,tint);
+        const n = Math.max(2,Math.floor(length/2.3));
+        for (let y=h-1.53;y>3.45;y-=2.65) {
+          panel(0,y-.94,.056,length,.132,.168,frame);
+          for (let i=0;i<n;i++) {
+            const u = length*((i+.5)/n-.5);
+            const hot = burning && (i+Math.floor(y))%3!==0;
+            panel(u,y,.036,1.21,1.56,.08,frame);
+            panel(u,y,.083,1.05,1.37,.034,hot?0xd35c23:(i+Math.floor(y)+x)%3===0?0x535454:0x302e2a);
+            if (hot) panel(u,y-.36,.108,.92,.54,.032,0xffb33b);
+            panel(u,y,.123,.065,1.42,.05,frame);
+            panel(u,y-.756,.138,1.39,.093,.32,plaster);
+          }
+        }
+      }
+      if (burning) plume(x,h-.35,z,1.6);
+    }
+    tenement(24,-4,7,8,5,true);
+    tenement(26,8,5,6.5,5,true);
+    tenement(6,19.5,6,7,4,true);
+    for (const [x,z,w,h] of [[30,-12,10,11],[33,2,12,14],[29,14,8,9],
+      [-6,22,12,10],[-16,20,8,8],[16,21,9,12]]) tenement(x,z,w,h,4);
+    tenement(-24,-2,6,10,12);
+    tenement(-23,-11,5,8,7);
+  });
   // ---- G. spawn shields (Breachworks pattern, 2.6 m): tf line at x = −16,
   // sp line at x = 16. Gaps are the three lane exits per end (alley /
   // approach / center / street). Asymmetric panel bands per the doc.
