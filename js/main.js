@@ -6799,8 +6799,11 @@ function updateCameraAndViewmodel(dt) {
         rOut = _ss(t / 0.3) - _ss((t - 0.38) / 0.3);      // mag out 0→0.3, back in by 0.68
         // The AK does not lock open on empty. Its handle is worked only after
         // an empty-mag change; a tactical reload leaves the live chamber alone.
-        if (def.model !== 'pistol' && (!isAk || player.reloadWasEmpty))
-          rRack = _ss((t - 0.8) / 0.09) - _ss((t - 0.9) / 0.09); // handle jerk at the end
+        if (!isAk || player.reloadWasEmpty) {
+          // Pistols release their own slide instead of moving the whole gun.
+          if (!vmGun.userData.slide)
+            rRack = _ss((t - 0.8) / 0.09) - _ss((t - 0.9) / 0.09);
+        }
       }
     }
     // pump/bolt cycle (#10c): for pump/bolt weapons fireCooldown IS the
