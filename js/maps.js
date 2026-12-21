@@ -120,6 +120,11 @@ function finishTexture(kind) {
           if (x % 128 === 5 && y % 32 === 0) value *= .2;
           break;
         }
+        case 'corrugated':
+          value += 26*Math.sin(x*Math.PI/8);
+          if (y%128 < 2) value *= .65;
+          if (x%32 === 4 && y%64 < 2) value *= .32;
+          break;
         case 'concrete':
           if (x % 128 < 2 || y % 128 < 2) value *= .72;
           else if (x % 128 === 2 || y % 128 === 2) value += 19;
@@ -1579,6 +1584,7 @@ function buildBreachworks(scene, colliders) {
   scene.fog = new THREE.Fog(0x9aa4ae, 50, 110);
 
   k.finish('plywood', PLY, SHIELD, WOOD);
+  k.finish('corrugated', STEEL, STEEL2);
   k.finish('concrete', FLOOR);
   // ground: concrete training floor over a wider grass plain
   k.box(0, -0.55, 0, 1200, 1, 1200, PLAIN, nsf); // fills the nuke-cutscene horizon
@@ -1613,6 +1619,33 @@ function buildBreachworks(scene, colliders) {
   for (const x of [-10, -5, 0, 5, 10])
     k.box(x, 6.25, 0, 0.3, 0.5, D * 2 + 0.8, TRUSS, nsf);               // roof trusses
   k.box(0, 6.62, 0, W * 2 + 0.8, 0.28, 0.28, TRUSS, nsf);               // ridge beam
+
+  // Glazed upper bays and safety stripes stay flush with the shell.
+  k.mat(GLASS).emissive.setHex(0x728897);
+  k.mat(0xfff7d6).emissive.setHex(0xc5bf9f);
+  k.trim(scene, add => {
+    for (const s of [-1,1]) {
+      for (const end of [false,true]) {
+        const panel = (u,y,v,w,h,d,tint) => end
+          ? add(s*(W-v),y,u,d,h,w,tint)
+          : add(u,y,s*(D-v),w,h,d,tint);
+        const span = end ? D : W;
+        panel(0,1,.22,2*span-.5,.15,.06,0xeaa843);
+        panel(0,1.13,.22,2*span-.5,.042,.06,0xeaa843);
+        const width = end ? 5.2 : 4.6;
+        for (const mid of end ? [-4.6,4.6] : [-9.5,-3.2,3.2,9.5]) {
+          for (const y of [4.35,4.9,5.45]) panel(mid,y,.30,width+.06,.055,.065,TRUSS);
+          for (let i=-3;i<=3;i++) panel(mid+i*width/6,4.9,.3,.055,1.15,.065,TRUSS);
+          panel(mid,4.29,.34,width+.12,.075,.22,STEELD);
+        }
+      }
+      for (const x of [-10,-5,0,5,10]) {
+        if (s === 1) add(x,6.01,0,.45,.06,20.8,TRUSS);
+        add(x,5.87,s*5,.38,.21,2.6,0x272e36);
+        k.box(x,5.76,s*5,.3,.035,2.46,0xfff7d6,nsf);
+      }
+    }
+  });
 
   // ---- exterior training-ground hints (#23d): warehouse silhouettes, a
   // stack and tree clusters beyond the shell — tall enough that rooflines

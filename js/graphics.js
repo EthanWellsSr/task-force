@@ -163,7 +163,7 @@ const Graphics = (() => {
           material.aoMap || material.transparent || material.vertexColors || !material.map) continue;
       const { width, depth } = geometry.parameters;
       if (Math.max(width, depth) > 24) continue;
-      const key = [Math.floor(position.x/12), Math.floor(position.z/12), material.map.id,
+      const key = [Math.floor(position.x/12), Math.floor(position.z/12), material.map.id, material.emissive.getHex(),
         mesh.castShadow, mesh.receiveShadow].join('/');
       if (!cells.has(key)) cells.set(key, []);
       cells.get(key).push(mesh);
