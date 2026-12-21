@@ -288,7 +288,7 @@ class MapKit {
   sandbags(cx,cy,cz,w,h,d,color) {
     this.blocker(cx,cy,cz,w,h,d);
     // A recessed shadow core prevents see-through seams in solid cover.
-    this.box(cx,cy,cz,w-.12,h-.04,d-.12,0x413b2e,{solid:false});
+    this.box(cx,cy,cz,w > d ? w-.12 : w*.44, h-.04, d > w ? d-.12 : d*.44,0x554d3a,{solid:false});
     // Compress the ends of a rounded sack and stagger the seams, clipping
     // half bags at both ends so the stack stays inside the original cover.
     const geo = new THREE.SphereGeometry(.5,12,8);
