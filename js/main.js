@@ -6430,7 +6430,13 @@ function updatePlayer(dt) {
     // step assist: on the ground it climbs low ledges; mid-jump it vaults crate tops
     const stepUp = player.onGround ? 0.55 : (player.vel.y > -3 ? 0.6 : 0);
     player.onGround = moveEntity(player.pos, 0.38, height, mvx * dt, player.vel.y * dt, mvz * dt, G.colliders, stepUp);
-    if (player.onGround && player.vel.y < 0) player.vel.y = 0;
+    if (player.onGround && player.vel.y < 0) {
+      if (vmGun && player.vel.y < -3) {
+        vmGun.userData.landingSpeed = Math.min(1,(-player.vel.y-3)/6);
+        vmGun.userData.landingAge = 0;
+      }
+      player.vel.y = 0;
+    }
     // airborne movement into a window opening starts an assisted vault
     if (!player.onGround) tryStartVault(mvx, mvz);
   }
@@ -6742,6 +6748,14 @@ function updateCameraAndViewmodel(dt) {
     target.x += swing*(.011+.014*carry);
     target.y += step*(.006+.008*carry);
     target.z += carry*.043;
+    // A damped response to downward impact velocity, evaluated in seconds.
+    let landing = 0;
+    if (motion.landingAge < .46) {
+      motion.landingAge += dt;
+      const t = motion.landingAge;
+      landing = Math.sin(23*t)*Math.exp(-10*t)*motion.landingSpeed*(1-player.adsAmt);
+      target.y -= landing*.105;
+    }
     vmKick = Math.max(0, vmKick - dt * 7);
     target.z += vmKick * 0.05;
     // Prone hip fire pulls the gun in; the ground clamp below (not a fixed
@@ -6902,7 +6916,7 @@ function updateCameraAndViewmodel(dt) {
     vmGun.position.lerp(target, Math.min(1, dt * 16));
     // pump yank tips the muzzle up a touch (bolt pOut skips it — the
     // gun holds still while only the hand works the handle)
-    vmGun.rotation.x = vmKick * 0.09 - carry*.42 + step*.009 - dip * 0.25 + rTilt * 0.12 - rRack * 0.08 + (boltMode ? 0 : pOut * 0.05);
+    vmGun.rotation.x = vmKick * 0.09 - carry*.42 - landing*.135 + step*.009 - dip * 0.25 + rTilt * 0.12 - rRack * 0.08 + (boltMode ? 0 : pOut * 0.05);
     vmGun.rotation.y = carry*.46 + swing*.012;
     // roll is negative (top-to-the-right) so the magwell swings toward
     // the camera instead of hiding behind the receiver; bolt work rolls
