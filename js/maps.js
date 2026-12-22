@@ -77,7 +77,22 @@ function losClear(a, b, colliders) {
   const len = _losDir.length();
   if (len < 0.001) return true;
   _losDir.divideScalar(len);
-  return !rayWorld(a, _losDir, len - 0.01, colliders);
+  // Visibility only needs the first obstruction. Reject boxes outside the
+  // segment's bounds before testing their exact (possibly rotated) shape.
+  _ray.origin.copy(a);
+  _ray.direction.copy(_losDir);
+  const limit = len - .01;
+  if (limit <= 0) return true;
+  const minX = Math.min(a.x, b.x), maxX = Math.max(a.x, b.x);
+  const minY = Math.min(a.y, b.y), maxY = Math.max(a.y, b.y);
+  const minZ = Math.min(a.z, b.z), maxZ = Math.max(a.z, b.z);
+  for (const box of colliders) {
+    if (box.max.x < minX || box.min.x > maxX || box.max.z < minZ || box.min.z > maxZ ||
+        box.max.y < minY || box.min.y > maxY) continue;
+    const hit = rayBox(_ray, box, _hitVec);
+    if (hit && hit.distanceToSquared(a) < limit * limit) return false;
+  }
+  return true;
 }
 
 // Body-width walkability check: center ray plus two shoulder rays offset
