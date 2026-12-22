@@ -65,6 +65,25 @@ function keyLabel(code) {
   return code.replace(/([a-z])([A-Z])/g, '$1 $2').toUpperCase();
 }
 
+// One-line field notes for the gear lists.
+const GEAR_NOTES = {
+  frag: 'Hold to cook. Bounces around corners.',
+  semtex: 'Sticks to the first thing it touches.',
+  c4: 'Throw it, then press again to detonate.',
+  claymore: 'Plant it. Trips when enemies cross the front.',
+  throwingknife: 'One silent, lethal throw. Walk over it to retrieve.',
+  stun: 'Slows aim and movement on impact.',
+  smoke: 'Blocks sight lines for 8 seconds.',
+  decoy: 'Fakes gunfire to pull enemies away.',
+  snapshot: 'Marks nearby enemies for 5 seconds.',
+  flashbang: 'Blinds anyone looking its way.',
+  uav: 'Shows enemies on the minimap for 20 seconds.',
+  cuav: 'Jams enemy comms for 15 seconds.',
+  carepackage: 'Drops ammo or a random killstreak.',
+  airstrike: 'Calls bombs onto the battlefield.',
+  napalm: 'Sets a lane of the map on fire.',
+};
+
 const UI = {
   settings: {
     sens: 1.0, fov: 80, volume: 0.7,
@@ -261,7 +280,7 @@ const UI = {
             item.setAttribute('aria-pressed', item === button);
             this.$(item.getAttribute('aria-controls')).hidden = item !== button;
           }
-          if (nav.closest('.class-editor')) this.renderKitStats();
+          if (nav.closest('.class-editor')) { this.renderKitStats(); this.revealSelections(); }
         };
       }
     }
@@ -282,7 +301,7 @@ const UI = {
     }
     this.renderRules();
     this.$('menuBadge').onclick = () => { AudioSys.uiClick(); this.showRecord(); };
-    this.$('btnClasses').onclick = () => { AudioSys.uiClick(); this.renderClassEditor(); this.show('classScreen'); };
+    this.$('btnClasses').onclick = () => { AudioSys.uiClick(); this.openClassEditor(); };
     this.$('btnSettings').onclick = () => { AudioSys.uiClick(); this.renderSettings(); this.show('settingsScreen'); };
     this.$('btnClassBack').onclick = () => { AudioSys.uiClick(); this.saveClasses(); this.show(MAIN.inMatch() ? 'spawnScreen' : 'menu'); if (MAIN.inMatch()) this.renderSpawnScreen(); };
     this.$('btnSettingsBack').onclick = () => { AudioSys.uiClick(); this.capturingBind = null; this.show('menu'); };
@@ -296,8 +315,7 @@ const UI = {
     this.$('btnChangeClass').onclick = () => {
       AudioSys.uiClick();
       if (this.classes[this.selectedClass]) this.editIdx = this.selectedClass;
-      this.renderClassEditor();
-      this.show('classScreen');
+      this.openClassEditor();
     };
     this.$('btnQuitMatch').onclick = () => {
       AudioSys.uiClick();
@@ -510,97 +528,148 @@ const UI = {
     });
   },
 
+  // Rebuilding the lists would drop scroll position and keyboard focus, so
+  // carry both across. A different class starts from its own selections.
   renderClassEditor() {
+    const screen = this.$('classScreen');
+    const lists = [...screen.querySelectorAll('.weapon-list, .attach-list, .perk-list')];
+    const scroll = lists.map(list => list.scrollTop);
+    const focusList = document.activeElement?.closest?.('.weapon-list, .attach-list, .perk-list, .class-slots');
+    const focusIdx = focusList ? [...focusList.querySelectorAll('button')].indexOf(document.activeElement) : -1;
+    this.buildClassEditor();
+    if (this._shownClass === this.editIdx) lists.forEach((list, i) => { list.scrollTop = scroll[i]; });
+    else this.revealSelections();
+    this._shownClass = this.editIdx;
+    if (focusIdx >= 0) focusList.querySelectorAll('button')[focusIdx]?.focus({ preventScroll: true });
+  },
+
+  revealSelections() {
+    for (const list of this.$('classScreen').querySelectorAll('.weapon-list, .attach-list')) {
+      const picked = list.querySelector('.selected');
+      if (picked) list.scrollTop = picked.offsetTop - list.offsetTop - list.clientHeight / 2 + picked.offsetHeight / 2;
+    }
+  },
+
+  openClassEditor() {
+    this.renderClassEditor();
+    this.show('classScreen');
+    this.revealSelections();
+  },
+
+  // Shared row for every pickable item. Locked rows stay focusable so their
+  // stats and requirements can still be read.
+  pickRow({ name, note = '', tag = '', selected, lock = '', kind = '', onPick, onPreview }) {
+    const row = document.createElement('button');
+    row.type = 'button';
+    row.className = 'pick ' + kind + (selected ? ' selected' : '') + (lock ? ' locked' : '');
+    row.setAttribute('aria-pressed', !!selected);
+    if (lock) row.setAttribute('aria-disabled', 'true');
+    const text = document.createElement('span');
+    text.className = 'pick-text';
+    const title = document.createElement('strong');
+    title.textContent = name;
+    text.append(title);
+    if (note) {
+      const small = document.createElement('small');
+      small.textContent = note;
+      text.append(small);
+    }
+    const end = document.createElement('span');
+    end.className = lock ? 'pick-lock' : 'pick-tag';
+    end.textContent = lock || (selected ? 'EQUIPPED' : tag);
+    row.append(text, end);
+    if (!lock) row.onclick = () => { AudioSys.uiClick(); onPick(); };
+    if (onPreview) row.onmouseenter = row.onfocus = onPreview;
+    return row;
+  },
+
+  listHead(text, note = '') {
+    const head = document.createElement('div');
+    head.className = 'attach-cat';
+    const label = document.createElement('span');
+    label.textContent = text;
+    const rank = document.createElement('span');
+    rank.textContent = note;
+    head.append(label, rank);
+    return head;
+  },
+
+  buildClassEditor() {
     const c = this.classes[this.editIdx];
     sanitizeClassForLevel(c);
     this.renderControlHints();
     this.renderClassSlots();
     this.$('className').value = c.name;
 
-    // P15: unlock-hint chip for any def with unlock metadata past Level 1.
-    // Data-only — nothing is disabled until the gate-enforcement slice.
-    const lockChip = (def, label = 'LVL') =>
-      unlockLevelOf(def) > 1
-        ? `<span class="w-lock" title="UNLOCKS AT ${label} ${unlockLevelOf(def)}">${label} ${unlockLevelOf(def)}</span>` : '';
-    const rewardLabel = def => unlockLevelOf(def) > 1 ? 'WPN LVL ' + unlockLevelOf(def) + ' REWARD' : 'STARTER';
     const profileLevel = currentProfileLevel();
     const lockedAccount = def => def && !isUnlocked(def, profileLevel);
-    const lockedWeapon = def => def && !isWeaponUnlocked(def);
-    const lockedAttachment = (def, weaponKey) => def && !isAttachmentUnlocked(def, weaponKey);
-    const mkWeaponList = (elId, slot, selectedKey, onPick) => {
+    const commit = () => { sanitizeClassForLevel(c); this.saveClasses(); this.renderClassEditor(); };
+    // Weapons sit under their category in the order they unlock.
+    const mkWeaponList = (elId, slot) => {
       const wrap = this.$(elId);
-      wrap.innerHTML = '';
+      wrap.replaceChildren();
       wrap.onmouseleave = () => this.renderKitStats();
+      const groups = new Map();
       for (const key in WEAPONS) {
         const w = WEAPONS[key];
         if (w.slot !== slot) continue;
-        const div = document.createElement('div');
-        const isLocked = lockedWeapon(w);
-        div.className = 'weapon-item' + (key === selectedKey ? ' selected' : '') + (isLocked ? ' locked' : '');
-        div.innerHTML = `<span>${w.name}${lockChip(w, slot === 'primary' ? 'CLASS LVL' : 'SECONDARY LVL')}</span><span class="w-cat">${w.cat}</span>`;
-        if (!isLocked) div.onclick = () => { AudioSys.uiClick(); onPick(key); };
-        div.onmouseenter = () => this.renderWeaponStats(key);
-        wrap.appendChild(div);
+        const group = slot === 'primary' ? w.cat : 'Secondary';
+        if (!groups.has(group)) groups.set(group, []);
+        groups.get(group).push(key);
+      }
+      for (const [cat, keys] of groups) {
+        const level = slot === 'primary' ? currentWeaponCategoryLevel(cat) : currentSecondaryLevel();
+        wrap.append(this.listHead(slot === 'primary' ? cat + 's' : 'Sidearms & specials', 'RANK ' + level));
+        keys.sort((x, y) => weaponUnlockLevel(WEAPONS[x]) - weaponUnlockLevel(WEAPONS[y]));
+        for (const key of keys) {
+          const w = WEAPONS[key];
+          wrap.append(this.pickRow({
+            name: w.name, tag: slot === 'primary' ? fireModeLabel(w) : w.cat, selected: key === c[slot],
+            lock: isWeaponUnlocked(w) ? '' : 'RANK ' + weaponUnlockLevel(w),
+            onPick: () => { c[slot] = key; normalizeClass(c); this.saveClasses(); this.renderClassEditor(); },
+            onPreview: () => this.renderWeaponStats(key),
+          }));
+        }
       }
     };
-    mkWeaponList('primaryList', 'primary', c.primary, key => {
-      c.primary = key; normalizeClass(c); this.saveClasses(); this.renderClassEditor(); this.renderWeaponStats(key);
-    });
-    mkWeaponList('secondaryList', 'secondary', c.secondary, key => {
-      c.secondary = key; normalizeClass(c); this.saveClasses(); this.renderClassEditor(); this.renderWeaponStats(key);
-    });
+    mkWeaponList('primaryList', 'primary');
+    mkWeaponList('secondaryList', 'secondary');
 
     // attachment picker: per slot-category rows for the equipped weapon,
     // click toggles (picking another in a category swaps it out)
     const mkAttachList = (elId, slot) => {
       const wrap = this.$(elId);
-      wrap.innerHTML = '';
+      wrap.replaceChildren();
+      wrap.onmouseleave = () => this.renderKitStats();
       const def = WEAPONS[c[slot]];
       const picked = c.attachments[slot];
+      const without = cat => picked.filter(id => ATTACHMENTS[id] && ATTACHMENTS[id].slot !== cat);
+      const equip = ids => {
+        picked.splice(0, picked.length, ...ids);
+        this.saveClasses(); this.renderClassEditor();
+      };
       for (const cat of ATTACH_SLOTS) {
-        const opts = Object.values(ATTACHMENTS).filter(a => a.slot === cat && attachmentAllowed(a, def));
+        const opts = Object.values(ATTACHMENTS).filter(a => a.slot === cat && attachmentAllowed(a, def))
+          .sort((x, y) => unlockLevelOf(x) - unlockLevelOf(y));
         if (!opts.length) continue;
-        const head = document.createElement('div');
-        head.className = 'attach-cat';
-        head.textContent = cat.toUpperCase();
-        wrap.appendChild(head);
+        wrap.append(this.listHead(cat, wrap.children.length ? '' : 'WEAPON LVL ' + currentWeaponLevel(c[slot])));
         if (cat === 'optic') {
-          const opticIds = picked.filter(id => ATTACHMENTS[id] && ATTACHMENTS[id].slot === 'optic');
-          const base = document.createElement('div');
-          const baseName = def.defaultSight === 'fixedScope' ? 'FIXED 6× SCOPE' : 'IRON SIGHTS';
-          base.className = 'weapon-item attach-item' + (!opticIds.length ? ' selected' : '');
-          base.innerHTML = `<span class="attach-name">${baseName}</span><span class="w-cat">DEFAULT</span>`;
-          base.onclick = () => {
-            AudioSys.uiClick();
-            for (let i = picked.length - 1; i >= 0; i--)
-              if (ATTACHMENTS[picked[i]] && ATTACHMENTS[picked[i]].slot === 'optic') picked.splice(i, 1);
-            this.saveClasses(); this.renderClassEditor(); this.renderWeaponStats(c[slot]);
-          };
-          base.onmouseenter = () => this.renderWeaponStats(c[slot]);
-          wrap.appendChild(base);
+          wrap.append(this.pickRow({
+            name: def.defaultSight === 'fixedScope' ? 'FIXED 6× SCOPE' : 'IRON SIGHTS', tag: 'DEFAULT',
+            selected: without('optic').length === picked.length,
+            onPick: () => equip(without('optic')),
+            onPreview: () => this.renderWeaponStats(c[slot], without('optic')),
+          }));
         }
         for (const a of opts) {
-          const div = document.createElement('div');
-          const isCamo = a.slot === 'camo';
-          const isLocked = lockedAttachment(a, c[slot]);
-          div.className = 'weapon-item attach-item' + (isCamo ? ' camo-item' : '') + (picked.includes(a.id) ? ' selected' : '') + (isLocked ? ' locked' : '');
-          const desc = isCamo ? rewardLabel(a) + ' · ' + attachmentDesc(a) : attachmentDesc(a);
-          div.innerHTML = `<span class="attach-name">${a.name}${lockChip(a, 'WPN LVL')}</span><span class="w-cat">${desc}</span>`;
-          if (!isLocked) {
-            div.onclick = () => {
-              AudioSys.uiClick();
-              const i = picked.indexOf(a.id);
-              if (i >= 0) picked.splice(i, 1);
-              else {
-                for (let j = picked.length - 1; j >= 0; j--)
-                  if (ATTACHMENTS[picked[j]].slot === cat) picked.splice(j, 1);
-                picked.push(a.id);
-              }
-              this.saveClasses(); this.renderClassEditor(); this.renderWeaponStats(c[slot]);
-            };
-          }
-          div.onmouseenter = () => this.renderWeaponStats(c[slot]);
-          wrap.appendChild(div);
+          const on = picked.includes(a.id);
+          const next = on ? without(cat) : [...without(cat), a.id];
+          wrap.append(this.pickRow({
+            name: a.name, note: attachmentDesc(a), selected: on,
+            lock: isAttachmentUnlocked(a, c[slot]) ? '' : 'LVL ' + unlockLevelOf(a),
+            onPick: () => equip(next),
+            onPreview: () => this.renderWeaponStats(c[slot], on ? picked : next),
+          }));
         }
         if (cat === 'optic' && picked.includes('acog')) {
           const row = document.createElement('div');
@@ -631,7 +700,8 @@ const UI = {
           const cur = c.attachments[slot + 'DotColor'] || 'red';
           for (const rc of RETICLE_COLORS) {
             const isColorLocked = !isUnlocked(rc, profileLevel, c[slot]);
-            const chip = document.createElement('div');
+            const chip = document.createElement('button');
+            chip.type = 'button';
             chip.className = 'reticle-chip' + (rc.id === cur ? ' selected' : '') + (isColorLocked ? ' locked' : '');
             chip.style.background = '#' + rc.hex.toString(16).padStart(6, '0');
             chip.title = rc.name + (isColorLocked ? ' - WPN LVL ' + rc.unlockLevel : '');
@@ -652,7 +722,8 @@ const UI = {
           row.innerHTML = '<span class="reticle-label">LASER COLOR</span>';
           const cur = c.attachments[slot + 'LaserColor'] || 'green';
           for (const lc of LASER_COLORS) {
-            const chip = document.createElement('div');
+            const chip = document.createElement('button');
+            chip.type = 'button';
             chip.className = 'reticle-chip' + (lc.id === cur ? ' selected' : '');
             chip.style.background = '#' + lc.hex.toString(16).padStart(6, '0');
             chip.title = lc.name;
@@ -671,73 +742,50 @@ const UI = {
     mkAttachList('secondaryAttach', 'secondary');
     this.renderKitStats();
 
-    [1, 2, 3].forEach(tier => {
-      const wrap = this.$('perk' + tier + 'List');
-      wrap.innerHTML = '';
-      PERKS[tier].forEach(p => {
-        const div = document.createElement('div');
-        const isLocked = lockedAccount(p);
-        div.className = 'perk-item' + (c.perks[tier - 1] === p.id ? ' selected' : '') + (isLocked ? ' locked' : '');
-        div.innerHTML = `<span>${p.name}${lockChip(p)}</span><span class="p-desc">${p.desc}</span>`;
-        if (!isLocked) div.onclick = () => { AudioSys.uiClick(); c.perks[tier - 1] = p.id; sanitizeClassForLevel(c); this.saveClasses(); this.renderClassEditor(); };
-        wrap.appendChild(div);
-      });
-    });
+    for (const tier of [1, 2, 3]) {
+      this.$('perk' + tier + 'List').replaceChildren(...PERKS[tier].map(p => this.pickRow({
+        name: p.name, note: p.desc, kind: 'tall', selected: c.perks[tier - 1] === p.id,
+        lock: lockedAccount(p) ? 'LVL ' + unlockLevelOf(p) : '',
+        onPick: () => { c.perks[tier - 1] = p.id; commit(); },
+      })));
+    }
 
     // #16a: equipment pickers — a per-slot throwable (from THROWABLES) or NONE.
-    // The tactical slot is the real choice (stun vs smoke).
-    const mkThrowList = (elId, slotField, cat) => {
-      const wrap = this.$(elId);
-      wrap.innerHTML = '';
-      const opts = Object.keys(THROWABLES).filter(id => THROWABLES[id].slot === cat)
-        .map(id => ({ id, name: THROWABLES[id].name, def: THROWABLES[id] }));
-      opts.push({ id: 'none', name: 'NONE', def: null });
-      const cur = c[slotField] || 'none';
-      for (const o of opts) {
-        const div = document.createElement('div');
-        const isLocked = o.def && lockedAccount(o.def);
-        div.className = 'weapon-item' + (o.id === cur ? ' selected' : '') + (isLocked ? ' locked' : '');
-        div.innerHTML = `<span>${o.name}${o.def ? lockChip(o.def) : ''}</span>`;
-        if (!isLocked) div.onclick = () => { AudioSys.uiClick(); c[slotField] = o.id; sanitizeClassForLevel(c); this.saveClasses(); this.renderClassEditor(); };
-        wrap.appendChild(div);
-      }
-    };
-    mkThrowList('lethalList', 'lethal', 'lethal');
-    mkThrowList('tacticalList', 'tactical', 'tactical');
-
-    // P68/P69: compact killstreak selector. Three slots by default; ARSENAL
-    // permits four. Locked-level chips are informational until gate enforcement.
-    const streakWrap = this.$('streakList');
-    streakWrap.innerHTML = '';
-    const slotMax = streakSlotLimit(c);
-    this.$('streakLabel').textContent = 'KILLSTREAKS (' + (c.killstreaks || []).length + '/' + slotMax + ')';
-    for (const id of KILLSTREAK_ORDER) {
-      const ks = KILLSTREAKS[id];
-      if (!ks || !ks.selectable) continue;
-      const selected = (c.killstreaks || []).includes(id);
-      const kills = Math.max(2, ks.kills - (c.perks.includes('hardline') ? 1 : 0));
-      const isLocked = lockedAccount(ks);
-      const div = document.createElement('div');
-      div.className = 'weapon-item streak-item' + (selected ? ' selected' : '') + (isLocked ? ' locked' : '');
-      div.innerHTML = `<span>${ks.name}${lockChip(ks)}</span><span class="w-cat">${kills} KILLS</span>`;
-      if (!isLocked) {
-        div.onclick = () => {
-          AudioSys.uiClick();
-          sanitizeClassForLevel(c);
-          const cur = c.killstreaks || [];
-          const idx = cur.indexOf(id);
-          if (idx >= 0) {
-            if (cur.length > 1) cur.splice(idx, 1);
-          } else {
-            if (cur.length >= slotMax) cur.shift();
-            cur.push(id);
-          }
-          sanitizeClassForLevel(c);
-          this.saveClasses(); this.renderClassEditor();
-        };
-      }
-      streakWrap.appendChild(div);
+    for (const slot of ['lethal', 'tactical']) {
+      const cur = c[slot] || 'none';
+      const rows = Object.entries(THROWABLES).filter(([, t]) => t.slot === slot)
+        .sort((x, y) => unlockLevelOf(x[1]) - unlockLevelOf(y[1]))
+        .map(([id, t]) => this.pickRow({
+          name: t.name + (t.count > 1 ? ' ×' + t.count : ''), note: GEAR_NOTES[id], kind: 'tall', selected: id === cur,
+          lock: lockedAccount(t) ? 'LVL ' + unlockLevelOf(t) : '',
+          onPick: () => { c[slot] = id; commit(); },
+        }));
+      rows.push(this.pickRow({ name: 'NONE', selected: cur === 'none', onPick: () => { c[slot] = 'none'; commit(); } }));
+      this.$(slot + 'List').replaceChildren(...rows);
     }
+
+    // P68/P69: three killstreak slots by default; ARSENAL permits four.
+    const slotMax = streakSlotLimit(c);
+    const streaks = c.killstreaks || [];
+    this.$('streakLabel').textContent = 'KILLSTREAKS (' + streaks.length + '/' + slotMax + ')';
+    this.$('streakList').replaceChildren(...KILLSTREAK_ORDER.filter(id => KILLSTREAKS[id]?.selectable).map(id => {
+      const ks = KILLSTREAKS[id];
+      const kills = Math.max(2, ks.kills - (c.perks.includes('hardline') ? 1 : 0));
+      return this.pickRow({
+        name: ks.name, note: kills + ' kills · ' + GEAR_NOTES[id], kind: 'tall', selected: streaks.includes(id),
+        lock: lockedAccount(ks) ? 'LVL ' + unlockLevelOf(ks) : '',
+        onPick: () => {
+          const idx = streaks.indexOf(id);
+          if (idx >= 0) {
+            if (streaks.length > 1) streaks.splice(idx, 1);
+          } else {
+            if (streaks.length >= slotMax) streaks.shift();
+            streaks.push(id);
+          }
+          commit();
+        },
+      });
+    }));
   },
 
   renderKitStats() {
@@ -745,25 +793,26 @@ const UI = {
     this.renderWeaponStats(this.$('secondaryKit').hidden ? c.primary : c.secondary);
   },
 
-  renderWeaponStats(key) {
-    // the class's equipped weapons show attachment-modified stats; hovering
-    // an unequipped weapon shows its base def (no attachments picked yet)
+  // Bars show the previewed weapon or attachment set; the coloured end marks
+  // what would change against the equipped setup.
+  renderWeaponStats(key, attachments) {
     const c = this.classes[this.editIdx];
-    const slot = key === c.primary ? 'primary' : key === c.secondary ? 'secondary' : null;
-    const w = slot ? resolveWeaponDef(key, c.attachments[slot],
-      c.attachments[slot + 'DotColor'], c.attachments[slot + 'LaserColor'],
-      c.attachments[slot + 'AcogReticle']) : WEAPONS[key];
-    const wrap = this.$('weaponStats');
-    const ammoStore = w.perShotReload ? `${w.mag + w.reserve} ARROW QUIVER` : `${w.mag} RND MAG`;
-    let html = `<div style="font-weight:700;letter-spacing:1px;margin-bottom:8px">${w.name} <span style="color:#b7c1c9;font-size:11px">${w.cat} &middot; ${fireModeLabel(w)} &middot; ${ammoStore}</span></div>`;
-    if (slot) {
-      const camo = this.classCamo(c, slot);
-      html += `<div class="weapon-camo-note">CAMO: ${camo ? camo.name + ' - ' + attachmentDesc(camo) : 'NONE'}</div>`;
-    }
-    for (const [label, val] of weaponStatBars(w)) {
-      html += `<div class="stat-row"><div class="s-label">${label}</div><div class="stat-bar"><div style="width:${Math.round(val * 100)}%"></div></div></div>`;
-    }
-    wrap.innerHTML = html;
+    const slot = WEAPONS[key].slot;
+    const equipped = resolveWeaponDef(c[slot], c.attachments[slot]);
+    const w = key === c[slot] ? resolveWeaponDef(key, attachments || c.attachments[slot]) : WEAPONS[key];
+    const ammo = w.perShotReload ? `${w.mag + w.reserve} ARROW QUIVER` : `${w.mag} RND MAG`;
+    const before = weaponStatBars(equipped);
+    const pct = v => Math.round(Math.max(0, v) * 100);
+    this.$('weaponStats').innerHTML = `<div class="stat-title"><strong>${w.name}</strong>
+      <span>${w.cat} &middot; ${fireModeLabel(w)} &middot; ${ammo}</span>
+      ${key === c[slot] ? '' : `<em>vs ${equipped.name}</em>`}</div>` +
+      weaponStatBars(w).map(([label, val], i) => {
+        const now = pct(val), was = pct(before[i][1]), diff = now - was;
+        const low = Math.min(now, was);
+        return `<div class="stat-row"><div class="s-label">${label}</div>
+          <div class="stat-bar"><div style="width:${low}%"></div><i class="${diff > 0 ? 'up' : 'down'}" style="width:${Math.abs(diff)}%"></i></div>
+          <span class="s-value ${diff > 0 ? 'up' : diff < 0 ? 'down' : ''}">${diff ? (diff > 0 ? '+' : '−') + Math.abs(diff) : now}</span></div>`;
+      }).join('');
   },
 
   // ---------- spawn screen ----------

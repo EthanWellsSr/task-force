@@ -171,11 +171,8 @@ h1,h2 { font-weight:800; letter-spacing:2px; }
 .class-editor section:not([hidden]) { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; }
 .class-editor :is(#perksKit,#gearKit):not([hidden]) { grid-template-columns:repeat(3,minmax(0,1fr)); }
 .class-editor:has(#primaryKit[hidden] + #secondaryKit[hidden]) #weaponStats { display:none; }
-.class-editor :is(.attach-list,.weapon-list) { max-height:clamp(190px,39vh,380px); }
+.class-editor :is(.attach-list,.weapon-list) { max-height:clamp(190px,40vh,430px); }
 .class-editor .weapon-stats { margin-top:14px; }
-.class-editor .w-lock { display:inline-block; margin:2px 4px; }
-.class-editor .locked { opacity:.76; }
-.class-editor .w-cat { text-align:right; color:#abbac6; }
 .class-editor .sections { margin-bottom:14px; }
 .class-editor .editor-row { display:flex; align-items:center; gap:10px; margin-bottom:8px; }
 .editor-row label { margin:0; }
@@ -209,28 +206,37 @@ h1,h2 { font-weight:800; letter-spacing:2px; }
 }
 label { display:block; font-size:10px; letter-spacing:2px; color:#b7c1c9; margin-bottom:6px; }
 .weapon-list { max-height:330px; overflow-y:auto; border:1px solid #303b43; }
-.weapon-item, .perk-item {
-  padding:7px 10px; font-size:12px; cursor:pointer; border-bottom:1px solid #28323a;
-  display:flex; justify-content:space-between; gap:6px;
+.pick {
+  display:flex; align-items:center; justify-content:space-between; gap:12px; width:100%;
+  min-height:38px; padding:7px 12px; text-align:left; color:#eef3f6; background:none;
+  border:0; border-bottom:1px solid #28323a; border-left:3px solid transparent;
 }
-.weapon-item:hover, .perk-item:hover { background:rgba(255,134,61,.08); }
-.weapon-item.selected, .perk-item.selected { background:rgba(255,134,61,.18); color:#ff863d; }
-.weapon-item.locked, .perk-item.locked { opacity:.55; cursor:not-allowed; }
-.weapon-item.locked:hover, .perk-item.locked:hover { background:transparent; }
-.weapon-item .w-cat { color:#98a6b1; font-size:10px; }
-.weapon-item.camo-item { flex-direction:column; align-items:flex-start; }
-.weapon-item.camo-item .w-cat { color:#b7c1c9; line-height:1.35; margin-top:3px; }
-.streak-list { max-height:150px; }
-.streak-item .w-cat { color:#b7c1c9; }
-.attach-name { font-weight:700; }
+.pick:last-child { border-bottom:0; }
+.pick.tall { min-height:54px; }
+.pick:hover { background:#ffffff12; }
+.pick:focus-visible { outline-offset:-2px; }
+.pick strong { display:block; font-size:13px; letter-spacing:.4px; }
+.pick small { display:block; margin-top:3px; font-size:11px; line-height:1.35; color:#b3c0ca; }
+.pick-tag, .pick-lock { flex:none; font-size:10px; font-weight:700; letter-spacing:1px; color:#9fafba; text-transform:uppercase; }
+.pick.selected { background:linear-gradient(90deg,#ff863d3d,#ff863d14); border-left-color:#ff863d; }
+.pick.selected :is(strong,.pick-tag) { color:#ffa068; }
+.pick.locked { cursor:not-allowed; }
+.pick.locked strong { color:#93a2ad; font-weight:600; }
+.pick.locked small { color:#80909c; }
+.pick-lock { padding:3px 7px; color:#a9b6c0; border:1px solid #3d4a54; }
+.pick-lock::before {
+  content:""; display:inline-block; width:8px; height:9px; margin-right:6px; background:currentColor;
+  clip-path:polygon(0 45%,15% 45%,15% 0,85% 0,85% 45%,100% 45%,100% 100%,0 100%,0 45%,30% 45%,70% 45%,70% 18%,30% 18%,30% 45%);
+}
+.streak-list { max-height:none; }
 .perk-list { border:1px solid #303b43; margin-bottom:10px; }
-.perk-item { flex-direction:column; }
-.perk-item .p-desc { font-size:10px; color:#b7c1c9; }
 .attach-list { border:1px solid #303b43; max-height:220px; overflow-y:auto; }
 .attach-cat {
-  font-size:9px; letter-spacing:2px; color:#98a6b1; padding:6px 10px 4px;
-  background:rgba(255,255,255,.02); border-bottom:1px solid #28323a;
+  position:sticky; top:0; z-index:1; display:flex; justify-content:space-between;
+  padding:8px 12px; background:#1d2932; border-bottom:1px solid #303b43;
+  color:#ffa068; font:700 10px monospace; letter-spacing:1.5px; text-transform:uppercase;
 }
+.attach-cat span:last-child { color:#9fafba; }
 .reticle-row {
   display:flex; align-items:center; gap:7px; padding:7px 10px;
   border-bottom:1px solid #28323a;
@@ -247,12 +253,20 @@ label { display:block; font-size:10px; letter-spacing:2px; color:#b7c1c9; margin
 .reticle-style:hover { border-color:#b7c1c9; }
 .reticle-style.selected { border-color:#ff863d; color:#ff863d; }
 .reticle-style.locked { opacity:.4; cursor:not-allowed; }
-.weapon-stats { border:1px solid #303b43; padding:10px; font-size:11px; }
-.weapon-camo-note { margin:-2px 0 8px; color:#f5ac78; font-size:10px; letter-spacing:0; line-height:1.35; }
+.weapon-stats { border:1px solid #303b43; padding:14px 16px; font-size:11px; }
+.stat-title { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 12px; margin-bottom:12px; }
+.stat-title strong { font-size:17px; }
+.stat-title span { font-size:11px; color:#b7c1c9; text-transform:uppercase; letter-spacing:.5px; }
+.stat-title em { margin-left:auto; font-style:normal; font-size:11px; color:#9fafba; }
 .stat-row { display:flex; align-items:center; gap:8px; margin-bottom:6px; }
 .stat-row .s-label { width:74px; color:#b7c1c9; font-size:9px; letter-spacing:1px; }
-.stat-bar { flex:1; height:6px; background:#28323a; }
+.stat-bar { flex:1; display:flex; height:6px; background:#28323a; }
 .stat-bar div { height:100%; background:#ff863d; }
+.stat-bar .up { background:#80e7c4; }
+.stat-bar .down { background:#c4503f; }
+.s-value { width:28px; text-align:right; font-size:11px; font-weight:700; color:#d8e0e6; font-variant-numeric:tabular-nums; }
+.s-value.up { color:#80e7c4; }
+.s-value.down { color:#ff8a76; }
 
 /* settings */
 .setting-row { display:flex; align-items:center; gap:14px; margin-bottom:16px; }
@@ -606,12 +620,6 @@ label { display:block; font-size:10px; letter-spacing:2px; color:#b7c1c9; margin
   background:rgba(16,23,30,.7); border:1px solid #39444d; border-radius:4px;
 }
 #classBadge { margin:0 0 10px; }
-
-/* P15: unlock-level hint chip (data-only, nothing disabled yet) */
-.w-lock {
-  margin-left:8px; padding:1px 5px; font-size:10px; letter-spacing:1px;
-  color:#ff863d; border:1px solid #6a5a2a; border-radius:3px; vertical-align:1px;
-}
 
 /* P9: dev/progression tools */
 .dev-tools { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px; }
