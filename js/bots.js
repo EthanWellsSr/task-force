@@ -961,7 +961,15 @@ class Bot {
   // LOS stays clear, so retrying the same waypoint would loop forever.
   _unstick() {
     this.path = null;
-    if (this.target && this.target.alive) return; // combat strafing self-corrects
+    if (this.target && this.target.alive) {
+      // A blocked flank overrides strafing until the route is released.
+      this.combatPath = null;
+      this.tacticKind = null;
+      this.tacticT = .8;
+      this.strafeDir *= -1;
+      this.strafeT = .8;
+      return;
+    }
     const g = this.world.graph;
     if (!g.points.length) return;
     if (this.unstickN >= 2) {
@@ -1219,7 +1227,8 @@ class Bot {
         const tx = wp.x - this.pos.x, tz = wp.z - this.pos.z;
         const td = Math.sqrt(tx * tx + tz * tz);
         if (this._waypointReached(this.combatPath, this.combatPathIdx, td)) this.combatPathIdx++;
-        else { moveX = tx / td; moveZ = tz / td; }
+        else if (td > .001) { moveX = tx / td; moveZ = tz / td; }
+        else if (this.onGround) this._unstick();
       } else {
         this.combatPath = null; this.tacticKind = null;
       }
@@ -1278,9 +1287,12 @@ class Bot {
         // upstairs node must not count, and a stair node must not register
         // from halfway up the flight (turning early clips the hole rail)
         if (this._waypointReached(this.path, this.pathIdx, d)) this.pathIdx++;
-        else {
+        else if (d > .001) {
           moveX = dx / d; moveZ = dz / d;
           wantYaw = Math.atan2(dx, dz);
+        } else if (this.onGround) {
+          // Same X/Z, different floor. Replan instead of normalizing a zero vector.
+          this.path = null;
         }
       }
       if (this.lastKnown && this.pos.distanceTo(this.lastKnown) < 2.5) this.lastKnown = null;

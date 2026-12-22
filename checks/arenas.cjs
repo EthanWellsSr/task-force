@@ -57,3 +57,11 @@ assert(!bot._pickVeteranTactic('cover'));
 wall.max.set(4, 2, 6);
 assert(bot._pickVeteranTactic('cover'));
 assert.deepEqual(bot.combatPath, [0, 1, 2]);
+
+// A collision on a combat route should release the bot to strafe away.
+bot.strafeDir = 1;
+bot._unstick();
+assert.equal(bot.combatPath, null);
+assert.equal(bot.tacticKind, null);
+assert.equal(bot.strafeDir, -1);
+assert(bot.tacticT > 0);
