@@ -30,18 +30,3 @@ in the repo. Easiest first:
 
 Notes on my odds: items 3, 4, 7 are solid fits for me — mostly reading code,
 small targeted edits, verifiable in place. Items 2, 6, 8, 9 need more taste but are doable.
-
-Done:
-- Bot difficulty tiers (item 2). Already shipped in commit 88ac155; verified end-to-end on
-  2026-12-22: BOT_SKILL tiers (recruit/regular/hardened/veteran) tune reaction (react),
-  accuracy (acc/scatter/movePen/fall) and aggression (burst/pause/lost/tactics); enemy +
-  friendly difficulty dropdowns in Options persist via tf_settings, show in the lobby rules
-  line, and apply per team through matchflow difficultyForTeam. npm test equivalent: arenas,
-  offline launch/deploy, and all twelve cinematic runs pass.
-- Fix broken check scripts. They were unrunnable (no playwright); installed playwright-core,
-  wired `npm test` to run all three with CHROME_EXECUTABLE defaults. All pass.
-- Performance pass on main.js. Measured with checks/perf.cjs (new) + CDP CPU profiles:
-  per-frame JS is negligible (84-87% idle at 60fps with render stubbed, deadlease included;
-  top function 1.3% self time), zero long tasks during play. Only spike is a one-time ~70ms
-  deploy hitch -> became item 10. Headless full-mode frame times (~200ms) are SwiftShader
-  rasterization, not code; real GPUs handle it. No JS waste found to remove.
