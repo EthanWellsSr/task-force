@@ -512,7 +512,7 @@ label { display:block; font-size:10px; letter-spacing:2px; color:#b7c1c9; margin
   pointer-events:none; z-index:60;
 }
 #nukeFlash.flash { opacity:1; }
-#nukeFlash.fade { opacity:0; transition:opacity 2.2s ease-in; }
+#nukeFlash.fade { opacity:0; transition:opacity 1.35s cubic-bezier(.14,.68,.3,1); }
 #ammoBox {
   position:absolute; right:0; bottom:14px; text-align:right; padding:12px 26px 12px 70px;
   background:linear-gradient(90deg,transparent,#08111bc9 50%); text-shadow:0 1px 3px #000;
