@@ -77,68 +77,61 @@ function soldierWeaponDef(ref) {
   return null;
 }
 
-// Third-person weapons share silhouettes by model, with dedicated AK and F2000 models.
+// Bake the same base weapon seen in first person into one rigid draw per
+// soldier. Recipes rotate some parts after creation, so merge only at the end.
+function soldierWeaponBody(def,recipe) {
+  const key='weapon/base/'+def.key;
+  const mesh=soldierSection(key, (pad,oval,strip,profile,add)=>{
+    const pieces=[];
+    function piece(geometry,color,x,y,z) {
+      const part={geometry,color,x,y,z,rotation:new THREE.Euler()};
+      pieces.push(part);
+      return part;
+    }
+    const box=(w,h,d,...args)=>piece(Math.min(w,h,d)>.022
+      ? Graphics.bevel(w,h,d) : new THREE.BoxGeometry(w,h,d),...args);
+    const cyl=(r,l,...args)=>piece(new THREE.CylinderGeometry(r,r,l,12)
+      .rotateX(Math.PI/2),...args);
+    const ring=(outer,inner,...args)=>piece(new THREE.TorusGeometry((outer+inner)/2,
+      (outer-inner)/2,6,18),...args);
+    const shell=(color,sections)=>piece(Graphics.shell(sections),color,0,0,0);
+    const black=0x1a1c1f, mid=0x3a3d42;
+    const length=recipe({p:box,s:box,m:box,k:box,a:box,str:box,o:box,u:box,
+      cyl,ring,shell,black,mid,dark:0x26282c,wood:0x6e5637,weapon:def});
+    if(def.defaultSight==='fixedScope') {
+      const mount=VM_OPTIC[def.key] || VM_OPTIC[def.model];
+      cyl(.026,.25,black,0,mount.y+.052,mount.z);
+      for(const side of [-1,1]) {
+        box(.019,.054,.022,mid,0,mount.y+.023,mount.z+side*.07);
+        cyl(.036,.055,black,0,mount.y+.052,mount.z+side*.12);
+      }
+    }
+    for(const part of pieces) {
+      part.geometry.applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(part.rotation));
+      add(part.geometry,part.color,part.x,part.y,part.z);
+    }
+    return {muzzle:length};
+  });
+  mesh.rotation.y=Math.PI;
+  return mesh;
+}
+
 function buildSoldierWeaponMesh(ref) {
   const def = soldierWeaponDef(ref);
   const key = def ? def.key : '';
   const g = new THREE.Group();
   g.position.set(0, 1.3, 0.55);
-  const mat = col => new THREE.MeshLambertMaterial({ color: col });
-  const part = (w, h, d, col, x, y, z) => {
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(col));
-    mesh.position.set(x, y, z);
-    mesh.castShadow = true;
+  const recipe=typeof VM_RECIPES!=='undefined' && VM_RECIPES[key];
+  if(recipe) {
+    const mesh=soldierWeaponBody(def,recipe);
+    const [y,z]=(VM_HANDS[key] || VM_HANDS[def.model]).trig;
+    // The view camera stretches some rifles lengthwise. Keep the world
+    // version within the shoulder-to-grip reach of the rig.
+    const scale = def.model==='pistol' ? 1 : def.model==='sniper' ? .9 : .79;
+    mesh.scale.z=scale;
+    g.position.set(0,1.205-y,.41+z*scale);
     g.add(mesh);
-    return mesh;
-  };
-  if (key === 'ak47') {
-    const steel = 0x24272a, steelHi = 0x34383b;
-    const wood = 0x7d351f, woodDark = 0x562416;
-    part(0.1, 0.14, 0.42, steel, 0, 0, -0.05);       // milled receiver
-    part(0.085, 0.06, 0.32, steelHi, 0, 0.075, -0.04); // smooth cover
-    part(0.11, 0.13, 0.28, wood, 0, -0.015, 0.3);    // handguard
-    part(0.055, 0.055, 0.3, steelHi, 0, 0.035, 0.48); // gas tube
-    part(0.04, 0.04, 0.42, steelHi, 0, 0.005, 0.67); // barrel
-    part(0.055, 0.055, 0.09, steel, 0, 0.005, 0.91); // thread protector
-    part(0.12, 0.16, 0.34, wood, 0, -0.005, -0.42);  // fixed stock
-    const grip = part(0.065, 0.16, 0.065, woodDark, 0, -0.12, -0.14);
-    grip.rotation.x = 0.2;
-    for (const [y, z, rx] of [[-0.11, -0.06, -0.08], [-0.17, -0.03, -0.22], [-0.23, 0.02, -0.38]]) {
-      const mag = part(0.075, 0.09, 0.1, steel, 0, y, z);
-      mag.rotation.x = rx;
-    }
-    for (const y of [-0.14, -0.19, -0.24]) part(0.082, 0.012, 0.11, 0x151719, 0, y, 0);
-    // Forward tangent notch + distant protected post, kept visible in replay.
-    part(0.07, 0.035, 0.14, steel, 0, 0.105, 0.16);
-    part(0.02, 0.08, 0.025, steel, -0.035, 0.105, 0.77);
-    part(0.02, 0.08, 0.025, steel, 0.035, 0.105, 0.77);
-    part(0.012, 0.07, 0.018, 0x111315, 0, 0.105, 0.77);
-  } else if (key === 'f2000') {
-    const polymer=0x535743, trim=0x32372f, steel=0x202328;
-    g.userData.muzzle=g.position.z+.38;
-    g.add(soldierSection('weapon/f2000',(pad,oval,strip,profile,add)=>{
-      // Shoulder-space grip and support targets lie at local z=-.14 and +.095.
-      add(Graphics.shell([[-.36,.086,.128,0],[-.33,.098,.14,0],
-        [-.245,.095,.132,.004],[-.17,.091,.127,0],[-.094,.085,.103,.01],
-        [.16,.08,.09,.015],[.23,.067,.065,.017]]),polymer,0,0,0);
-      pad(.097,.139,.034,steel,0,0,-.355);
-      pad(.082,.038,.222,trim,0,.058,-.225);
-      pad(.046,.122,.058,trim,0,-.077,-.14,.16);
-      pad(.039,.029,.146,polymer,0,-.124,-.076);
-      pad(.043,.096,.038,polymer,0,-.078,-.016,-.24);
-      pad(.055,.136,.084,steel,0,-.089,-.264);
-      pad(.088,.083,.179,trim,0,-.019,.123);
-      pad(.048,.019,.369,steel,0,.067,.021);
-      for(let i=0;i<16;i++) strip(.05,.008,.013,trim,0,.08,-.15+i*.022);
-      for(const side of [-1,1]) {
-        for(let i=0;i<6;i++) strip(.004,.02,.01,steel,side*.044,.002,.056+i*.025);
-        strip(.009,.036,.014,steel,side*.016,.097,.176);
-        pad(.006,.038,.118,trim,side*.046,0,-.243);
-      }
-      pad(.046,.035,.029,steel,0,.095,-.136);
-      add(new THREE.CylinderGeometry(.017,.017,.16,12),steel,0,.024,.294,Math.PI/2);
-      add(new THREE.CylinderGeometry(.023,.023,.055,12),trim,0,.024,.352,Math.PI/2);
-    }));
+    g.userData.muzzle=g.position.z+mesh.geometry.userData.muzzle*scale;
   } else {
     const model = def?.model || 'ar';
     const length = { pistol:.126, smg:.343, lmg:.622, shotgun:.565, sniper:.76, marksman:.68 }[model] || .5;
@@ -177,7 +170,6 @@ function buildSoldierWeaponMesh(ref) {
       else pad(.061,.197,.085,black,0,-.092,.071,-.18);
     }));
   }
-  if (key === 'ak47') g.userData.muzzle = g.position.z + .955;
   g.userData.compact = def?.model === 'pistol' || def?.model === 'tomahawk';
   g.userData.weaponKey = key;
   return g;
@@ -275,8 +267,9 @@ function soldierSection(key, build, fabric) {
       geo.computeVertexNormals();
       add(geo,color,0,0,0);
     }
-    build(pad, oval, strip, profile, add);
+    const metadata = build(pad, oval, strip, profile, add);
     const geometry = new THREE.BufferGeometry();
+    if (metadata) Object.assign(geometry.userData,metadata);
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
     geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
     geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
