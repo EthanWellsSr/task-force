@@ -5118,8 +5118,8 @@ function refreshStreakTag() {
   if (commsJammed(player)) parts.push('⚠ COMMS JAMMED');
   const b = player._bankedStreaks;
   if (b.length) {
-    let txt = '▲ ' + b[player._streakSel].name + ' — [G]';
-    if (b.length > 1) txt += '  ' + (player._streakSel + 1) + '/' + b.length + ' [3]';
+    let txt = '▲ ' + b[player._streakSel].name + ' — [' + UI.bindLabel('deployStreak') + ']';
+    if (b.length > 1) txt += '  ' + (player._streakSel + 1) + '/' + b.length + ' [' + UI.bindLabel('cycleStreak') + ']';
     parts.push(txt);
   }
   UI.setStreakTag(parts.length ? parts.join('   ') : null);
@@ -5129,7 +5129,7 @@ function bankKillstreak(ks, announce = true) {
   player._bankedStreaks.push(ks);
   player._streakSel = player._bankedStreaks.length - 1; // select the newest
   if (announce) {
-    UI.showStreakBanner(ks.name + ' READY — PRESS [G]');
+    UI.showStreakBanner(ks.name + ' READY — PRESS [' + UI.bindLabel('deployStreak') + ']');
     AudioSys.streakReady();
   }
   refreshStreakTag();
@@ -5137,6 +5137,18 @@ function bankKillstreak(ks, announce = true) {
 
 function earnKillstreak(ks) {
   bankKillstreak(ks);
+}
+
+// The cheapest equipped streak this life has not earned yet.
+function nextKillstreak() {
+  if (isGunGameMode()) return null;
+  let next = null;
+  for (const id of player.equippedStreakIds || []) {
+    const ks = KILLSTREAKS[id];
+    if (!ks || ks.special || player._streakAwarded.has(id)) continue;
+    if (!next || effKills(ks) < effKills(next)) next = ks;
+  }
+  return next;
 }
 
 function cycleKillstreak() {
@@ -5183,6 +5195,7 @@ function addWeaponCategoryXpForKill(weaponName, headshot) {
 }
 
 function registerKill(killer, victim, weaponName, headshot) {
+  const xpBefore = Profile.MatchXP.total;
   if (killer && killer.team !== victim.team) {
     // #16d: everyone who damaged the victim this engagement (within the
     // window) other than the killer gets an assist; the player gets a ping
@@ -5199,7 +5212,8 @@ function registerKill(killer, victim, weaponName, headshot) {
       victim.recentDamagers.length = 0; // engagement's over
     }
     addModeKillScore(killer, victim, weaponName);
-    UI.killfeed(killer.name, killer.team, victim.name, victim.team, weaponName, headshot);
+    UI.killfeed(killer.name, killer.team, victim.name, victim.team, weaponName, headshot,
+      killer.isPlayer || victim.isPlayer);
     if (killer.isPlayer) {
       AudioSys.hit(true);
       // P4/P5: XP + lifetime stats by kill source. Nuke kills award nothing
@@ -5260,6 +5274,7 @@ function registerKill(killer, victim, weaponName, headshot) {
       }
     }
   }
+  UI.showXp(Profile.MatchXP.total - xpBefore);
   UI.updateScores(G.mode, G.scores, G.timeLeft, G.combatants);
   // (endMatch is a no-op during the nuke cinematic, so the killstreak
   // nuke's mass kill can't trip the score limit mid-scene)
@@ -7217,7 +7232,10 @@ function loop() {
       const spreadPx = Math.tan(currentSpread() + 0.004) /
         Math.tan(THREE.MathUtils.degToRad(G.camera.fov / 2)) * (window.innerHeight / 2);
       UI.crosshairSpread(6 + spreadPx, player.adsAmt < 0.5 && !player.sprinting);
-      document.getElementById('reloadHint').classList.toggle('hidden', player.reloadT <= 0);
+      UI.updateReload(player, curW());
+      UI.setProtected(player.spawnProtectT > 0);
+      const next = nextKillstreak();
+      UI.updateNextStreak(next && next.name, player._streakKills, next && effKills(next));
       document.getElementById('sprintBar').style.width =
         (player.perks.has('marathon') ? 100 : player.stamina * 100) + '%';
     }

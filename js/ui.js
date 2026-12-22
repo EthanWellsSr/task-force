@@ -388,7 +388,7 @@ const UI = {
       this.saveSettings();
       this.renderKeybinds();
       this.renderControlHints();
-      this._hudCache.lethalKey = this._hudCache.tacKey = null;
+      this._hudCache.lethalKey = this._hudCache.tacKey = this._hudCache.reload = null;
       this.$('keybindStatus').textContent = 'Default keys restored.';
     };
     // same settings, reachable mid-match from the pause menu
@@ -502,7 +502,7 @@ const UI = {
     this.saveSettings();
     this.renderKeybinds();
     this.renderControlHints();
-    this._hudCache.lethalKey = this._hudCache.tacKey = null;
+    this._hudCache.lethalKey = this._hudCache.tacKey = this._hudCache.reload = null;
     const row = other && KEYBIND_ACTIONS.find(r => r[0] === other);
     return row ? row[1] : '';
   },
@@ -1063,10 +1063,10 @@ const UI = {
     return team === 'tf' || team === 'sp' ? team : 'ffa';
   },
 
-  killfeed(killerName, killerTeam, victimName, victimTeam, weaponName, headshot) {
+  killfeed(killerName, killerTeam, victimName, victimTeam, weaponName, headshot, mine) {
     const feed = this.$('killfeed');
     const div = document.createElement('div');
-    div.className = 'kf-entry';
+    div.className = 'kf-entry' + (mine ? ' mine' : '');
     div.innerHTML = `<span class="kf-${this.teamClass(killerTeam)}">${killerName}</span>
       <span class="kf-weap"> [${weaponName}${headshot ? ' <span class="kf-hs">&#9678;</span>' : ''}] </span>
       <span class="kf-${this.teamClass(victimTeam)}">${victimName}</span>`;
@@ -1126,6 +1126,62 @@ const UI = {
       el.textContent = zoomTxt;
       el.classList.toggle('hidden', !zoomTxt);
     }
+  },
+
+  // Reload progress, or a prompt when the magazine needs attention.
+  updateReload(p, state) {
+    const reloading = p.reloadT > 0;
+    const low = state.mag <= Math.max(1, Math.floor(state.def.mag * 0.2)) && state.mag < state.def.mag;
+    const mode = reloading ? 'RELOADING' : state.def.perShotReload || state.bottomless ? '' :
+      !state.mag && !state.reserve ? 'NO AMMO' : !state.reserve ? '' :
+      !state.mag || low ? '[' + this.bindLabel('reload') + ']  RELOAD' : '';
+    const c = this._hudCache;
+    if (c.reload !== mode) {
+      c.reload = mode;
+      const el = this.$('reloadHint');
+      el.classList.toggle('hidden', !mode);
+      el.classList.toggle('active', reloading);
+      el.classList.toggle('empty', !reloading && !state.mag);
+      this.$('reloadText').textContent = mode;
+    }
+    if (reloading && p.reloadDuration)
+      this.$('reloadBar').style.transform = 'scaleX(' + (1 - p.reloadT / p.reloadDuration).toFixed(3) + ')';
+  },
+
+  // Kills toward the next unearned streak on this life (null hides it).
+  updateNextStreak(name, kills, needed) {
+    const c = this._hudCache, key = name && name + kills + '/' + needed;
+    if (c.nextStreak === key) return;
+    c.nextStreak = key;
+    const el = this.$('nextStreak');
+    el.classList.toggle('hidden', !name);
+    if (!name) return;
+    this.$('nextStreakName').textContent = name;
+    this.$('nextStreakCount').textContent = kills + '/' + needed;
+    this.$('nextStreakPips').replaceChildren(...Array.from({ length: needed }, (_, i) => {
+      const pip = document.createElement('i');
+      if (i < kills) pip.className = 'on';
+      return pip;
+    }));
+  },
+
+  setProtected(on) {
+    if (this._hudCache.shield === on) return;
+    this._hudCache.shield = on;
+    this.$('vitals').classList.toggle('shielded', on);
+  },
+
+  // XP earned in quick succession adds up in one popup beside the crosshair.
+  showXp(xp) {
+    if (!xp) return;
+    const el = this.$('xpPop');
+    this._xpSum = (el.classList.contains('hidden') ? 0 : this._xpSum) + xp;
+    el.textContent = '+' + this._xpSum;
+    el.classList.remove('hidden', 'bump');
+    void el.offsetWidth; // restart the bump for each award
+    el.classList.add('bump');
+    clearTimeout(this._xpT);
+    this._xpT = setTimeout(() => el.classList.add('hidden'), 1400);
   },
 
   updateFragDanger(info) {
@@ -1222,8 +1278,14 @@ const UI = {
       tf = scores[teams[0]] || 0;
       sp = scores[teams[1]] || 0;
     }
-    if (c.tf !== tf) { c.tf = tf; this.$('scoreTF').textContent = tf; }
-    if (c.sp !== sp) { c.sp = sp; this.$('scoreSP').textContent = sp; }
+    const goal = mode && mode.scoreSource === 'gunLadder' ? GUN_LADDER.length : this.settings.scoreLimit;
+    for (const [key, id, value] of [['tf', 'scoreTF', tf], ['sp', 'scoreSP', sp]]) {
+      if (c[key] === value && c.goal === goal) continue;
+      c[key] = value;
+      this.$(id).textContent = value;
+      this.$(id).parentElement.style.setProperty('--won', Math.min(100, 100 * value / goal) + '%');
+    }
+    c.goal = goal;
     let timer;
     if (!isFinite(timeLeft)) {
       timer = '∞';
@@ -1231,7 +1293,7 @@ const UI = {
       const m = Math.floor(Math.max(0, timeLeft) / 60), s = Math.floor(Math.max(0, timeLeft) % 60);
       timer = m + ':' + String(s).padStart(2, '0');
     }
-    if (c.timer !== timer) { c.timer = timer; this.$('matchTimer').textContent = timer; }
+    if (c.timer !== timer) { c.timer = timer; this.$('matchTimer').textContent = timer; this.$('matchTimer').classList.toggle('final', timeLeft <= 30); }
   },
 
   showHitmarker(kill) {
@@ -1328,6 +1390,9 @@ const UI = {
     el.textContent = text;
     el.classList.remove('hidden');
     el.classList.toggle('streak', streak);
+    el.classList.remove('pop');
+    void el.offsetWidth;
+    el.classList.add('pop');
     clearTimeout(this._kmT);
     this._kmT = setTimeout(() => { el.classList.add('hidden'); el.classList.remove('streak'); }, 2000);
   },

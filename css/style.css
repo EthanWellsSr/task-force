@@ -97,6 +97,7 @@ h1,h2 { font-weight:800; letter-spacing:2px; }
 }
 @media (prefers-reduced-motion:reduce) {
   .map-card, .map-art { transition:none; }
+  .bump, .pop { animation:none; }
 }
 .tsartaverns-art { background-image:url("../assets/tsartaverns.webp"); }
 .breachworks-art { background-image:url("../assets/breachworks.webp"); }
@@ -409,12 +410,16 @@ label { display:block; font-size:10px; letter-spacing:2px; color:#b7c1c9; margin
 }
 .team-score {
   display:flex; align-items:center; gap:14px; padding:5px 24px;
-  background:linear-gradient(to right,#0c151ed9,#0c151ef7); border-bottom:3px solid currentColor;
-  font-size:21px; font-weight:800;
+  background:linear-gradient(to right,#0c151ed9,#0c151ef7); box-shadow:inset 0 -3px #ffffff24;
+  position:relative; font-size:21px; font-weight:800;
 }
 .team-score .tname { font-size:10px; letter-spacing:1.5px; color:white; white-space:nowrap; }
 .team-score.tf { color:#67caff; justify-content:flex-end; }
 .team-score.sp { color:#ff806b; }
+.team-score::after { content:""; position:absolute; bottom:0; width:var(--won,0%); height:3px; background:currentColor; }
+.team-score.tf::after { right:0; }
+.team-score.sp::after { left:0; }
+#matchTimer.final { color:#ff8a76; }
 #matchTimer { display:grid; place-items:center; font-size:18px; font-weight:800; background:#070c11ed; }
 #objText {
   position:absolute; top:54px; left:50%; transform:translateX(-50%); padding:4px 16px;
@@ -426,6 +431,7 @@ label { display:block; font-size:10px; letter-spacing:2px; color:#b7c1c9; margin
   font-size:11px; margin-bottom:4px; padding:4px 8px; background:rgba(7,14,22,.8);
   letter-spacing:.5px; transition:opacity .5s;
 }
+.kf-entry.mine { background:#2b1c12e6; box-shadow:inset -3px 0 #ff863d; }
 .kf-entry .kf-tf { color:#67caff; font-weight:700; }
 .kf-entry .kf-sp { color:#ff806b; font-weight:700; }
 .kf-entry .kf-ffa { color:#ff863d; font-weight:700; }
@@ -435,15 +441,23 @@ label { display:block; font-size:10px; letter-spacing:2px; color:#b7c1c9; margin
   position:absolute; top:14px; left:16px; border:1px solid rgba(255,255,255,.2);
   background:rgba(10,12,8,.7);
 }
+#streaks { position:absolute; top:172px; left:16px; width:152px; }
+#nextStreak {
+  display:grid; grid-template-columns:1fr auto; gap:6px; padding:7px 9px; background:#08111bc4;
+  font-size:10px; font-weight:700; letter-spacing:.6px; color:#d8e0e6;
+}
+#nextStreakCount { font-variant-numeric:tabular-nums; color:#ffaf72; }
+#nextStreakPips { grid-column:1/-1; display:flex; gap:2px; }
+#nextStreakPips i { flex:1; height:4px; background:#ffffff30; }
+#nextStreakPips .on { background:#ff863d; }
 #streakTag {
-  position:absolute; top:170px; left:16px; width:152px; text-align:center;
-  font-size:10px; font-weight:700; letter-spacing:2px;
-  color:#ff863d; text-shadow:0 1px 3px #000;
+  margin-top:4px; padding:7px 9px; background:#ff863d; color:#180f08;
+  font-size:10px; font-weight:800; letter-spacing:.6px; line-height:1.4;
 }
 #streakBanner {
   position:absolute; top:84px; left:50%; transform:translateX(-50%);
-  font-size:17px; font-weight:800; letter-spacing:4px; color:#ff863d;
-  text-shadow:0 0 14px rgba(255,134,61,.55), 0 1px 3px #000;
+  padding:8px 40px; white-space:nowrap; font-size:15px; font-weight:800; letter-spacing:2px; color:#ffa068;
+  background:linear-gradient(90deg,transparent,#090e14e0 18% 82%,transparent);
 }
 #daringBanner {
   position:absolute; top:150px; left:50%; transform:translateX(-50%);
@@ -507,6 +521,7 @@ label { display:block; font-size:10px; letter-spacing:2px; color:#b7c1c9; margin
   background:linear-gradient(90deg,#08111bc9 50%,transparent); font-size:21px; font-weight:bold;
 }
 #healthValue::before { content:"+"; margin-right:6px; color:#80e7c4; }
+#vitals.shielded #healthValue::after { content:"SPAWN SHIELD"; margin-left:10px; font-size:10px; letter-spacing:1px; color:#8fdcff; }
 #healthWrap, #sprintWrap { width:170px; background:#ffffff33; margin-top:6px; }
 #healthWrap { height:7px; mask-image:repeating-linear-gradient(90deg,black 0 32px,transparent 32px 34px); }
 #healthBar { height:100%; transition:width .15s, background .15s; }
@@ -516,7 +531,7 @@ label { display:block; font-size:10px; letter-spacing:2px; color:#b7c1c9; margin
   .team-score .tname { display:none; }
   #killfeed { top:85px; max-width:42vw; }
   #minimap { width:20vw; height:20vw; }
-  #streakTag { top:calc(20vw + 20px); width:20vw; }
+  #streaks { top:calc(20vw + 20px); width:max(20vw,96px); }
 }
 @media(max-width:540px) {
   #scorebar, #objText { left:63%; }
@@ -524,9 +539,21 @@ label { display:block; font-size:10px; letter-spacing:2px; color:#b7c1c9; margin
   #healthWrap, #sprintWrap { width:102px; }
 }
 #reloadHint {
-  position:absolute; left:50%; top:58%; transform:translateX(-50%);
-  font-size:13px; letter-spacing:3px; color:#ff863d; text-shadow:0 1px 3px #000;
+  position:absolute; left:50%; top:57%; width:130px; transform:translateX(-50%); text-align:center;
+  font-size:12px; font-weight:800; letter-spacing:2px; color:#ffbd8f; text-shadow:0 1px 3px #000; white-space:pre;
 }
+#reloadHint.empty { color:#ff8a76; }
+#reloadHint > div { height:4px; margin-top:7px; background:#0009; visibility:hidden; }
+#reloadHint.active > div { visibility:visible; }
+#reloadBar { height:100%; background:#ff863d; transform:scaleX(0); transform-origin:left; }
+#xpPop {
+  position:absolute; left:calc(50% + 46px); top:calc(50% - 34px); color:#ffd27a;
+  font-size:20px; font-weight:800; font-variant-numeric:tabular-nums; text-shadow:0 1px 4px #000;
+}
+.bump { animation:bump .18s ease-out; }
+.pop { animation:pop .16s ease-out; }
+@keyframes bump { from { transform:scale(1.5); } }
+@keyframes pop { from { opacity:0; transform:translate(-50%,8px); } }
 #fragDanger {
   position:absolute; left:50%; top:61%; transform:translate(-50%, -50%);
   display:flex; flex-direction:column; align-items:center; gap:3px;
