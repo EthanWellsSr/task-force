@@ -64,5 +64,87 @@ const Aftermath = (() => {
     };
   }
 
-  return {collapse};
+  // Seed panels from actual wall and roof vertices, including merged scenery.
+  // An independent random stream keeps the debris out of gameplay RNG.
+  function fragments(roots,origin,height,parent) {
+    let seed=7129;
+    const random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
+    const shards=[];
+    const point=new THREE.Vector3(), matrix=new THREE.Matrix4();
+    const tint=new THREE.Color();
+    for(const root of roots) {
+      root.updateMatrixWorld(true);
+      root.traverseVisible(m=>{
+        if (!m.isMesh || !m.material?.color || m.material.transparent) return;
+        const {position,color}=m.geometry.attributes;
+        if (!position) return;
+        const instances=m.isInstancedMesh;
+        const count=instances?m.count:position.count;
+        for(let i=0;i<count;i+=instances?1:24) {
+          if (random()<(instances ? .76 : .22)) continue;
+          point.fromBufferAttribute(position,instances?0:i);
+          tint.copy(m.material.color);
+          if(instances) {
+            m.getMatrixAt(i,matrix);
+            point.applyMatrix4(matrix);
+            if(m.instanceColor) m.getColorAt(i,tint);
+          } else if(color) tint.fromBufferAttribute(color,i);
+          point.applyMatrix4(m.matrixWorld);
+          const dx=point.x-origin.x,dz=point.z-origin.z;
+          const distance=Math.hypot(dx,dz);
+          if(point.y<1.2 || distance>height*.64 || distance<.1) continue;
+          const size=.22+random()*Math.min(2.4,point.y*.3);
+          const yaw=Math.atan2(dx,dz)+(random()-.5)*.85;
+          const speed=(5+random()*17)*(1.-distance/height);
+          const up=2+random()*11;
+          shards.push({start:distance/height,age:null,position:point.clone(),
+            vx:Math.sin(yaw)*speed,vz:Math.cos(yaw)*speed,up,
+            width:size,length:size*(.45+random()),spin:random()*7-3.5,
+            land:(up+Math.sqrt(up*up+19.62*(point.y-.22)))/9.81,
+            tint:tint.clone().multiplyScalar(.37+.39*random())});
+        }
+      });
+    }
+    // Bound the work on the detailed indoor maps without favoring early rooms.
+    for(let i=shards.length-1;i>0;i--) {
+      const j=Math.floor(random()*(i+1));
+      [shards[i],shards[j]]=[shards[j],shards[i]];
+    }
+    shards.length=Math.min(shards.length,960);
+    shards.sort((a,b)=>a.start-b.start);
+    const batch=new THREE.InstancedMesh(new THREE.BoxGeometry(),new THREE.MeshLambertMaterial(),shards.length);
+    batch.name='falling-panels';
+    batch.frustumCulled=false;
+    batch.count=0;
+    batch.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    shards.forEach((s,i)=>batch.setColorAt(i,s.tint));
+    parent.add(batch);
+    const pose=new THREE.Object3D();
+    return (age,front)=>{
+      let dirty=false;
+      for(let i=0;i<shards.length;i++) {
+        const s=shards[i];
+        if(s.start>front) break;
+        if(s.done) continue;
+        if(s.age===null) s.age=age;
+        const t=Math.min(age-s.age,s.land);
+        const travel=(1-Math.exp(-.85*t))/.85;
+        pose.position.copy(s.position);
+        pose.position.x+=s.vx*travel;
+        pose.position.z+=s.vz*travel;
+        pose.position.y+=s.up*t-4.905*t*t;
+        pose.scale.set(s.width,.11,s.length);
+        const settle=1-THREE.MathUtils.smoothstep(t,s.land-.32,s.land);
+        pose.rotation.set(s.spin*t*settle,travel*s.spin,t*settle*3.);
+        pose.updateMatrix();
+        batch.setMatrixAt(i,pose.matrix);
+        batch.count=Math.max(batch.count,i+1);
+        dirty=true;
+        s.done=t>=s.land;
+      }
+      if(dirty) batch.instanceMatrix.needsUpdate=true;
+    };
+  }
+
+  return {collapse,fragments};
 })();

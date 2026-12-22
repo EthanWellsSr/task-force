@@ -3734,6 +3734,7 @@ function nukeImpact(x, z) {
   if (c.diorama.name.endsWith('-district')) structures.push(c.diorama);
   c.restoreStructures=Aftermath.collapse(structures,cloud.group,
     c.surface.material.uniforms.front,c.cloudHeight);
+  c.updateShards=Aftermath.fragments(structures,cloud.group.position,c.cloudHeight,c.diorama);
   for (let i = 0; i < 12; i++) { // burning ground around the zero point
     const a = Math.random() * Math.PI * 2, r = 2 + Math.random() * c.B * 0.45;
     _burnAt.set(x + Math.sin(a) * r, 0.6, z + Math.cos(a) * r);
@@ -3865,6 +3866,7 @@ function updateNukeCine(dt) {
     const s = cloudGrowth(c.impactT);
     c.cloud.group.scale.set(s, s, s);
     const front=s*(.15+.64*(1-Math.exp(-c.impactT*.65)));
+    c.updateShards(c.impactT,front);
     c.surface.material.uniforms.front.value=front;
     c.surface.material.uniforms.age.value=c.impactT;
     c.cloud.volume.material.uniforms.age.value = c.impactT;
