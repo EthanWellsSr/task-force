@@ -1,0 +1,97 @@
+// Integrate a moving density field in cloud-local coordinates. A shared
+// two-channel tile packs adjacent slices of 3D noise for WebGL 1.
+const Plume = (() => {
+  let tile;
+  function noiseTile() {
+    if (tile) return tile;
+    const pixels = new Uint8Array(256*256*4);
+    let seed = 913;
+    for (let i=0; i<pixels.length; i+=4) {
+      seed = Math.imul(seed,1664525)+1013904223;
+      pixels[i] = seed >>> 24;
+      pixels[i+3] = 255;
+    }
+    for (let y=0;y<256;y++) for (let x=0;x<256;x++)
+      pixels[4*(y*256+x)+1] = pixels[4*(((y+17)%256)*256+(x+37)%256)];
+    tile = new THREE.DataTexture(pixels,256,256,THREE.RGBAFormat);
+    tile.wrapS = tile.wrapT = THREE.RepeatWrapping;
+    tile.minFilter = tile.magFilter = THREE.LinearFilter;
+    tile.needsUpdate = true;
+    return tile;
+  }
+
+  const noise = `
+    uniform sampler2D field;
+    uniform float age;
+    float noise3(vec3 p) {
+      vec3 i=floor(p), f=fract(p);
+      f=f*f*(3.-2.*f);
+      vec2 pair=texture2D(field,(i.xy+vec2(37.,17.)*i.z+f.xy+.5)/256.).rg;
+      return mix(pair.r,pair.g,f.z);
+    }
+    float billow(vec3 p) {
+      return noise3(p)*.53 + noise3(p*2.09)*.27 +
+             noise3(p*4.19)*.14 + noise3(p*8.35)*.06;
+    }`;
+
+  function build(height) {
+    const uniforms = { field:{value:noiseTile()}, age:{value:0} };
+    const material = new THREE.ShaderMaterial({
+      uniforms, transparent:true, depthWrite:false,
+      vertexShader:`
+        varying vec3 entry, ray;
+        void main() {
+          entry=position;
+          vec4 view=modelViewMatrix*vec4(position,1.);
+          ray=view.xyz*mat3(modelViewMatrix);
+          gl_Position=projectionMatrix*view;
+        }`,
+      fragmentShader:noise+`
+        varying vec3 entry, ray;
+        void main() {
+          vec3 dir=normalize(ray);
+          vec3 bound=vec3(.72,.71,.72);
+          vec3 exitT=(sign(dir)*bound+vec3(0.,.71,0.)-entry)/(dir+1e-6);
+          float stepLen=min(exitT.x,min(exitT.y,exitT.z))/48.;
+          float jitter=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))));
+          vec3 p=entry+dir*stepLen*jitter;
+          float cool=smoothstep(.5,9.,age);
+          float roll=log(1.+age);
+          vec4 accum=vec4(0.);
+          for(int i=0;i<48;i++) {
+            vec3 q=p;
+            p+=dir*stepLen;
+            q.x-=q.y*q.y*age*.009;
+            float r=length(q.xz);
+            float cap=length(vec2(r*.65,(q.y-.91)))-.296;
+            float curl=length(vec2(r-.325,q.y-.824))-.163;
+            float stem=r-.103-.068*q.y-.125*exp(-q.y*14.);
+            float d=min(min(cap,curl),max(stem,q.y-.86));
+            if(d>.14) continue;
+            vec3 flow=q*8.;
+            flow.y-=roll*1.28;
+            flow.xz*=1.+.095*sin(9.*q.y-roll*2.);
+            float n=billow(flow);
+            float density=clamp((.025-d+(n-.5)*.36)*11.,0.,1.);
+            if(density<=.001) continue;
+            float a=1.-exp(-density*stepLen*28.);
+            float sun=clamp(.38+q.x*.42+(q.y-.76)*.85+(n-.5)*1.7,0.,1.);
+            vec3 ash=mix(vec3(.10,.083,.078),vec3(.71,.65,.58),sun);
+            float heat=clamp(1.22-abs(q.y-.66)*2.25-cool*1.38+(n-.5)*2.7,0.,1.);
+            heat+=max(0.,1.-q.y*4.)*exp(-age*.32);
+            vec3 fire=vec3(1.5,.43,.07)*heat+vec3(.33,.59,.62)*pow(heat,5.);
+            vec3 color=ash*(1.-.65*heat)+fire;
+            accum.rgb+=(1.-accum.a)*a*color;
+            accum.a+=(1.-accum.a)*a;
+            if(accum.a>.986) break;
+          }
+          if(accum.a<.005) discard;
+          gl_FragColor=vec4(accum.rgb/accum.a,accum.a);
+        }`,
+    });
+    const volume = new THREE.Mesh(new THREE.BoxGeometry(1.44,1.42,1.44).translate(0,.71,0),material);
+    volume.scale.setScalar(height);
+    return volume;
+  }
+  return {build};
+})();

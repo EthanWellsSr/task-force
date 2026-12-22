@@ -2982,89 +2982,8 @@ function buildNukeBomb() {
 function buildMushroomCloud(B, sceneHeight = B * 5) {
   const H = sceneHeight;
   const g = new THREE.Group();
-  const smokeMaterials = new Map();
-  const fireMaterials = [];
-  const smokeMat = color => {
-    if (!smokeMaterials.has(color))
-      smokeMaterials.set(color, new THREE.MeshLambertMaterial({ color }));
-    return smokeMaterials.get(color);
-  };
-  const puff = (r, x, y, z, color, material = null) => {
-    const m = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 8),
-      material || smokeMat(color));
-    m.position.set(x, y, z);
-    g.add(m);
-    return m;
-  };
-
-  const fireMat = (color, opacity = 1) => {
-    const material = new THREE.MeshBasicMaterial({
-      color, transparent: true, opacity, depthWrite: false, depthTest: false,
-    });
-    fireMaterials.push(material);
-    return material;
-  };
-  const FIRE_WHITE = 0xfff0b0, FIRE_YELLOW = 0xffc142,
-        FIRE_ORANGE = 0xff6a18, FIRE_RED = 0xb82d13;
-  const DUST = 0x6d5142, ASH = 0x655d58, SMOKE = 0x474441, DARK = 0x302f2f;
-
-  // Incandescent ground fireball: a white-hot core, orange shell, and ragged
-  // red edge remain visible beneath the rising column.
-  puff(H * 0.045, 0, H * 0.09, 0, FIRE_WHITE, fireMat(FIRE_WHITE));
-  puff(H * 0.075, 0, H * 0.12, 0, FIRE_ORANGE, fireMat(FIRE_ORANGE, 0.94));
-  for (let i = 0; i < 10; i++) {
-    const a = i / 10 * Math.PI * 2;
-    puff(H * 0.035, Math.sin(a) * H * 0.065, H * (0.10 + (i % 3) * 0.018),
-      Math.cos(a) * H * 0.065, FIRE_RED, fireMat(i % 2 ? FIRE_ORANGE : FIRE_RED, 0.9));
-  }
-
-  // Thick turbulent column, darker toward the cap.
-  puff(H * 0.10, 0, H * 0.08, 0, DUST);
-  puff(H * 0.12, H * 0.025, H * 0.28, -H * 0.018, DUST);
-  puff(H * 0.135, -H * 0.02, H * 0.42, H * 0.025, ASH);
-  puff(H * 0.15, H * 0.025, H * 0.56, 0, SMOKE);
-  puff(H * 0.17, -H * 0.02, H * 0.69, 0, DARK);
-
-  // The exposed, white-hot nuclear fireball stays broader than the column,
-  // with orange lobes breaking through the smoke beneath the cap.
-  puff(H * 0.22, 0, H * 0.57, 0, FIRE_ORANGE,
-    fireMat(FIRE_ORANGE, 0.9));
-  puff(H * 0.14, -H * 0.015, H * 0.56, H * 0.015, FIRE_WHITE,
-    fireMat(FIRE_WHITE, 0.98));
-  for (let i = 0; i < 10; i++) {
-    const a = i / 10 * Math.PI * 2;
-    puff(H * 0.105, Math.sin(a) * H * 0.19, H * (0.58 + (i % 2) * 0.045),
-      Math.cos(a) * H * 0.19, FIRE_ORANGE,
-      fireMat(i % 3 ? FIRE_ORANGE : FIRE_YELLOW, 0.88));
-  }
-
-  // Rolling ground dust and the bright firelit underside of the mushroom.
-  for (let i = 0; i < 12; i++) {
-    const a = i / 12 * Math.PI * 2;
-    puff(H * 0.04, Math.sin(a) * H * 0.065, H * 0.04,
-      Math.cos(a) * H * 0.065, i % 2 ? DUST : ASH);
-  }
-  for (let i = 0; i < 12; i++) {
-    const a = i / 12 * Math.PI * 2;
-    puff(H * 0.16, Math.sin(a) * H * 0.29, H * 0.72,
-      Math.cos(a) * H * 0.29, FIRE_ORANGE,
-      fireMat(i % 3 ? FIRE_ORANGE : FIRE_YELLOW, 0.82));
-  }
-
-  // Vast dark cap with an irregular rolling edge and rising crown. At full
-  // scale its diameter is roughly the blast height, not a narrow smoke bulb.
-  puff(H * 0.36, 0, H * 0.92, 0, DARK);
-  for (let i = 0; i < 14; i++) {
-    const a = i / 14 * Math.PI * 2;
-    puff(H * (0.17 + (i % 3) * 0.015), Math.sin(a) * H * 0.37,
-      H * (0.79 + (i % 2) * 0.035), Math.cos(a) * H * 0.37,
-      i % 3 ? SMOKE : ASH);
-  }
-  for (let i = 0; i < 9; i++) {
-    const a = (i + 0.5) / 9 * Math.PI * 2;
-    puff(H * 0.15, Math.sin(a) * H * 0.24, H * 1.08,
-      Math.cos(a) * H * 0.24, i % 2 ? DARK : SMOKE);
-  }
+  const volume = Plume.build(H);
+  g.add(volume);
 
   // Expanding white-orange pressure ring at the water/deck plane.
   const shockMaterial = new THREE.MeshBasicMaterial({
@@ -3080,7 +2999,7 @@ function buildMushroomCloud(B, sceneHeight = B * 5) {
   const light = new THREE.PointLight(0xff6b20, 22, H * 4);
   light.position.y = H * 0.23;
   g.add(light);
-  return { group: g, light, fireMaterials, shockwave, shockMaterial };
+  return { group: g, light, volume, shockwave, shockMaterial };
 }
 
 // Tsar Taverns-only desert dressing for the nuke pull-back: scattered saguaro
@@ -3862,14 +3781,12 @@ function updateNukeCine(dt) {
     c.impactT += dt;
     const s = cloudGrowth(c.impactT);
     c.cloud.group.scale.set(s, s, s);
-    c.cloud.group.rotation.y += dt * 0.06;
-    const fireFade = Math.max(0.55, 1 - c.impactT / 9);
-    for (const material of c.cloud.fireMaterials) material.opacity = fireFade;
+    c.cloud.volume.material.uniforms.age.value = c.impactT;
     const shockGrowth = Math.min(1, c.impactT / 3.6);
     const shockScale = 0.18 + shockGrowth * 2.9;
     c.cloud.shockwave.scale.set(shockScale, shockScale, shockScale);
     c.cloud.shockMaterial.opacity = Math.max(0, 0.9 * (1 - c.impactT / 6.8));
-    c.cloud.light.intensity = Math.max(0, 22 * (1 - c.impactT / 9));
+    c.cloud.light.intensity = 8*Math.exp(-c.impactT*1.2) + 1.25*Math.exp(-c.impactT*.34);
     for (const b of G.bots) if (!b.alive) b.update(dt); // death anims play out
     if (c.impactT >= 10.5) {
       G.scene.fog.near = c.fogNear;
