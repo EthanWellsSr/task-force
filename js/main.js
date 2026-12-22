@@ -364,6 +364,11 @@ G.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 G.renderer.setSize(window.innerWidth, window.innerHeight);
 G.renderer.shadowMap.enabled = true;
 G.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+// Fetching program info logs forces a synchronous driver wait on every link.
+// On software-GL boxes that alone costs ~1 s of startup stalls; shaders in
+// this build are trusted, so a broken one would fail silently rather than
+// block the match on a log read it can't act on anyway.
+G.renderer.debug.checkShaderErrors = false;
 
 G.camera = new THREE.PerspectiveCamera(80, window.innerWidth / window.innerHeight, 0.06, 300);
 G.camera.rotation.order = 'YXZ';

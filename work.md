@@ -4,9 +4,6 @@ Scope rules I'm using: single-file or tight edits to existing modules, testable 
 opening index.html or running checks/*.cjs, no new toolchains or assets beyond what's
 in the repo. Easiest first:
 
-10. Startup hitch. Profiling shows the only main-thread long task is a one-time ~70ms
-    around deploy (map build/texture upload). Trace it and shave it; verify with
-    PerformanceObserver longtask entries during startMatch + deploy.
 11. Physics module extraction. _boxOverlap/_fitsAt/moveEntity sit at the top of js/main.js
     but are shared with bots.js; move them to a js/physics.js loaded before bots.js, and
     update checks/arenas.cjs, which currently evals them back out of main.js by marker.
@@ -36,6 +33,12 @@ in the repo. Easiest first:
    pad's vibrationActuator (brief dual-rumble) if one is present; no-op cleanly without a pad
    and stay silent in reduced-motion. Verify playEffect call counts against a stubbed
    actuator during an offline match run.
+20. Damage-direction HUD chevrons. When hit by an enemy outside your view, arc a
+   red wedge toward the attacker's last known position; combat.js keeps a
+   recentDamagers ledger but no positions — record the attacker's pos at hit time
+   and render fading edge wedges in ui.js that clear on respawn. Verify with a
+   Playwright run that gets shot from behind: wedge appears, points rearward, and
+   is gone after the next spawn.
 
 Notes on my odds: items 3, 4, 7 are solid fits for me — mostly reading code,
 small targeted edits, verifiable in place. Items 2, 6, 8, 9 need more taste but are doable.

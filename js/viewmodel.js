@@ -181,6 +181,37 @@ function finishGrain(molded) {
   return texture;
 }
 
+// One-time shader prewarm for the gun viewmodel's phong program shapes: plain
+// furniture (grain map only), molded parts (map + bump), and tinted parts
+// (map + vertex colors — most real furniture is vertex-colored, so this shape
+// links at deploy otherwise). Deploy builds the first real viewmodel, and
+// linking those programs on its first rendered frame stalls ~1 s on software
+// GL; warming them during the spawn screen — where warmViewPrograms is
+// scheduled from matchflow.js — makes the first playing frame cheap. Colors/
+// shininess are uniforms, not shader defines, so any real part color lands on
+// these same cached programs.
+let _vmWarm = null;
+function vmWarmGroup() {
+  if (_vmWarm) return _vmWarm;
+  const g = new THREE.Group();
+  const geo = new THREE.BoxGeometry(.02, .02, .02);
+  // USE_COLOR shapes need a color attribute on the geometry to match real parts
+  geo.setAttribute('color', new THREE.BufferAttribute(
+    new Float32Array(geo.attributes.position.count * 3).fill(1), 3));
+  const plain = new THREE.MeshPhongMaterial({ map: finishGrain(false), specular: 0x42464c, shininess: 48 });
+  const molded = new THREE.MeshPhongMaterial({ map: finishGrain(true), bumpMap: finishGrain(true), bumpScale: .0006, specular: 0x1c1d19, shininess: 15 });
+  const tinted = new THREE.MeshPhongMaterial({ map: finishGrain(false), vertexColors: true });
+  g.add(new THREE.Mesh(geo, plain), new THREE.Mesh(geo, molded), new THREE.Mesh(geo, tinted));
+  _vmWarm = g;
+  return g;
+}
+function warmViewPrograms(scene, renderer, camera) {
+  const g = vmWarmGroup();
+  scene.add(g);
+  renderer.compile(scene, camera); // one pass: whole scene + both view shapes
+  scene.remove(g);
+}
+
 // Longitudinal figure and fine pores in the clear-coated wood furniture.
 function stockGrain() {
   if (weaponGrain.has('wood')) return weaponGrain.get('wood');

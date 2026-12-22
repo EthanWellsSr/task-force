@@ -172,6 +172,13 @@ function startMatch(mapId, modeId = 'tdm') {
   UI.renderSpawnScreen();
   UI.setRespawnCountdown(0);
   UI.show('spawnScreen');
+  // Warm up every shader program while the spawn screen is still up — the
+  // scene's own materials plus the phong shapes the gun viewmodel will link
+  // at deploy. On a software GL driver, linking all of this on first use
+  // blocks the first playing frame for ~2 s; one idle task here beats that
+  // freeze at Deploy. Skipped if the player (or a test) already deployed by
+  // the time it fires.
+  setTimeout(() => { if (G.state === 'spawn') warmViewPrograms(G.scene, G.renderer, G.camera); }, 0);
 }
 
 function deploy() {
