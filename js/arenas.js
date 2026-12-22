@@ -1453,7 +1453,7 @@ function buildTsarTaverns(scene, colliders) {
     const len = Math.hypot(x2 - x1, z2 - z1), yaw = -Math.atan2(z2 - z1, x2 - x1), road = u1 > 500 && u2 > 500;
     const g = new THREE.Group();
     g.position.set((x1 + x2) / 2, 0, (z1 + z2) / 2); g.rotation.y = yaw; scene.add(g);
-    p.turned(g.position.x, g.position.z, len + .12, .2, yaw, 12, road ? 1.1 : 0);
+    p.turned(g.position.x, g.position.z, len + .12, .2, yaw, 12);
     if (road) return;
     const face = new THREE.Mesh(mapBoxGeometry(0, 1.2, 0, len + .12, 2.4, .16), k.mat(BOARD));
     face.position.y = 1.2; face.castShadow = face.receiveShadow = true; g.add(face);
@@ -1524,7 +1524,7 @@ function buildTsarTaverns(scene, colliders) {
     plan.slab(-HX + .1, -HZ + .1, HX - .1, HZ - .1, F - .15, TRIM, hole, .02);
     box(0, TOP - .02, 0, HX * 2, .04, HZ * 2, TRIM, nsf);
     plan.stairs(3.3, 2.2, '-z', 7, F / 7, 1.45, STEP, 0, .53);
-    for (let i = 0; i < 7; i++) box(2.5, F / 7 * (i + 1) + .45, 2.2 - (i + .5) * .53, .1, .9, .53, 0x5a4632);
+    for (let i = 0; i < 7; i++) box(2.5, (F / 7 * (i + 1) + .9) / 2, 2.2 - (i + .5) * .53, .1, F / 7 * (i + 1) + .9, .53, INNER);
     box(2.5, F + .45, .35, .1, .9, 3.8, INNER); box(3.3, F + .45, 2.25, 1.6, .9, .1, INNER);
     kit.trim(kit.scene, add => {
       add(2.5, F + .92, .35, .18, .06, 3.9, 0x67452d);
@@ -1626,14 +1626,8 @@ function buildTsarTaverns(scene, colliders) {
   for (const sx of [-1, 1]) {
     bpart(sx * 1.28, 2.35, -0.4, 0.06, 0.85, 6.8, GLASS);
     bpart(sx * 1.28, 0.95, -0.4, 0.06, 0.35, 6.8, 0x1c1e22);
-    for (const zw of [-2.9, 2.9]) {
-      const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.3, 12), k.mat(0x1c1e22));
-      wheel.rotation.z = Math.PI / 2;
-      wheel.position.set(sx * 1.15, 0.5, zw);
-      wheel.castShadow = true;
-      busG.add(wheel);
-    }
   }
+  p.wheels(busG, [-2.9, 2.9].flatMap(z => [[-1.17, z], [1.17, z]]), .5, .32);
   k.trim(busG, add => {
     add(0, 1.21, 5.67, 1.18, .69, .045, gasket);
     for (let j = 0; j < 7; j++) add(0, .949 + j*.09, 5.7, 1.1, .026, .025, chrome);
@@ -1654,7 +1648,6 @@ function buildTsarTaverns(scene, colliders) {
       for (const y of [1.25,1.35,1.82]) add(side*1.26,y,0,.045,.061,8.39,gasket);
       add(side*1.26,1.68,3.6,.041,2.16,.9,gasket);
       for (const dz of [-.19,.19]) add(side*1.286,2.23,3.6+dz,.025,.935,.32,0x44505c);
-      for (const z of [-2.9,2.9]) add(side*1.31,.5,z,.04,.36,.36,chrome);
     }
   });
     busG.scale.set(.95, .95, .88); busG.position.z = -.6;
@@ -1686,27 +1679,32 @@ function buildTsarTaverns(scene, colliders) {
       add(TRUCKX+side*1.107,1.91,-1.5,.046,.067,6.597,gasket);
       add(TRUCKX+side*.4,1.84,-4.9,.046,2.58,.05,chrome);
       for (let i=0; i<12; i++) add(TRUCKX+side*1.1,1.89,-4.6+i*.56,.033,2.86,.043,chrome);
-      for (const z of [-3.9,-.5,3.8]) add(TRUCKX+side*1.16,.45,z,.04,.36,.36,chrome);
     }
   });
-  for (const sx of [-1, 1])
-    for (const zw of [-3.9, -0.5, 3.8]) {
-      const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.3, 12), k.mat(0x1c1e22));
-      wheel.rotation.z = Math.PI / 2;
-      wheel.position.set(TRUCKX + sx * 1.0, 0.45, zw);
-      wheel.castShadow = true;
-      scene.add(wheel);
-    }
+  p.wheels(scene, [-3.9, -.5, 3.8].flatMap(z => [[-1.02, z], [1.02, z]]), .45, .3);
 
   });
   p.car(p.x(490.9), p.z(244), 0, 0x9a4a3a); p.car(p.x(391.9), p.z(255.8), -1.1, 0xd8d5c8);
 
   // ---- yards
   const low = (u1, v1, u2, v2, h, t, color) => p.slant(u1, v1, u2, v2, h, t, color);
-  low(413.9, 110.8, 437.7, 103.4, 1.5, .5, HEDGE); low(443.5, 101.4, 447, 101.9, 2, .16, BOARD);
+  // clipped hedge: a solid core under uneven rounded clumps
+  const hedge = (u, v, len, h, t, yaw) => p.plot(u, v, yaw, kit => {
+    kit.blocker(0, h / 2, 0, len, h, t); kit.box(0, h / 2 - .06, 0, len - .2, h - .12, t * .74, HEDGE, ns);
+    const n = Math.round(len / .26), rows = Math.round(h / .26), clumps = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), kit.mat(HEDGE), (n + 1) * (rows + 1));
+    const pose = new THREE.Object3D();
+    for (let i = 0; i <= n; i++) for (let j = 0; j <= rows; j++) {
+      const q = (i * 7 + j * 5) % 9 / 9;
+      pose.position.set((i / n - .5) * (len - .1), .12 + j / rows * (h - .16), (q - .5) * .06);
+      pose.scale.set(.2 + q * .06, .2 + q * .05, t * (.52 + q * .06)); pose.updateMatrix();
+      clumps.setMatrixAt(i * (rows + 1) + j, pose.matrix);
+    }
+    clumps.castShadow = clumps.receiveShadow = true; kit.scene.add(clumps);
+  });
+  hedge(425.8, 107.1, 6.2, 1.5, .5, Math.atan2(7.4, 23.8)); low(443.5, 101.4, 447, 101.9, 2, .16, BOARD);
   low(377.9, 207.4, 389.5, 212.4, 1.1, .12, TRIM); low(384.5, 297.4, 391.5, 293.4, 1.1, .12, TRIM); low(411.5, 264.4, 417.9, 274.2, 1.1, .14, TRIM);
   p.turnedBox(p.x(407.1), p.z(118.4), 1.1, 2.1, 2.6, .24, 0xdad7cc); p.turnedBox(p.x(407.1), p.z(118.4), 1.3, .14, 2.8, .24, BOARD, 2.1);
-  p.turnedBox(p.x(455.2), p.z(303.4), 1.15, 1.15, 3.2, -.35, HEDGE);
+  hedge(455.2, 303.4, 3.2, 1.15, 1.15, Math.PI / 2 - .35);
   // open shelter across the foot of the south yard
   p.plot(420.8, 404.4, -.33, (kit, plan) => {
     plan.wall(-5.3, -2.1, 5.3, -2.1, 2.6, BOARD, { gaps: [[-3.4, 1.9, 0, 2.25], [3.4, 1.9, 0, 2.25]], t: .16 });
@@ -1729,8 +1727,7 @@ function buildTsarTaverns(scene, colliders) {
   });
   for (const [u, v, s] of [[448, 112, 1.2], [394, 128, 1.1], [464, 190, 1], [390, 372, 1.2], [446, 384, 1.1], [462, 330, 1], [383, 330, 1], [452, 148, 1]]) k.crate(p.x(u), p.z(v), s);
   for (const [u, v] of [[377, 195], [464, 212], [472, 268], [380, 285], [444, 354], [376, 171], [446, 97]]) k.barrel(p.x(u), p.z(v));
-  for (const [u, v, len, yaw] of [[462, 160, 3, N + Math.PI / 2], [384, 348, 3, .35 - Math.PI / 2 + Math.PI], [398, 222, 2.6, -.5], [456, 286, 0, 0]])
-    if (len) p.turnedBox(p.x(u), p.z(v), len, 1.3, .8, yaw, HEDGE);
+  for (const [u, v, len, yaw] of [[462, 160, 3, N + Math.PI / 2], [384, 348, 3, .35 + Math.PI / 2], [398, 222, 2.6, -.5]]) hedge(u, v, len, 1.3, .8, yaw);
 
   // ---- street furniture and the welcome sign
   const lampPost = (u, v, dir) => {
@@ -1789,7 +1786,7 @@ function buildTsarTaverns(scene, colliders) {
   };
   const bounds = { x: W, z: D };
   return {
-    name: 'TSAR TAVERNS', bounds, spawns, graph: p.graph(bounds, 2.1, spawns), rooms: p.rooms, lamps: p.lamps, glow: .6,
+    name: 'TSAR TAVERNS', bounds, spawns, graph: p.graph(bounds, 2.1, spawns), rooms: p.rooms, lamps: p.lamps, glow: .42,
     prints, beds, sign: { x: p.x(sign.u), z: p.z(sign.v), yaw: sign.yaw }, glassPoint: [cx, 3.6, cz],
     trees: [[466, 98], [484, 150], [490, 190], [508, 205], [512, 295], [490, 325], [478, 372], [466, 410], [380, 418], [345, 400], [348, 345], [356, 300], [350, 200], [352, 165], [342, 118], [378, 92], [420, 66], [452, 70]]
       .map(([u, v], i) => [p.x(u), p.z(v), 8 + i * 5 % 7]),

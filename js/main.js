@@ -4391,7 +4391,32 @@ function bounceOffTurned(box, p, v) {
   if (into < 0) { v.x -= (1 + GREN_BOUNCE) * into * nx; v.z -= (1 + GREN_BOUNCE) * into * nz; }
 }
 
+const _throwFrom = new THREE.Vector3(), _throwNear = [];
+// Move in short hops so a fast throw can't skip through a thin wall, against
+// only the colliders this step could reach.
 function stepThrowableMotion(p, v, dt, colliders) {
+  const travel = v.length() * dt, reach = travel + GREN_R + GREN_H + 0.3;
+  _throwNear.length = 0;
+  for (const c of colliders) {
+    if (c.max.x > p.x - reach && c.min.x < p.x + reach && c.max.z > p.z - reach && c.min.z < p.z + reach &&
+        c.max.y > p.y - reach && c.min.y < p.y + reach) _throwNear.push(c);
+  }
+  const hops = Math.min(8, Math.max(1, Math.ceil(travel / 0.07)));
+  let result = 0;
+  for (let i = 0; i < hops; i++) {
+    _throwFrom.copy(p);
+    result |= hopThrowable(p, v, dt / hops, _throwNear);
+    // wedged between two walls: one pushed it far along the other, so go back
+    if (Math.hypot(p.x - _throwFrom.x, p.z - _throwFrom.z) > 0.3) {
+      p.copy(_throwFrom);
+      v.x *= -GREN_BOUNCE; v.z *= -GREN_BOUNCE;
+      result |= GREN_STEP_BOUNCED;
+    }
+  }
+  return result;
+}
+
+function hopThrowable(p, v, dt, colliders) {
   let result = 0;
   v.y -= GREN_GRAVITY * dt;
   // resolve out the NEAREST face, not the face behind the velocity: colliders
@@ -4420,12 +4445,16 @@ function stepThrowableMotion(p, v, dt, colliders) {
       result |= GREN_STEP_BOUNCED;
     }
   }
+  const y0 = p.y;
   p.y += v.y * dt;
   for (const c of colliders) {
     if (c.max.y <= 0.02) continue;
     if (_boxOverlap(c, p, GREN_R, GREN_H)) {
-      if (v.y < 0) { p.y = c.max.y + 0.001; result |= settleThrowableBounce(v, dt); }
-      else { p.y = c.min.y - GREN_H - 0.001; v.y *= -GREN_BOUNCE; result |= GREN_STEP_BOUNCED; }
+      // beside an angled wall rather than above or below it: the next hop slides it out
+      if (c.turn && y0 < c.max.y - 0.05 && y0 + GREN_H > c.min.y + 0.05) continue;
+      const under = y0 + GREN_H <= c.min.y + 0.02; // came from below, even if another ceiling already turned it
+      if (v.y < 0 && !under) { p.y = c.max.y + 0.001; result |= settleThrowableBounce(v, dt); }
+      else { p.y = c.min.y - GREN_H - 0.001; if (v.y > 0) v.y *= -GREN_BOUNCE; result |= GREN_STEP_BOUNCED; }
     }
   }
   if (p.y <= 0 && v.y <= 0) {
