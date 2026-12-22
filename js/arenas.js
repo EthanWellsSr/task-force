@@ -984,17 +984,16 @@ function buildChinooksRest(scene, colliders) {
         for (let i=0; i<7; i++) panel(3.12+i*.073,1.53,side*1.4,.044,.25,.03,0x242b21);
       }
     });
-    for (const [x,y] of [[-2.6,3.1],[3.6,3.35]]) {
-      tube(.16,.52,x,y-.19,0,0x313832);
-      tube(.375,.16,x,y,0,0x272b2d);
+    // The aft rotor is still attached to the torn-off tail.
+    tube(.16,.52,-2.6,2.91,0,0x313832);
+    tube(.375,.16,-2.6,3.1,0,0x272b2d);
+    for (const ang of [.5, 2.6, 4.7]) {
+      const blade = add(5.6, .07, .42, 0, 0, 0, 0x2e3230);
+      blade.position.set(-2.6 + 2.6 * Math.cos(ang), 3.1 - 2.6 * Math.tan(.07), -2.6 * Math.sin(ang));
+      blade.rotation.order = 'YXZ';
+      blade.rotation.y = ang;
+      blade.rotation.z = -.07;
     }
-    for (const [hx, hy] of [[-2.6, 3.1], [3.6, 3.35]])     // drooped rotor blades
-      for (const ang of [0.5, 2.6, 4.7]) {
-        const b = add(5.6, 0.07, 0.42, 0, 0, 0, 0x2e3230);
-        b.position.set(hx + 2.6 * Math.cos(ang), hy, -2.6 * Math.sin(ang));
-        b.rotation.y = ang;
-        b.rotation.z = 0.07;                               // #23k droop
-      }
     p.turned(p.x(389.4), p.z(201.5), HLEN + .5, 2.95, -1.349, 2.6);
     p.turned(p.x(389.8), p.z(203.5), 3.2, 3.6, -1.349, 1.1);
   }
@@ -1006,7 +1005,8 @@ function buildChinooksRest(scene, colliders) {
     add(4.8, 2.1, 2.3, 0, 1.05, 0, OLIVE); add(2.6, 1.7, 1, .9, 2.7, 0, OLIVE2); add(.16, 1.8, 2, -2.42, 1, 0, 0x1d211c);
     for (const a of [.4, 2.5, 4.6]) {
       const b = add(5.2, .07, .4, .9 + 2.4 * Math.cos(a), 3.62, -2.4 * Math.sin(a), 0x2e3230);
-      b.rotation.y = a; b.rotation.z = .08;
+      b.position.y -= 2.4 * Math.tan(.08);
+      b.rotation.y = a; b.rotation.z = -.08;
     }
     p.turned(p.x(397.9), p.z(245.5), 4.8, 2.3, -1.234, 2.1); p.turned(p.x(398.7), p.z(248.5), 2.6, 1, -1.234, 1.5, 2);
   }
