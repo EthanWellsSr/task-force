@@ -1716,36 +1716,23 @@ function buildAxeViewModel() {
 
 // melee knife viewmodel — built once, shown only during the meleeT swing
 const vmKnife = (() => {
-  const g = new THREE.Group();
-  const mat = c => new THREE.MeshLambertMaterial({ color: c });
-  const part = (wd, h, d, c, x, y, z) => {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(wd, h, d), mat(c));
-    m.position.set(x, y, z);
+  const g = buildKnifeMesh(true);
+  const glove = new THREE.MeshLambertMaterial({color:0x313331,map:surfaceGrain});
+  function pad(w,h,d,x,y,z) {
+    const m=new THREE.Mesh(Graphics.bevel(w,h,d,.38),glove);
+    m.position.set(x,y,z);
     g.add(m);
-    return m;
-  };
-  part(0.023, 0.033, 0.094, 0x2a2620, 0, 0, 0.053);     // grip
-  part(0.045, 0.04, 0.015, 0x3a3d42, 0, 0, 0);          // guard
-  part(0.01, 0.032, 0.17, 0xb9c0c8, 0, 0.003, -0.094);  // blade
-  part(0.01, 0.017, 0.05, 0xb9c0c8, 0, 0.01, -0.2);     // tip
-  part(0.011, 0.008, 0.145, 0x878f98, 0, -0.014, -0.085); // edge
-  // left hand + forearm gripping the knife — a fist thrust reads as a stab
-  // instead of a floating blade; the forearm trails back-and-down toward the
-  // shoulder so the arm comes in from the lower-left as the stab drives right
-  const skin = 0xc49a6c, glove = 0x24261f, sleeve = 0x44503b;
-  part(0.052, 0.05, 0.078, glove, 0, -0.006, 0.078);    // fist wrapping the grip
-  part(0.05, 0.014, 0.052, skin, 0, 0.026, 0.062);      // knuckles
-  part(0.016, 0.03, 0.03, skin, -0.031, 0.004, 0.045);  // thumb, camera side
+  }
+  pad(.055,.062,.085,-.009,-.009,.077);
+  for(let i=0;i<4;i++) pad(.045,.031,.019,.008,.016,.042+i*.021);
+  pad(.026,.044,.047,-.023,.01,.045);
   const fore = new THREE.Group();
-  fore.position.set(0, -0.012, 0.1);
-  fore.rotation.set(0.32, -0.85, 0);                    // trail off toward screen-left
-  const seg = (w, h, d, c, z) => {
-    const geo = new THREE.BoxGeometry(w, h, d); geo.translate(0, 0, d / 2 + z);
-    const m = new THREE.Mesh(geo, mat(c)); fore.add(m); return m;
-  };
-  seg(0.055, 0.052, 0.04, skin, 0.0);                   // wrist
-  seg(0.07, 0.066, 0.06, sleeve, 0.03);                 // rolled cuff
-  seg(0.062, 0.058, 0.5, sleeve, 0.08);                 // forearm, runs off-frame
+  fore.position.set(0,-.012,.1);
+  fore.rotation.set(.32,-.85,0);
+  fore.add(new THREE.Mesh(Graphics.shell([[0,.048,.054,0],[.034,.063,.064,0],
+    [.062,.079,.075,0],[.089,.071,.068,0],[.115,.085,.092,0],
+    [.15,.077,.081,0],[.26,.1,.105,0],[.58,.12,.12,0]]),
+    new THREE.MeshLambertMaterial({color:0x626d51,map:soldierMaterial.map})));
   g.add(fore);
   g.visible = false;
   vmRoot.add(g);
@@ -4736,18 +4723,27 @@ function throwTomahawk(w) {
   AudioSys.throwWhoosh();
 }
 
-// P45: box-built throwing knife for the thrown mesh + ground pickup —
-// slimmer than the axe so the two pickups read differently at a glance
-function buildKnifeMesh() {
-  const g = new THREE.Group();
-  const mat = c => new THREE.MeshLambertMaterial({ color: c });
-  const box = (wd, h, d, c, x, y, z) => {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(wd, h, d), mat(c));
-    m.position.set(x, y, z); m.castShadow = true; g.add(m);
-  };
-  box(0.022, 0.03, 0.16, 0x3a3f35, 0, 0, 0.1);    // grip
-  box(0.012, 0.05, 0.26, 0xc6ccd2, 0, 0, -0.11);  // blade
-  box(0.05, 0.05, 0.02, 0x5a5f57, 0, 0, 0.015);   // guard
+// Shared blade profile for the melee animation and the retrievable knife.
+function buildKnifeMesh(held=false) {
+  const g=new THREE.Group();
+  function piece(geometry,color,steel=false) {
+    const material=new THREE.MeshPhongMaterial({color,map:finishGrain(!steel),
+      specular:steel ? 0x929ba1 : 0x141516,shininess:steel ? 65 : 12});
+    const part=new THREE.Mesh(geometry,material);
+    part.castShadow=!held;
+    g.add(part);
+  }
+  piece(Graphics.shell([[-.227,.0005,.001,.009],[-.196,.004,.017,.007],
+    [-.157,.007,.032,.003],[-.113,.008,.036,.002],
+    [-.027,.009,.036,.002],[-.006,.01,.031,0]]),0x8b939b,true);
+  piece(Graphics.shell([[-.227,.0004,.001,.009],[-.196,.004,.004,-.002],
+    [-.157,.007,.005,-.014],[-.113,.008,.005,-.017],
+    [-.031,.009,.005,-.017]]),0xdadfe0,true);
+  piece(Graphics.bevel(.037,.062,.016),0x41484d,true);
+  piece(Graphics.shell([[.006,.021,.031,0],[.028,.028,.038,0],
+    [.118,.026,.034,0],[.143,.031,.041,0],[.154,.025,.032,0]]),0x373934);
+  for(let i=0;i<6;i++)
+    piece(Graphics.bevel(.028,.038,.005).translate(0,0,.037+i*.016),0x232626);
   return g;
 }
 
