@@ -510,6 +510,31 @@ const VM_CAMOS = {
   camoGold:     { shades: [0x7a5714, 0xa87c1e, 0xd2a428, 0xf0c94e], pattern: false },
 };
 
+// A pair of shared grayscale tiles. Longitudinal tool marks on steel,
+// isotropic stippling on injection-molded parts and rubber.
+const weaponGrain = new Map();
+function finishGrain(molded) {
+  if (weaponGrain.has(molded)) return weaponGrain.get(molded);
+  const n = 256, data = new Uint8Array(n*n*4);
+  let seed = 2731;
+  const rand = () => ((seed = Math.imul(seed,1664525)+1013904223 >>> 0) >>> 8)/16777216;
+  for (let y=0; y<n; y++) {
+    const groove = molded ? 0 : rand()*24;
+    for (let x=0; x<n; x++) {
+      const i = (y*n+x)*4;
+      data[i] = data[i+1] = data[i+2] = 255-groove-rand()*(molded ? 62 : 26);
+      data[i+3] = 255;
+    }
+  }
+  const texture = new THREE.DataTexture(data,n,n,THREE.RGBAFormat);
+  texture.generateMipmaps = true;
+  texture.minFilter = THREE.LinearMipmapLinearFilter;
+  texture.magFilter = THREE.LinearFilter;
+  texture.needsUpdate = true;
+  weaponGrain.set(molded,texture);
+  return texture;
+}
+
 // Shared blotch overlay for pattern camos — white base so the Lambert
 // color shows through, gray ellipses darken into camo splotches. Box UVs
 // stretch it per face, so splotch scale varies per part like real wraps.
@@ -652,7 +677,7 @@ const VM_RECIPES = {
     shell(inset,[[-.57,.05,.038,-.023],[-.547,.081,.055,-.032],
       [-.452,.086,.074,-.037],[-.399,.079,.07,-.036],[-.355,.05,.045,-.027]]);
     for(let i=-5;i<=5;i++)
-      p(.075-.0014*i*i,.004,.003,black,0,-.029+i*.009,.137);
+      p(.075-.0014*i*i,.004,.003,black,0,-.029+i*.009,.137,true);
     p(.046,.095,.056,inset,0,-.078,-.266).rotation.x = -.18;
     p(.035,.026,.145,polymer,0,-.112,-.325);
     p(.036,.088,.037,polymer,0,-.079,-.386).rotation.x = .25;
@@ -1124,16 +1149,19 @@ function buildViewModel(w, switching = false) {
   // mounted attachments (optic, foregrip) keep their black furniture
   const camoId = w.attachments && w.attachments.find(id => VM_CAMOS[id]);
   let camoOn = camoId ? VM_CAMOS[camoId] : null;
-  const mat = c => new THREE.MeshPhongMaterial({
+  const mat = (c, molded = false) => new THREE.MeshPhongMaterial({
     color: camoOn ? camoShade(c, camoOn.shades) : c,
-    map: camoOn?.pattern ? camoTexture() : null,
-    specular: 0x343a43, shininess: 34,
+    map: camoOn?.pattern ? camoTexture() : finishGrain(molded),
+    specular: molded ? (c === black ? 0x080809 : 0x1c1d19) : 0x42464c,
+    shininess: molded ? 15 : 48,
+    bumpMap: molded ? finishGrain(true) : null,
+    bumpScale: .0006,
   });
   const shell = (color, sections) => {
-    g.add(new THREE.Mesh(Graphics.shell(sections), mat(color)));
+    g.add(new THREE.Mesh(Graphics.shell(sections), mat(color, true)));
   };
-  const part = (wd, h, d, c, x, y, z) => {
-    const m = new THREE.Mesh(Graphics.bevel(wd, h, d), mat(c));
+  const part = (wd, h, d, c, x, y, z, molded = false) => {
+    const m = new THREE.Mesh(Graphics.bevel(wd, h, d), mat(c, molded));
     m.position.set(x, y, z);
     g.add(m);
     return m;
