@@ -3722,7 +3722,7 @@ function startNukeCinematic(endWin) {
     planeSpeed: freightlockOcean ? B * 2.9 : span / 3.2,
     planeSize, freightlockOcean, dropped: false,
     bomb: null, bombT: 0, dropY: 0,
-    cloud: null, impactT: -1, shake: 0,
+    cloud: null, impactT: -1,
     fogNear: G.scene.fog.near, fogFar: G.scene.fog.far,
     camFarPlane: G.camera.far,
     endWin,
@@ -3739,7 +3739,6 @@ function startNukeCinematic(endWin) {
 function nukeImpact(x, z) {
   const c = _cine;
   c.impactT = 0;
-  c.shake = 1;
   UI.nukeFlash();
   AudioSys.nukeBlast();
   const cloud = buildMushroomCloud(c.B, c.cloudHeight);
@@ -3782,6 +3781,10 @@ function nukeImpact(x, z) {
   }
 }
 
+function cloudGrowth(age) {
+  return .05+.95*(1-Math.pow(1-Math.min(1,age/6.5),3));
+}
+
 function updateNukeCine(dt) {
   const c = _cine;
   if (!c) return;
@@ -3801,16 +3804,26 @@ function updateNukeCine(dt) {
   _cineCamPos.lerpVectors(c.camFrom, c.camTo, e);
   _cineLook.lerpVectors(c.lookFrom, c.lookTo, e);
   if (c.impactT >= 0) {
-    const z = Math.min(1, c.impactT / 6.5), ez = z * z * (3 - 2 * z);
-    _cineCamPos.lerpVectors(c.camTo, c.camFar, ez);
-    _cineLook.lerpVectors(c.lookTo, c.lookFar, ez);
-  }
-  if (c.shake > 0) {
-    c.shake -= dt * 0.16;
-    const s = Math.max(0, c.shake) * c.B * 0.14;
-    _cineCamPos.x += (Math.random() - 0.5) * s;
-    _cineCamPos.y += (Math.random() - 0.5) * s;
-    _cineCamPos.z += (Math.random() - 0.5) * s;
+    const age = c.impactT;
+    const growth = cloudGrowth(age);
+    // Match the fast initial rise and leave space for the crown at narrow FOVs.
+    const pull = growth + (1-growth)*Math.min(1,age/10.5);
+    _cineCamPos.lerpVectors(c.camTo,c.camFar,pull);
+    _cineLook.lerpVectors(c.lookTo,c.lookFar,pull);
+    const center = c.cloud.group.position;
+    _cineLook.y = Math.max(_cineLook.y,c.cloudHeight*growth*.61);
+    _cineLook.x = center.x*pull;
+    _cineLook.z = center.z*pull;
+    const halfFov = THREE.MathUtils.degToRad(G.camera.fov*.5);
+    const limit = Math.min(halfFov,Math.atan(Math.tan(halfFov)*G.camera.aspect));
+    const fit = c.cloudHeight*growth*.77/Math.sin(limit);
+    if (_cineCamPos.distanceTo(_cineLook)<fit)
+      _cineCamPos.sub(_cineLook).setLength(fit).add(_cineLook);
+    // Damped camera impulse with continuous phase, independent of frame rate.
+    const kick = c.B*.058*Math.exp(-age*1.55);
+    _cineCamPos.x += Math.sin(age*22)*kick;
+    _cineCamPos.y += Math.sin(age*29)*kick;
+    _cineCamPos.z += Math.cos(age*17)*kick*.5;
   }
   G.camera.position.copy(_cineCamPos);
   G.camera.lookAt(_cineLook);
@@ -3847,8 +3860,7 @@ function updateNukeCine(dt) {
   // after impact: the cloud swells while the flash fades, then match end
   if (c.impactT >= 0) {
     c.impactT += dt;
-    const g = Math.min(1, c.impactT / 6.5);
-    const s = 0.05 + 0.95 * (1 - Math.pow(1 - g, 3)); // fast rise, slow finish
+    const s = cloudGrowth(c.impactT);
     c.cloud.group.scale.set(s, s, s);
     c.cloud.group.rotation.y += dt * 0.06;
     const fireFade = Math.max(0.55, 1 - c.impactT / 9);
