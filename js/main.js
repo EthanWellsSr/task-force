@@ -7234,10 +7234,13 @@ function loop() {
       UI.crosshairSpread(6 + spreadPx, player.adsAmt < 0.5 && !player.sprinting);
       UI.updateReload(player, curW());
       UI.setProtected(player.spawnProtectT > 0);
-      const next = nextKillstreak();
-      UI.updateNextStreak(next && next.name, player._streakKills, next && effKills(next));
-      document.getElementById('sprintBar').style.width =
-        (player.perks.has('marathon') ? 100 : player.stamina * 100) + '%';
+      if (isGunGameMode()) {
+        const tier = player.tier || 0, up = GUN_LADDER[tier + 1];
+        UI.updateNextStreak(up ? 'NEXT: ' + WEAPONS[up].name : 'FINAL WEAPON', tier + 1, GUN_LADDER.length);
+      } else {
+        const next = nextKillstreak();
+        UI.updateNextStreak(next && next.name, player._streakKills, next && effKills(next));
+      }
     }
     drawMinimap();
     // stun whiteout: snaps to full, fades out over the stun's duration

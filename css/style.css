@@ -63,7 +63,21 @@ h1,h2 { font-weight:800; letter-spacing:2px; }
 .mode-picker label:hover { background:#ffffff20; }
 .mode-picker label:has(:checked) { color:#120e0a; background:#ff863d; }
 .mode-picker label:has(:focus-visible) { outline:2px solid white; outline-offset:2px; z-index:1; }
-#matchRules { margin-top:15px; color:#e1e5e8; font:13px monospace; white-space:pre-wrap; text-transform:uppercase; text-shadow:0 1px 4px black; }
+.rules { display:flex; flex-wrap:wrap; align-items:center; gap:8px 22px; margin-top:15px; }
+.map-head { display:flex; justify-content:space-between; align-items:center; }
+#btnEditRules, #btnRandomMap {
+  padding:6px 0; background:none; border:0; border-bottom:1px solid #ff863d; color:#ffb287;
+  font-size:11px; font-weight:800; letter-spacing:1px; text-shadow:0 1px 4px #000;
+}
+#btnRandomMap { padding:8px 14px; background:#080d12bd; border:1px solid #ffffff36; color:#eef3f6; }
+:is(#btnEditRules,#btnRandomMap):hover { color:#ff863d; border-color:#ff863d; }
+.map-card::after {
+  content:"PLAY"; position:absolute; top:10px; right:10px; padding:5px 9px; opacity:0; transition:opacity .15s;
+  background:#ff863d; color:#180f08; font-size:11px; font-weight:800; letter-spacing:1px;
+}
+.map-card:is(:hover,:focus-visible)::after { opacity:1; }
+.map-card.last:not(:hover,:focus-visible)::after { content:"LAST PLAYED"; opacity:1; background:#080d12d9; color:#e4ebf0; font-size:9px; }
+#matchRules { color:#e1e5e8; font:13px monospace; white-space:pre-wrap; text-transform:uppercase; text-shadow:0 1px 4px black; }
 .map-cards { display:grid; grid-template-columns:repeat(6,1fr); gap:1vw; margin:16px 0 0; }
 .map-card {
   position:relative; overflow:hidden; isolation:isolate; display:flex; flex-direction:column;

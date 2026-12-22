@@ -274,6 +274,7 @@ const UI = {
   },
 
   renderRules() {
+    for (const card of document.querySelectorAll('.map-card')) card.classList.toggle('last', card.dataset.map === this.settings.lastMap);
     const { teamSize, scoreLimit, timeLimit, enemyDifficulty } = this.settings;
     const teams = this.selectedMode === 'tdm';
     const size = teams ? teamSize + 'v' + teamSize : teamSize * 2 + ' players';
@@ -305,14 +306,27 @@ const UI = {
     document.querySelectorAll('.map-card').forEach(card => {
       card.addEventListener('click', () => {
         AudioSys.uiClick();
+        this.settings.lastMap = card.dataset.map;
+        this.saveSettings();
         MAIN.startMatch(card.dataset.map, this.selectedMode);
       });
     });
+    this.$('btnRandomMap').onclick = () => {
+      const cards = [...document.querySelectorAll('.map-card')].filter(card => card.dataset.map !== this.settings.lastMap);
+      cards[Math.floor(Math.random() * cards.length)].click();
+    };
+    this.$('btnEditRules').onclick = () => {
+      document.querySelector('[aria-controls="gameOptions"]').click();
+      this.renderSettings();
+      this.show('settingsScreen');
+    };
     for (const mode of document.querySelectorAll('input[name="mode"]')) {
+      if (this.settings.mode) mode.checked = mode.value === this.settings.mode;
       if (mode.checked) this.selectedMode = mode.value;
       mode.onchange = () => {
         AudioSys.uiClick();
-        this.selectedMode = mode.value;
+        this.selectedMode = this.settings.mode = mode.value;
+        this.saveSettings();
         this.renderRules();
       };
     }
@@ -351,7 +365,9 @@ const UI = {
     this.$('btnRematch').onclick = () => { AudioSys.uiClick(); MAIN.rematch(); };
     this.$('btnNextMap').onclick = () => {
       AudioSys.uiClick();
-      MAIN.startMatch(this.nextMap(MAIN.matchInfo().mapId), MAIN.matchInfo().modeId);
+      const map = this.settings.lastMap = this.nextMap(MAIN.matchInfo().mapId);
+      this.saveSettings();
+      MAIN.startMatch(map, MAIN.matchInfo().modeId);
     };
     this.$('btnEndMenu').onclick = () => { AudioSys.uiClick(); MAIN.quitMatch(); };
 
@@ -1072,9 +1088,11 @@ const UI = {
     const feed = this.$('killfeed');
     const div = document.createElement('div');
     div.className = 'kf-entry' + (mine ? ' mine' : '');
-    div.innerHTML = `<span class="kf-${this.teamClass(killerTeam)}">${killerName}</span>
+    // Free-for-all has no team colors, so your own name takes the friendly one.
+    const side = (name, team) => name === 'YOU' ? 'tf' : this.teamClass(team);
+    div.innerHTML = `<span class="kf-${side(killerName, killerTeam)}">${killerName}</span>
       <span class="kf-weap"> [${weaponName}${headshot ? ' <span class="kf-hs">&#9678;</span>' : ''}] </span>
-      <span class="kf-${this.teamClass(victimTeam)}">${victimName}</span>`;
+      <span class="kf-${side(victimName, victimTeam)}">${victimName}</span>`;
     feed.prepend(div);
     while (feed.children.length > 5) feed.removeChild(feed.lastChild);
     setTimeout(() => { div.style.opacity = '0'; }, 4200);
