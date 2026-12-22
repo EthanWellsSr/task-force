@@ -3404,7 +3404,7 @@ function buildFreightlockNukeDiorama(B) {
   // Sunset backdrop and a physical sun disc low over the port bow. Both use
   // unlit materials so the sun remains readable through cinematic fog.
   const sky = tagGroup('freightlock-sunset-horizon', 'sunset-sky');
-  const skyGeometry = new THREE.PlaneGeometry(oceanSpan * 1.35, oceanSpan, 1, 16);
+  const skyGeometry = new THREE.CylinderGeometry(B * 100, B * 100, oceanSpan, 64, 16, true);
   const skyPosition = skyGeometry.attributes.position;
   const skyColors = [];
   const horizonColor = new THREE.Color(0xe49a68);
@@ -3419,7 +3419,7 @@ function buildFreightlockNukeDiorama(B) {
   const skyPanel = new THREE.Mesh(skyGeometry, new THREE.MeshBasicMaterial({
     vertexColors: true, side: THREE.DoubleSide, fog: false, depthWrite: false,
   }));
-  skyPanel.position.set(0, waterY + oceanSpan / 2, -B * 100);
+  skyPanel.position.set(0, waterY + oceanSpan / 2, 0);
   skyPanel.renderOrder = -2;
   sky.add(skyPanel);
 
@@ -3636,10 +3636,10 @@ function startNukeCinematic(endWin) {
   const cloudHeight = B * (freightlockOcean ? 42 : 5);
   _cine = {
     t: 0, B, diorama, cloudHeight, hiddenDioramaObjects,
-    // camera glides from the player's eyes to a vantage over the map
-    camFrom: G.camera.position.clone(),
-    lookFrom: G.camera.position.clone()
-      .add(G.camera.getWorldDirection(new THREE.Vector3()).multiplyScalar(12)),
+    // Track alongside the bomber before revealing the arena. Starting above
+    // the skyline avoids intersecting rooms when the caller is indoors.
+    chaseOffset: new THREE.Vector3(-.53,.26,.76).multiplyScalar(planeSize.z),
+    chaseTarget: new THREE.Vector3(),
     camTo: freightlockOcean
       ? new THREE.Vector3(0, B * 3.7, B * 7.2)
       : new THREE.Vector3(0, B * 1.15, B * 2.3),
@@ -3743,8 +3743,10 @@ function updateNukeCine(dt) {
   // second, much longer pull-back that tracks the cloud's growth (plus
   // impact shake)
   const u = Math.min(1, c.t / 2.2), e = u * u * (3 - 2 * u);
-  _cineCamPos.lerpVectors(c.camFrom, c.camTo, e);
-  _cineLook.lerpVectors(c.lookFrom, c.lookTo, e);
+  c.chaseTarget.copy(c.plane.position);
+  c.chaseTarget.x += dt*c.planeSpeed;
+  _cineCamPos.copy(c.chaseTarget).add(c.chaseOffset).lerp(c.camTo,e);
+  _cineLook.lerpVectors(c.chaseTarget,c.lookTo,e);
   if (c.impactT >= 0) {
     const age = c.impactT;
     const growth = cloudGrowth(age);
@@ -3773,9 +3775,15 @@ function updateNukeCine(dt) {
   // bomber: straight run, releases over the middle, climbs away after
   for (const prop of c.plane.userData.propellers) prop.rotation.x += dt * 21;
   c.plane.position.x += c.planeSpeed * dt;
-  if (c.dropped) c.plane.position.y += dt * 2.5;
+  if (c.dropped) {
+    const climb = THREE.MathUtils.smoothstep(c.t-c.releaseT,0,1.3);
+    c.plane.rotation.z = Math.atan2(2.5,c.planeSpeed)*climb;
+    c.plane.rotation.x = -.18*climb;
+    c.plane.position.y += dt*2.5*climb;
+  }
   if (!c.dropped && c.plane.position.x >= -c.B * 0.25) {
     c.dropped = true;
+    c.releaseT = c.t;
     c.bomb = buildNukeBomb();
     c.bomb.position.copy(c.plane.position);
     c.bomb.position.y -= 1.4;
