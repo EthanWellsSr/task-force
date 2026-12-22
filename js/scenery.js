@@ -280,6 +280,53 @@ const Scenery = (() => {
     };
   }
 
+  // Lattice masts sit beyond the playable dunes. All four structures share
+  // one instance buffer, including the cable runs and crown platforms.
+  function oilField(group) {
+    const parts=[];
+    const iron=0x493c35, rust=0x91432a, cream=0xcaba90, rail=0xcd8a38;
+    const up=new THREE.Vector3(0,1,0);
+    for (const [cx,cz,scale] of [[41,24,1.06],[67,-35,.92],[-36,48,.72],[-12,-59,1.2]]) {
+      const point=(x,y,z)=>new THREE.Vector3(cx+x*scale,y*scale,cz+z*scale);
+      function beam(a,b,width,color,depth=width){
+        const axis=b.clone().sub(a);
+        const size=new THREE.Vector3(width*scale,axis.length(),depth*scale);
+        parts.push([new THREE.Matrix4().compose(a.lerp(b,.5),
+          new THREE.Quaternion().setFromUnitVectors(up,axis.normalize()),size),color]);
+      }
+      function deck(y,width,h,color){
+        beam(point(0,y-h/2,0),point(0,y+h/2,0),width,color);
+      }
+      deck(2,10,4,iron);
+      deck(4,11,.5,rust);
+      deck(20,5,.42,cream);
+      deck(28,3.8,.6,rust);
+      deck(29,1.8,1.4,iron);
+      for(let face=0;face<4;face++){
+        const sign=face<2?1:-1;
+        const side=(x,y,z)=>face%2?point(sign*x,y,sign*z):point(sign*z,y,-sign*x);
+        const edge=(n,k)=>side(k*(4-n*.38),4+3*n,4-n*.38);
+        beam(edge(0,-1),edge(8,-1),.27,iron);
+        for(let n=0;n<8;n++){
+          const paint=n<5?iron:n===6?cream:rust;
+          beam(edge(n,-1),edge(n,1),.17,paint);
+          beam(edge(n,-1),edge(n+1,1),.115,paint);
+          beam(edge(n,1),edge(n+1,-1),.1,paint);
+        }
+        beam(side(-1.85,29,1.85),side(1.85,29,1.85),.075,rail);
+        beam(side(-1.85,28,1.85),side(-1.85,29,1.85),.09,rail);
+        beam(edge(7,-1),side(-10,0,10),.044,iron);
+        beam(side(.34,4,.34),side(.34,28,.34),.074,iron);
+      }
+    }
+    const masts=new THREE.InstancedMesh(new THREE.BoxGeometry(),new THREE.MeshLambertMaterial(),parts.length);
+    parts.forEach(([matrix,color],i)=>{
+      masts.setMatrixAt(i,matrix);
+      masts.setColorAt(i,new THREE.Color(color));
+    });
+    group.add(masts);
+  }
+
   // Shipboard cargo derricks. Keep both jibs and their rigging outside the yard.
   function deckCranes(group) {
     const parts = [];
@@ -439,6 +486,7 @@ const Scenery = (() => {
     const group = new THREE.Group();
     group.name = 'arena-horizon';
     if (mapId === 'freightlock') deckCranes(group);
+    if (mapId === 'derrickdunes') oilField(group);
     if (['tsartaverns','derrickdunes','chinooksrest'].includes(mapId)) {
       ridges(group, mapId, scene.fog.color);
     }
