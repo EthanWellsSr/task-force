@@ -110,28 +110,40 @@ const Graphics = (() => {
     ctx.shadowColor = '#000';
     ctx.shadowBlur = scale * .85;
     const floors = [];
-    for (const mesh of scene.children) {
-      if (!mesh.isMesh || mesh.isInstancedMesh || !mesh.receiveShadow) continue;
+    scene.updateMatrixWorld(true);
+    scene.traverse(mesh => {
+      if (!mesh.isMesh || mesh.isInstancedMesh || !mesh.receiveShadow) return;
       const { width, height, depth, radiusTop } = mesh.geometry.parameters || {};
-      if (!height) continue;
-      if (Math.abs(mesh.position.y + height/2) < .1 && (width * depth > 1 || radiusTop > 1)) {
+      if (!height) return;
+      // Project the local X/Z plane through the whole hierarchy. This keeps
+      // the footprint aligned with scaled vehicles and angled containers.
+      const m = mesh.matrixWorld.elements;
+      if (Math.abs(m[1]) > .001 || Math.abs(m[9]) > .001) return;
+      const half = height * Math.abs(m[5]) / 2;
+      if (Math.abs(m[13] + half) < .1 && (width * depth > 1 || radiusTop > 1)) {
         floors.push(mesh);
-      } else if (width && depth && height > .24 && mesh.position.y - height/2 < .15) {
+      } else if (half > .12 && m[13] - half < .15 && (width && depth || radiusTop)) {
         ctx.save();
-        ctx.translate(size/2 + mesh.position.x*scale, size/2 + mesh.position.z*scale);
-        ctx.rotate(-mesh.rotation.y);
-        ctx.fillRect(-width/2*scale, -depth/2*scale, width*scale, depth*scale);
+        ctx.setTransform(m[0], m[2], m[8], m[10], size/2 + m[12]*scale, size/2 + m[14]*scale);
+        if (radiusTop) {
+          ctx.beginPath();
+          ctx.arc(0, 0, radiusTop * scale, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          ctx.fillRect(-width/2*scale, -depth/2*scale, width*scale, depth*scale);
+        }
         ctx.restore();
       }
-    }
+    });
     const shadow = new THREE.CanvasTexture(canvas);
     shadow.flipY = false;
+    const point = new THREE.Vector3();
     for (const mesh of floors) {
       const position = mesh.geometry.attributes.position;
       const uv = new THREE.BufferAttribute(new Float32Array(position.count * 2), 2);
       for (let i = 0; i < position.count; i++) {
-        uv.setXY(i, .5 + (position.getX(i) + mesh.position.x)*scale/size,
-          .5 + (position.getZ(i) + mesh.position.z)*scale/size);
+        point.fromBufferAttribute(position, i).applyMatrix4(mesh.matrixWorld);
+        uv.setXY(i, .5 + point.x*scale/size, .5 + point.z*scale/size);
       }
       mesh.geometry.setAttribute('uv2', uv);
       mesh.material = mesh.material.clone();
