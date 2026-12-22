@@ -141,6 +141,15 @@
     <form method="dialog" class="panel-buttons"><button class="menu-btn">BACK</button></form>
   </dialog>
 
+  <dialog id="confirm" class="panel" aria-labelledby="confirmTitle">
+    <h2 id="confirmTitle"></h2>
+    <p id="confirmText"></p>
+    <form method="dialog" class="panel-buttons">
+      <button class="menu-btn" autofocus>CANCEL</button>
+      <button id="confirmYes" class="menu-btn deploy" value="yes"></button>
+    </form>
+  </dialog>
+
   <!-- ============ CREATE A CLASS ============ -->
   <div id="classScreen" class="screen hidden">
     <div class="panel wide">
@@ -270,16 +279,19 @@
       <div id="spawnClasses" class="spawn-classes"></div>
       <div class="spawn-actions">
         <button id="btnSpawnBack" class="menu-btn">BACK TO MAPS</button>
+        <button id="btnSpawnEdit" class="menu-btn">EDIT CLASS</button>
         <button id="btnDeploy" class="menu-btn deploy">DEPLOY</button>
       </div>
-      <div id="spawnControlHint" class="menu-hint">WASD move &middot; X aim down sights &middot; SHIFT sprint &middot; SPACE jump &middot; C crouch &middot; Z prone &middot; R reload &middot; 1/2 or Q swap weapon &middot; V melee &middot; F frag grenade &middot; T stun grenade &middot; G deploy killstreak &middot; 3 cycle killstreaks &middot; TAB scoreboard &middot; ESC pause</div>
+      <div id="spawnControlHint" class="menu-hint"></div>
     </div>
   </div>
 
   <!-- ============ PAUSE ============ -->
   <div id="pauseScreen" class="screen hidden">
     <div class="panel">
+      <div id="pauseLocation" class="eyebrow"></div>
       <h2>PAUSED</h2>
+      <dl id="pauseStats"></dl>
       <div class="setting-row"><label for="pauseSens">MOUSE SENSITIVITY</label>
         <input id="pauseSens" type="range" min="0.2" max="3" step="0.1"><span id="pauseSensVal"></span></div>
       <div class="setting-row"><label for="pauseFov">FIELD OF VIEW</label>
@@ -289,6 +301,7 @@
       <div class="panel-buttons vertical">
         <button id="btnResume" class="menu-btn deploy">RESUME</button>
         <button id="btnChangeClass" class="menu-btn">CHANGE CLASS (ON RESPAWN)</button>
+        <button id="btnPauseSettings" class="menu-btn">OPTIONS</button>
         <button id="btnQuitMatch" class="menu-btn danger">LEAVE MATCH</button>
       </div>
     </div>

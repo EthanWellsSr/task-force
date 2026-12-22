@@ -7257,6 +7257,8 @@ window.MAIN = {
     mapId: G.mapId, mode: G.mode,
     ladder: isGunGameMode() ? GUN_LADDER.map(key => WEAPONS[key].name) : null,
     tier: player.tier || 0,
+    kills: player.kills, deaths: player.deaths, streak: player._streakKills || 0,
+    score: document.getElementById('scoreTF').textContent + ' – ' + document.getElementById('scoreSP').textContent,
   }),
   isPaused: () => G.state === 'paused',
   inMatch: () => G.state !== 'menu',

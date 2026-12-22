@@ -193,11 +193,11 @@ const UI = {
   // deliberately, applies via Profile, and re-renders the badges.
   bindDevTools() {
     const apply = (msg, fn) => {
-      if (!window.confirm(msg)) return;
-      fn();
-      this.sanitizeClassesForProfile();
-      this.renderProfileBadge();
-      AudioSys.uiClick();
+      this.confirm('Change progression', msg, 'APPLY', () => {
+        fn();
+        this.sanitizeClassesForProfile();
+        this.renderProfileBadge();
+      });
     };
     this.$('devAddXp').onclick = () => apply('Add 500 XP to your profile?', () => {
       const p = Profile.load();
@@ -229,6 +229,19 @@ const UI = {
     this.$('devResetProfile').onclick = () => apply('RESET your profile? Level, XP, and lifetime stats are wiped. This cannot be undone.', () => {
       Profile.reset();
     });
+  },
+
+  confirm(title, text, action, onYes) {
+    const dialog = this.$('confirm');
+    this.$('confirmTitle').textContent = title;
+    this.$('confirmText').textContent = text;
+    this.$('confirmYes').textContent = action;
+    dialog.returnValue = '';
+    dialog.onclose = () => {
+      AudioSys.uiClick();
+      if (dialog.returnValue === 'yes') onYes();
+    };
+    dialog.showModal();
   },
 
   showRecord() {
@@ -303,9 +316,15 @@ const UI = {
     this.$('menuBadge').onclick = () => { AudioSys.uiClick(); this.showRecord(); };
     this.$('btnClasses').onclick = () => { AudioSys.uiClick(); this.openClassEditor(); };
     this.$('btnSettings').onclick = () => { AudioSys.uiClick(); this.renderSettings(); this.show('settingsScreen'); };
+    this.$('btnPauseSettings').onclick = () => this.$('btnSettings').click();
     this.$('btnClassBack').onclick = () => { AudioSys.uiClick(); this.saveClasses(); this.show(MAIN.inMatch() ? 'spawnScreen' : 'menu'); if (MAIN.inMatch()) this.renderSpawnScreen(); };
-    this.$('btnSettingsBack').onclick = () => { AudioSys.uiClick(); this.capturingBind = null; this.show('menu'); };
+    this.$('btnSettingsBack').onclick = () => { AudioSys.uiClick(); this.capturingBind = null; this.show(MAIN.isPaused() ? 'pauseScreen' : 'menu'); };
     this.$('btnSpawnBack').onclick = () => { AudioSys.uiClick(); MAIN.returnToMapSelect(); };
+    this.$('btnSpawnEdit').onclick = () => {
+      AudioSys.uiClick();
+      this.editIdx = Math.min(this.selectedClass, this.classes.length - 1);
+      this.openClassEditor();
+    };
     this.$('btnDeploy').onclick = () => {
       AudioSys.uiClick();
       if (MAIN.isPaused()) MAIN.resume();
@@ -320,8 +339,10 @@ const UI = {
     this.$('btnQuitMatch').onclick = () => {
       AudioSys.uiClick();
       // P10: deliberate quit — lifetime stats stay, quit recorded, no XP
-      if (!window.confirm('Quit match? Lifetime stats stay, this records a quit, and you earn no XP.')) return;
-      MAIN.quitMatch();
+      const xp = Profile.MatchXP.total;
+      this.confirm('Leave match?', 'This counts as a quit and you lose ' +
+        (xp ? 'the ' + xp.toLocaleString() + ' XP earned so far.' : 'any match XP.') + ' Your kill stats are kept.',
+      'LEAVE MATCH', () => MAIN.quitMatch());
     };
     this.$('btnRematch').onclick = () => { AudioSys.uiClick(); MAIN.rematch(); };
     this.$('btnEndMenu').onclick = () => { AudioSys.uiClick(); MAIN.quitMatch(); };
@@ -359,7 +380,18 @@ const UI = {
 
     document.addEventListener('keydown', e => this.captureKeybind(e), true);
     document.addEventListener('keydown', e => {
-      if (e.code !== 'Escape' || e.repeat) return;
+      if (e.repeat || document.querySelector('dialog[open]')) return;
+      if (!this.$('spawnScreen').classList.contains('hidden')) {
+        const digit = /^(?:Digit|Numpad)([1-5])$/.exec(e.code);
+        const pick = digit && this.$('spawnClasses').querySelectorAll('.spawn-class')[digit[1] - 1];
+        if (pick) pick.click();
+        // Leave Enter alone on Back and Edit so they still activate normally.
+        if (/^(Numpad)?Enter$/.test(e.code) && !e.target.closest?.('.menu-btn')) {
+          e.preventDefault();
+          if (!this.$('btnDeploy').disabled) this.$('btnDeploy').click();
+        }
+      }
+      if (e.code !== 'Escape') return;
       if (!this.$('settingsScreen').classList.contains('hidden')) this.$('btnSettingsBack').click();
       else if (!this.$('classScreen').classList.contains('hidden')) this.$('btnClassBack').click();
       else if (MAIN.canReturnToMapSelect()) this.$('btnSpawnBack').click();
@@ -387,6 +419,19 @@ const UI = {
   },
 
   renderPauseSettings() {
+    const { mapId, mode, score, kills, deaths, streak } = MAIN.matchInfo();
+    this.$('pauseLocation').textContent = MAP_NAMES[mapId] + ' / ' + mode.name;
+    const cells = [['Score', score], ['Kills', kills], ['Deaths', deaths], ['Streak', streak],
+      ['Match XP', Profile.MatchXP.total.toLocaleString()]];
+    this.$('pauseStats').replaceChildren(...cells.map(([label, value]) => {
+      const cell = document.createElement('div');
+      const term = document.createElement('dt');
+      term.textContent = label;
+      const data = document.createElement('dd');
+      data.textContent = value;
+      cell.append(term, data);
+      return cell;
+    }));
     const s = this.settings;
     this.$('pauseSens').value = s.sens; this.$('pauseSensVal').textContent = s.sens.toFixed(1);
     this.$('pauseFov').value = s.fov; this.$('pauseFovVal').textContent = s.fov.toFixed(0);
@@ -468,18 +513,28 @@ const UI = {
   },
 
   renderControlHints() {
-    const menu = this.$('menuControlHint');
-    if (menu) menu.textContent =
-      `${this.bindLabel('moveForward')}${this.bindLabel('moveLeft')}${this.bindLabel('moveBack')}${this.bindLabel('moveRight')} move | ` +
-      'Mouse aim | LMB fire | ' + this.bindLabel('adsToggle') + ' toggles aim down sights';
-    const spawn = this.$('spawnControlHint');
-    if (spawn) spawn.textContent =
-      `${this.bindLabel('moveForward')}${this.bindLabel('moveLeft')}${this.bindLabel('moveBack')}${this.bindLabel('moveRight')} move | ` +
-      `${this.bindLabel('adsToggle')} aim down sights | ${this.bindLabel('sprint')} sprint | ` +
-      `${this.bindLabel('jump')} jump | ${this.bindLabel('crouch')} crouch | ${this.bindLabel('prone')} prone | ${this.bindLabel('reload')} reload | ` +
-      `${this.bindLabel('primaryWeapon')}/${this.bindLabel('secondaryWeapon')} or ${this.bindLabel('swapWeapon')} swap weapon | ` +
-      `${this.bindLabel('melee')} melee | ${this.bindLabel('lethal')} lethal | ${this.bindLabel('tactical')} tactical | ` +
-      `${this.bindLabel('deployStreak')} deploy killstreak | ${this.bindLabel('cycleStreak')} cycle killstreaks | TAB scoreboard | ESC pause`;
+    const k = action => this.bindLabel(action);
+    const move = ['moveForward', 'moveLeft', 'moveBack', 'moveRight'].map(k);
+    const show = (id, hints) => {
+      this.$(id).replaceChildren(...hints.map(([keys, label]) => {
+        const hint = document.createElement('span');
+        for (const key of keys) {
+          const cap = document.createElement('kbd');
+          cap.textContent = key;
+          hint.append(cap);
+        }
+        hint.append(label);
+        return hint;
+      }));
+    };
+    show('menuControlHint', [[move, 'Move'], [['MOUSE'], 'Aim'], [['LMB'], 'Fire'],
+      [['RMB', k('adsToggle')], 'Aim down sights'], [['TAB'], 'Scoreboard']]);
+    show('spawnControlHint', [
+      [move, 'Move'], [[k('sprint')], 'Sprint'], [[k('jump')], 'Jump'], [[k('crouch')], 'Crouch'], [[k('prone')], 'Prone'],
+      [['RMB', k('adsToggle')], 'Aim'], [[k('reload')], 'Reload'], [[k('swapWeapon')], 'Swap'], [[k('melee')], 'Knife'],
+      [[k('lethal')], 'Lethal'], [[k('tactical')], 'Tactical'], [[k('deployStreak')], 'Use streak'],
+      [[k('cycleStreak')], 'Next streak'], [['TAB'], 'Scores'], [['ESC'], 'Pause'],
+    ]);
     const lethal = this.$('lethalLabel');
     if (lethal) lethal.textContent = 'LETHAL [' + this.bindLabel('lethal') + ']';
     const tactical = this.$('tacticalLabel');
@@ -830,6 +885,7 @@ const UI = {
     const wrap = this.$('spawnClasses');
     wrap.replaceChildren();
     this.$('btnChangeClass').classList.toggle('hidden', !!ladder);
+    this.$('btnSpawnEdit').classList.toggle('hidden', !!ladder);
     if (ladder) {
       this.$('spawnTitle').textContent = 'WEAPON LADDER';
       const steps = document.createElement('ol');
@@ -857,22 +913,32 @@ const UI = {
       const c = choices[index];
       // The fixed reward preset bypasses normal class unlocks and sanitization.
       const equipment = [c.lethal, c.tactical].filter(k => k && k !== 'none' && THROWABLES[k]);
+      const attached = slot => (c.attachments?.[slot] || []).filter(id => ATTACHMENTS[id]).map(id => ATTACHMENTS[id].name);
       const rows = [
-        ['Primary', WEAPONS[c.primary].name],
-        ['Secondary', WEAPONS[c.secondary].name],
-        ['Perks', c.perks.map(id => perkById(id)?.name || id).join(' / ')],
-        ['Equipment', equipment.map(k => THROWABLES[k].name).join(' / ')],
-        ['Killstreaks', c.killstreaks.map(k => KILLSTREAKS[k]?.name || k).join(' / ')],
-        ['Camo', this.classCamoLine(c)],
+        ['Primary', [WEAPONS[c.primary].name], attached('primary')],
+        ['Secondary', [WEAPONS[c.secondary].name], attached('secondary')],
+        ['Perks', c.perks.map(id => perkById(id)?.name || id)],
+        ['Equipment', equipment.map(k => THROWABLES[k].name + ' ×' + THROWABLES[k].count)],
+        ['Killstreaks', KILLSTREAK_ORDER.filter(k => c.killstreaks.includes(k)).map(k => KILLSTREAKS[k].name)],
       ];
       detail.replaceChildren();
-      for (const [label, value] of rows) {
+      for (const [label, values, extras] of rows) {
         const term = document.createElement('dt');
         term.textContent = label;
         const desc = document.createElement('dd');
-        desc.textContent = value || 'None';
+        if (extras) {
+          desc.className = 'weapon';
+          desc.textContent = values[0];
+        }
+        for (const value of extras || (values.length ? values : ['None'])) {
+          const chip = document.createElement('span');
+          chip.className = 'chip';
+          chip.textContent = value;
+          desc.append(chip);
+        }
         detail.append(term, desc);
       }
+      this.$('btnSpawnEdit').classList.toggle('hidden', index === DARING_DAVID_INDEX);
     };
     choices.forEach((c, i) => {
       const button = document.createElement('button');
@@ -888,7 +954,13 @@ const UI = {
         subtitle.textContent = c.unlockDesc + ' (' + progress.got + '/' + progress.total + ')';
         button.title = 'Remaining: ' + progress.missing.map(m => MAP_NAMES[m] || m).join(', ');
       }
+      if (i < this.classes.length) {
+        const key = document.createElement('kbd');
+        key.textContent = i + 1;
+        button.append(key);
+      }
       button.append(title, subtitle);
+      button.ondblclick = () => this.$('btnDeploy').click();
       button.onclick = () => { AudioSys.uiClick(); select(i); };
       list.append(button);
     });
