@@ -694,6 +694,7 @@ class Bot {
     this.scanT = Math.random() * 0.15;
     this.stuckT = 0; this.lastPos = new THREE.Vector3();
     this.lastUnstickWp = -1; this.unstickN = 0;
+    this.watchdogSnaps = 0; // #16: hard watchdog re-snaps this match (verification counter)
     this.wanderT = 0; this.wanderDir = { x: 0, z: 0 };
     this.respawnT = 1 + Math.random() * 2;
     this.deathAnimT = 0;
@@ -1030,6 +1031,26 @@ class Bot {
     this.lastUnstickWp = wp;
     this.path = [wp];
     this.pathIdx = 0;
+  }
+
+  // #16 watchdog escalation: unstickN has counted several straight no-progress
+  // windows (each 1.2 s) and the ordinary unsticks haven't freed this bot —
+  // re-resolve at the nearest visible waypoint and jitter yaw, so the next
+  // move axis differs from the geometry that keeps snagging the body.
+  _watchdogSnap() {
+    this.watchdogSnaps++;
+    const g = this.world.graph;
+    if (!g.points.length) return;
+    const cands = visibleWaypoints(g, this.pos, this.world.colliders, 4);
+    const wp = cands.length ? cands[Math.floor(Math.random() * cands.length)]
+                            : nearestWaypoint(g, this.pos, this.world.colliders);
+    this.lastUnstickWp = wp;
+    this.path = [wp];
+    this.pathIdx = 0;
+    this.combatPath = null; this.tacticKind = null; this.tacticT = .8;
+    this.strafeDir *= -1; this.strafeT = .8;
+    this.yaw += (Math.random() - 0.5) * 1.4; // jitter the snag axis
+    this.stuckT = 0;
   }
 
   _scanForTarget() {
@@ -1371,8 +1392,13 @@ class Bot {
       // stuck detection while pathing
       this.stuckT += dt;
       if (this.stuckT > 1.2) {
-        if (this.pos.distanceTo(this.lastPos) < 0.35) { this.unstickN++; this._unstick(); }
-        else this.unstickN = 0;
+        if (this.pos.distanceTo(this.lastPos) < 0.35) {
+          this.unstickN++;
+          // #16: a few seconds of straight no-progress means the ordinary
+          // unsticks aren't freeing this bot — escalate to the watchdog snap.
+          if (this.unstickN >= 3) this._watchdogSnap();
+          else this._unstick();
+        } else this.unstickN = 0;
         this.lastPos.copy(this.pos);
         this.stuckT = 0;
       }
