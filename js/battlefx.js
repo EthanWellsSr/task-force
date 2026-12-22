@@ -293,6 +293,7 @@ function updateCrossbowBolts(dt) {
       const damaged = hit.bot.hurt(Math.round(dmg), player, bolt.def.name, hit.head);
       fxSpark(_boltImpact, true);
       if (damaged) {
+        player.hits = (player.hits || 0) + 1; // match stats — bolt accuracy (crossbow is player-only)
         const killed = wasAlive && !hit.bot.alive;
         if (killed) bolt.killCount++;
         UI.showHitmarker(killed, hit.head);

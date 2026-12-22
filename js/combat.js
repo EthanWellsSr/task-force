@@ -56,6 +56,9 @@ function registerKill(killer, victim, weaponName, headshot) {
       victim.recentDamagers.length = 0; // engagement's over
     }
     addModeKillScore(killer, victim, weaponName);
+    // match stats — per-weapon kill tally behind the "best gun" readout
+    const wk = killer._weaponKills || (killer._weaponKills = {});
+    wk[weaponName] = (wk[weaponName] || 0) + 1;
     UI.killfeed(killer.name, killer.team, victim.name, victim.team, weaponName, headshot,
       killer.isPlayer || victim.isPlayer);
     if (killer.isPlayer) {
@@ -134,6 +137,11 @@ function registerKill(killer, victim, weaponName, headshot) {
 function damagePlayer(dmg, attacker, weaponName, headshot, bypassProtect, shot) {
   if (!player.alive || G.state !== 'playing') return;
   if (player.spawnProtectT > 0 && !bypassProtect) return; // #18a spawn invuln
+  // match stats — damage taken, and dealt by an enemy hand (grenade splash
+  // counts too; accuracy never does)
+  player.dmgTaken = (player.dmgTaken || 0) + dmg;
+  if (attacker && attacker !== player && attacker.team !== player.team)
+    attacker.dmgDealt = (attacker.dmgDealt || 0) + dmg;
   player.hp -= dmg;
   player.sinceDamage = 0;
   recordDamage(player, attacker); // #16d
@@ -332,6 +340,7 @@ function firePlayerShot(w) {
   }
 
   if (anyHit) {
+    player.hits = (player.hits || 0) + 1; // match stats — per trigger pull, not per pellet
     UI.showHitmarker(anyKill, anyHeadshot);
     if (!anyKill) AudioSys.hit(false);
   } else if (protectedHit) {

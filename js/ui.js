@@ -459,6 +459,12 @@ const UI = {
           if (!this.$('btnDeploy').disabled) this.$('btnDeploy').click();
         }
       }
+      // End screen: Enter rematches on the same map/mode - keyboard parity with Deploy
+      if (!this.$('endScreen').classList.contains('hidden') && /^(Numpad)?Enter$/.test(e.code)
+          && !e.target.closest?.('.menu-btn')) {
+        e.preventDefault();
+        this.$('btnRematch').click();
+      }
       if (e.code !== 'Escape') return;
       if (!this.$('settingsScreen').classList.contains('hidden')) this.$('btnSettingsBack').click();
       else if (!this.$('classScreen').classList.contains('hidden')) this.$('btnClassBack').click();
@@ -1477,6 +1483,14 @@ const UI = {
   },
 
   // One table per side, shared by the live scoreboard and the match recap.
+  // shared match-stat readouts for the live scoreboard and the end recap
+  accPct(c) { return c.shotsFired ? Math.round(100 * (c.hits || 0) / c.shotsFired) + '%' : '&mdash;'; },
+  bestGun(c) { // argmax of per-weapon kills; insertion order breaks ties deterministically
+    let g = null;
+    for (const k in c._weaponKills) if (!g || c._weaponKills[k] > c._weaponKills[g]) g = k;
+    return g || '&mdash;';
+  },
+
   renderBoards(wrap, mode, combatants, scores) {
     const ffa = mode.structure === 'ffa';
     const ladder = mode.scoreSource === 'gunLadder';
@@ -1486,12 +1500,12 @@ const UI = {
       [mode.teamLabels?.[team] || team.toUpperCase(), team, scores[team] || 0, all.filter(c => c.team === team)]);
     wrap.innerHTML = sides.map(([name, cls, score, list]) => `
       <div class="sb-team${ffa ? ' ffa' : ''}"><div class="sb-head ${cls}"><span>${name}</span><span>${score}</span></div>
-        <table><thead><tr><th>#</th><th>NAME</th>${ladder ? '<th>TIER</th>' : ''}<th>K</th><th>D</th><th>A</th><th>K/D</th></tr></thead>
+        <table><thead><tr><th>#</th><th>NAME</th>${ladder ? '<th>TIER</th>' : ''}<th>ACC%</th><th>K</th><th>D</th><th>A</th><th>K/D</th><th>DMG</th></tr></thead>
         <tbody>${list.map((c, i) => `<tr${c.isPlayer ? ' class="me"' : ''}><td>${i + 1}</td>
-          <td>${c.name}${c === best ? '<b class="mvp">TOP</b>' : ''}</td>
+          <td>${c.name}${c === best ? '<b class="mvp">TOP</b>' : ''}<small class="sb-gun">${this.bestGun(c)}</small></td>
           ${ladder ? `<td>${scores[c.team] || 0}</td>` : ''}
-          <td>${c.kills}</td><td>${c.deaths || 0}</td><td>${c.assists || 0}</td>
-          <td>${(c.kills / Math.max(1, c.deaths || 0)).toFixed(2)}</td></tr>`).join('')}</tbody></table></div>`).join('');
+          <td>${this.accPct(c)}</td><td>${c.kills}</td><td>${c.deaths || 0}</td><td>${c.assists || 0}</td>
+          <td>${(c.kills / Math.max(1, c.deaths || 0)).toFixed(2)}</td><td>${Math.round(c.dmgDealt || 0)}</td></tr>`).join('')}</tbody></table></div>`).join('');
   },
 
   buildScoreboard(mode, combatants, scores) {
@@ -1574,9 +1588,12 @@ const UI = {
       this.$('endScore').textContent = `${mode.teamLabels?.[left] || left}  ${scores[left] || 0}  —  ${scores[right] || 0}  ${mode.teamLabels?.[right] || right}`;
     }
     const cells = [['Place', '#' + place], ['Kills', me.kills], ['Deaths', me.deaths], ['Assists', me.assists || 0],
-      ['K/D', (me.kills / Math.max(1, me.deaths)).toFixed(2)], ['Headshots', commit ? commit.stats.headshots : 0]];
+      ['K/D', (me.kills / Math.max(1, me.deaths)).toFixed(2)], ['Headshots', commit ? commit.stats.headshots : 0], ['Accuracy', this.accPct(me)],
+      ['Damage Dealt', (me.dmgDealt || 0).toLocaleString()], ['Damage Taken', (me.dmgTaken || 0).toLocaleString()]];
     this.$('endStats').innerHTML = cells.map(([label, value]) => `<div><dt>${label}</dt><dd>${value}</dd></div>`).join('');
     this.renderBoards(this.$('endBoards'), mode, combatants, scores);
+    // Rematch says what it replays, so the flow reads as one action, not a mystery button
+    this.$('btnRematch').textContent = 'REMATCH - ' + (MAP_NAMES[mapId] || '?') + ' / ' + (mode?.name || '');
     this.$('btnNextMap').textContent = 'NEXT: ' + MAP_NAMES[this.nextMap(mapId)];
     this.show('endScreen');
   },

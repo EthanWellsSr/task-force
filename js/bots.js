@@ -862,6 +862,10 @@ class Bot {
   hurt(dmg, attacker, weaponName, headshot, bypassProtect) {
     if (!this.alive) return false;
     if (this.spawnProtectT > 0 && !bypassProtect) return false; // #18a spawn invuln
+    // match stats — damage taken, and dealt to a hand on another team
+    this.dmgTaken = (this.dmgTaken || 0) + dmg;
+    if (attacker && attacker.team !== this.team)
+      attacker.dmgDealt = (attacker.dmgDealt || 0) + dmg;
     this.hp -= dmg;
     this.world.api.recordDamage(this, attacker); // #16d: assist tracking
     // getting shot reveals the attacker
@@ -1165,6 +1169,7 @@ class Bot {
     this.world.api.noteShot(this);
 
     if (hit) {
+      this.hits = (this.hits || 0) + 1; // match stats — accuracy numerator
       if (t.isPlayer) this.world.api.playerDamage(Math.round(dmg), this, w.name, headshot, false, { origin: muzzle.clone(), aim: aim.clone() });
       else t.hurt(Math.round(dmg), this, w.name, headshot);
     }

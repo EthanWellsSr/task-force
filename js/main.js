@@ -613,6 +613,9 @@ function noteShot(ent) {
   // with ninja (→ ~5 m) like every other modifier in this codebase
   if (suppressed) earshot *= 0.35;
   for (const b of G.bots) b.hearShot(ent, earshot);
+  // match stats — one shot count per trigger pull (player, bots, crossbow;
+  // throwables never route through here, so accuracy stays honest)
+  ent.shotsFired = (ent.shotsFired || 0) + 1;
 }
 
 // Stereo pan (-1..1) of a world position from the player's point of view:

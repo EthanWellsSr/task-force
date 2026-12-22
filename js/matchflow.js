@@ -150,7 +150,11 @@ function startMatch(mapId, modeId = 'tdm') {
   }
   G.combatants = [player, ...G.bots];
   G.map.updateContacts = Graphics.contactShadows(G.scene,G.bots.length+1,G.colliders);
-  for (const c of G.combatants) c._replay = [];
+  for (const c of G.combatants) {
+    c._replay = [];
+    // per-match scoreboard stats reset with every match start/rematch
+    c.shotsFired = 0; c.hits = 0; c.dmgDealt = 0; c.dmgTaken = 0; c._weaponKills = {};
+  }
   if (isGunGameMode()) {
     for (const c of G.combatants) prepareGunGameCombatant(c);
   }

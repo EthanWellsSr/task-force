@@ -4,8 +4,6 @@ Scope rules I'm using: single-file or tight edits to existing modules, testable 
 opening index.html or running checks/*.cjs, no new toolchains or assets beyond what's
 in the repo. Easiest first:
 
-7. Match stats screen upgrade. Per-match scoreboard polish in ui.js/aftermath.js: accuracy
-   %, damage dealt/taken, best weapon per player, plus a post-match "rematch" flow.
 8. Accessibility pass. Colorblind-safe team colors, a reduced-motion mode for camera shake
    and flashes, and keyboard-only menu navigation where missing.
 9. Gamepad support. Map stick/mouse equivalents via the Gamepad API: move, aim, fire, jump,
@@ -32,6 +30,9 @@ in the repo. Easiest first:
    few seconds, re-resolve to the nearest visible waypoint and jitter yaw so snags on
    geometry self-heal instead of jittering forever. Verify by counting watchdog re-snaps
    during an offline.cjs match run (expect near zero on all six maps).
+17. Recent match form. Store each finished match's result (map, mode, outcome, K/D) in
+   Profile via localStorage and render a compact RECENT FORM strip on the end screen;
+   cap it at five entries. Verify entries persist across rematches and a full reload.
 
 Notes on my odds: items 3, 4, 7 are solid fits for me — mostly reading code,
 small targeted edits, verifiable in place. Items 2, 6, 8, 9 need more taste but are doable.

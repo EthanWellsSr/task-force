@@ -655,10 +655,12 @@ label { display:block; font-size:10px; letter-spacing:2px; color:#b7c1c9; margin
 .sb-wrap :is(td,th):nth-child(2) { text-align:left; }
 .sb-wrap td:nth-child(2) { font-weight:700; }
 .sb-wrap tr.me td { background:#523221; color:#ffc299; font-weight:800; }
+/* best-weapon readout under each scoreboard name */
+.sb-wrap td small.sb-gun { display:block; font-size:9px; letter-spacing:.5px; color:inherit; opacity:.6; margin-top:2px; max-width:130px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .mvp { margin-left:8px; padding:2px 5px; font-size:9px; letter-spacing:1px; color:#1b1206; background:#ffd27a; }
 #endScreen .recap { display:flex; gap:18px; align-items:flex-start; }
 #endStats { display:flex; justify-content:center; margin-bottom:20px; }
-#endStats div { min-width:104px; padding:10px 14px; background:#111c26d9; }
+#endStats div { min-width:84px; padding:10px 12px; background:#111c26d9; }
 #endStats div + div { border-left:1px solid #ffffff1c; }
 #endStats dt { font-size:10px; letter-spacing:1px; text-transform:uppercase; color:#aebbc5; }
 #endStats dd { margin-top:4px; font-size:25px; font-weight:800; font-variant-numeric:tabular-nums; }
