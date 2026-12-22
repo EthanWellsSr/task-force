@@ -124,7 +124,8 @@ function buildSoldierWeaponMesh(ref) {
   const recipe=typeof VM_RECIPES!=='undefined' && VM_RECIPES[key];
   if(recipe) {
     const mesh=soldierWeaponBody(def,recipe);
-    const [y,z]=(VM_HANDS[key] || VM_HANDS[def.model]).trig;
+    const hands=VM_HANDS[key] || VM_HANDS[def.model];
+    const [y,z]=hands.trig;
     // The view camera stretches some rifles lengthwise. Keep the world
     // version within the shoulder-to-grip reach of the rig.
     const scale = def.model==='pistol' ? 1 : def.model==='sniper' ? .9 : .79;
@@ -132,6 +133,11 @@ function buildSoldierWeaponMesh(ref) {
     g.position.set(0,1.205-y,.41+z*scale);
     g.add(mesh);
     g.userData.muzzle=g.position.z+mesh.geometry.userData.muzzle*scale;
+    const fore=VM_GRIP[key] || VM_GRIP[def.model];
+    const [hy,hz]=hands.sup || [fore.y-.018,fore.z];
+    // Slide back along a long fore-end rather than stretching the elbow.
+    g.userData.supportZ=THREE.MathUtils.clamp(g.position.z-.10-hz*scale,.31,.54);
+    g.userData.supportY=g.position.y-1.25+hy;
   } else {
     const model = def?.model || 'ar';
     const length = { pistol:.126, smg:.343, lmg:.622, shotgun:.565, sniper:.76, marksman:.68 }[model] || .5;
@@ -287,11 +293,12 @@ function soldierSection(key, build, fabric) {
 const armAxis = new THREE.Vector3(0,-1,0);
 const reachDir = new THREE.Vector3(), bendDir = new THREE.Vector3(), armSpan = new THREE.Vector3();
 function poseArms(ud, prone, recoil) {
-  const compact = ud.gun.userData.compact;
+  const grip = ud.gun.userData;
   for (const {upper,lower,hand,side} of ud.arms) {
     const support = side < 0;
-    hand.position.set(support ? .022 : .096, support ? -.033 : -.045,
-      support ? (compact ? .345 : .545) : .31);
+    if (support) hand.position.set(.022,grip.supportY ?? -.033,
+      grip.supportZ ?? (grip.compact ? .345 : .54));
+    else hand.position.set(.096,-.045,.31);
     hand.position.applyQuaternion(ud.shoulders.quaternion).add(ud.shoulders.position);
     hand.quaternion.copy(ud.shoulders.quaternion);
     upper.position.copy(ud.shoulders.position);

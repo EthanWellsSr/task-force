@@ -154,6 +154,24 @@ async function checkSoldierRig(page) {
         }
       }
     }
+    for (const key of Object.keys(WEAPONS)) {
+      setSoldierWeapon(actor,key);
+      const model = rig.gun.children[0];
+      if (!Number.isFinite(rig.flash.position.z) ||
+          !model.geometry.attributes.position.array.every(Number.isFinite))
+        throw Error(key+' invalid soldier weapon');
+      if (VM_RECIPES[key] && model.geometry !== buildSoldierWeaponMesh(key).children[0].geometry)
+        throw Error(key+' weapon geometry was not reused');
+      for (const pitch of [-.52,0,.62]) {
+        poseSoldier(rig,0,0,pitch,false,1);
+        actor.updateMatrixWorld(true);
+        for (const {upper,lower,hand} of rig.arms) {
+          if (!(upper.scale.y<=1.01 && lower.scale.y<=1.01)) throw Error(key+' arm overextended');
+          end.set(0,-.305,0).applyMatrix4(lower.matrix);
+          jointError=Math.max(jointError,end.distanceTo(hand.position));
+        }
+      }
+    }
     return {penetration,soleGap,jointError};
   });
   assert.ok(result.penetration < .002,'Leg intersects the floor during stance transition');
