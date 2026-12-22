@@ -61,6 +61,15 @@ function registerKill(killer, victim, weaponName, headshot) {
     wk[weaponName] = (wk[weaponName] || 0) + 1;
     UI.killfeed(killer.name, killer.team, victim.name, victim.team, weaponName, headshot,
       killer.isPlayer || victim.isPlayer);
+    // #13 teammate loss ping — team play only (FFA and Gun Game have no
+    // friendly teams to lose): when an enemy cooks one of your own, log the
+    // loss and stamp that killer's spot as a known-hostile minimap blip.
+    if (!victim.isPlayer && G.mode && G.mode.structure === 'teams' && victim.team === player.team) {
+      UI.rewardFeed('COOKED DOWN BY ' + killer.name, 'bad');
+      let ping = G.hostilePings.find(p => p.killer === killer);
+      if (!ping) { ping = { killer }; G.hostilePings.push(ping); }
+      ping.x = killer.pos.x; ping.z = killer.pos.z; // last known wins
+    }
     if (killer.isPlayer) {
       AudioSys.hit(true);
       // P4/P5: XP + lifetime stats by kill source. Nuke kills award nothing

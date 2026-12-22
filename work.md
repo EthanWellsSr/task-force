@@ -4,9 +4,6 @@ Scope rules I'm using: single-file or tight edits to existing modules, testable 
 opening index.html or running checks/*.cjs, no new toolchains or assets beyond what's
 in the repo. Easiest first:
 
-13. Teammate loss ping. When a teammate dies (TDM), mark the killer's last-known position on
-    the minimap and drop one line into the reward feed ("COOKED down by <name>"); verify it
-    clears at match reset and never fires in FFA/Gun Game.
 14. Score pressure milestones. When a team crosses half the score limit, and again when any
     team sits within 10 of it, announce once per milestone via streakBanner + reward feed;
     wire the checks into updateScores/matchflow.js so rematches re-arm them.
@@ -41,6 +38,10 @@ in the repo. Easiest first:
     amber-light the ammo counter and play a short dry click once per magazine (re-arm on
     reload or weapon swap); verify Gun Game ladder steps and scavenger pickups don't
     false-trigger it by checking the class in a Playwright run against #ammoBox.
+23. End-screen top fragger callout. On the match results screen, badge the row of the
+    top fragger (most kills, K/D tie-break) and add one "TOP FRAG — <name>" line to the
+    results header; verify in FFA and Gun Game the right combatant wins the badge and
+    that it re-picks correctly on rematches.
 
 Notes on my odds: items 3, 4, 7 are solid fits for me — mostly reading code,
 small targeted edits, verifiable in place. Items 2, 6, 8, 9 need more taste but are doable.

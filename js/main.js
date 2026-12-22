@@ -16,6 +16,7 @@ const G = {
   timeLeft: 600, time: 0,
   uavUntil: 0,
   firstBloodKiller: null, // first enemy kill of the match; reset in match setup
+  hostilePings: [], // #13: enemies who cooked a teammate — last-known-position blips
   // P61: counter-UAV comms jam. jamTeam = the team the jam LANDED ON
   // ('*' in FFA = everyone but the deployer, resolved via jamFrom since
   // FFA teams are per-combatant). Read through commsJammed(ent).
@@ -422,6 +423,16 @@ function drawMinimap() {
       mmCtx.lineTo(x, y + 4); mmCtx.lineTo(x - 4, y);
       mmCtx.closePath(); mmCtx.fill();
     }
+  }
+  // #13 known-hostile blips: enemies who cooked a teammate keep a red X at
+  // their last known spot for the rest of the match (startMatch clears them)
+  for (const p of G.hostilePings) {
+    const [x, y] = toMap(p.x, p.z);
+    mmCtx.strokeStyle = '#ff4436'; mmCtx.lineWidth = 2;
+    mmCtx.beginPath();
+    mmCtx.moveTo(x - 3, y - 3); mmCtx.lineTo(x + 3, y + 3);
+    mmCtx.moveTo(x + 3, y - 3); mmCtx.lineTo(x - 3, y + 3);
+    mmCtx.stroke();
   }
   // friendly care packages: a gold crate marker at the drop point so you can
   // actually find where it came down (dashed while still parachuting in)
