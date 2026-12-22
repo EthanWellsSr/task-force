@@ -2692,7 +2692,9 @@ function deployNuke() {
   _nukeT = NUKE_COUNTDOWN;
   AudioSys.nukeSiren();
   Profile.onNukeCalled();        // P5: immediate lifetime stat
+  const xpBefore = Profile.MatchXP.total;
   Profile.MatchXP.onNukeCalled(); // P4: flat +1000, no per-kill XP
+  UI.showXp(Profile.MatchXP.total - xpBefore);
   // Daring David gate: recording this veteran nuke may complete the unlock. If
   // it's the map that finishes it, celebrate in-game now and flag the end
   // screen to show the reward banner after the match.
@@ -5114,15 +5116,14 @@ function smokeDetonate(t) {
 // deploy. P61: while your comms are jammed the line leads with the
 // warning (drawMinimap refreshes this on jam start/end transitions).
 function refreshStreakTag() {
-  const parts = [];
-  if (commsJammed(player)) parts.push('⚠ COMMS JAMMED');
+  UI.setJammed(commsJammed(player));
+  let tag = null;
   const b = player._bankedStreaks;
   if (b.length) {
-    let txt = '▲ ' + b[player._streakSel].name + ' — [' + UI.bindLabel('deployStreak') + ']';
-    if (b.length > 1) txt += '  ' + (player._streakSel + 1) + '/' + b.length + ' [' + UI.bindLabel('cycleStreak') + ']';
-    parts.push(txt);
+    tag = b[player._streakSel].name + '  [' + UI.bindLabel('deployStreak') + ']';
+    if (b.length > 1) tag += '\n' + (player._streakSel + 1) + ' of ' + b.length + '  ·  next [' + UI.bindLabel('cycleStreak') + ']';
   }
-  UI.setStreakTag(parts.length ? parts.join('   ') : null);
+  UI.setStreakTag(tag);
 }
 
 function bankKillstreak(ks, announce = true) {

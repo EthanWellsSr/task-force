@@ -76,7 +76,7 @@ On the loadout screen, `1`-`5` picks a class and `Enter` deploys.
 - **Bots** — 4 difficulty levels (Options menu), they patrol, hunt, strafe, and use the killfeed like you do
 - **Maps** — Tsar Taverns, Derrick Dunes, Freightlock, Breachworks, Dead Lease, and Chinook's Rest
 - **Options** — match rules, rebindable keys, separate aiming sensitivity, field of view,
-  full screen, and crosshair color, all reachable from the pause menu
+  HUD size, full screen, and crosshair color, all reachable from the pause menu
 - Health regen, hitmarkers, headshots, killfeed, minimap (enemies show when they fire),
   fixed and variable scope sway (hold Shift to steady), damage direction indicator
 

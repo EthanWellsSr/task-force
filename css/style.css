@@ -470,8 +470,9 @@ label { display:block; font-size:10px; letter-spacing:2px; color:#b7c1c9; margin
 #nextStreakPips .on { background:#ff863d; }
 #streakTag {
   margin-top:4px; padding:7px 9px; background:#ff863d; color:#180f08;
-  font-size:10px; font-weight:800; letter-spacing:.6px; line-height:1.4;
+  font-size:10px; font-weight:800; letter-spacing:.6px; line-height:1.5; white-space:pre-line;
 }
+#jamTag { margin-top:4px; padding:7px 9px; background:#7c2018; color:#ffe3dd; font-size:10px; font-weight:800; letter-spacing:.6px; }
 #streakBanner {
   position:absolute; top:84px; left:50%; transform:translateX(-50%);
   padding:8px 40px; white-space:nowrap; font-size:15px; font-weight:800; letter-spacing:2px; color:#ffa068;
@@ -558,7 +559,7 @@ label { display:block; font-size:10px; letter-spacing:2px; color:#b7c1c9; margin
 }
 #reloadHint {
   position:absolute; left:50%; top:57%; width:130px; transform:translateX(-50%); text-align:center;
-  font-size:12px; font-weight:800; letter-spacing:2px; color:#ffbd8f; text-shadow:0 1px 3px #000; white-space:pre;
+  font-size:12px; font-weight:800; letter-spacing:2px; color:#fff; text-shadow:0 0 3px #000,0 1px 4px #000; white-space:pre;
 }
 #reloadHint.empty { color:#ff8a76; }
 #reloadHint > div { height:4px; margin-top:7px; background:#0009; visibility:hidden; }
@@ -608,11 +609,11 @@ label { display:block; font-size:10px; letter-spacing:2px; color:#b7c1c9; margin
 }
 #killMsg {
   position:absolute; left:50%; top:64%; transform:translateX(-50%);
-  font-size:14px; font-weight:700; letter-spacing:2px; color:#ff863d; text-shadow:0 1px 3px #000;
-  transition: color .1s;
+  padding:6px 34px; white-space:nowrap; font-size:14px; font-weight:800; letter-spacing:1.5px; color:#fff; text-shadow:0 1px 3px #000;
+  background:linear-gradient(90deg,transparent,#090e14b8 20% 80%,transparent);
 }
 #killMsg.streak {
-  font-size:18px; color:#ff5c5c; text-shadow:0 0 12px rgba(255,80,50,.6), 0 1px 3px #000;
+  font-size:18px; color:#ffb27f;
   letter-spacing:3px;
 }
 #scopeOverlay { position:absolute; inset:0; }
@@ -771,3 +772,5 @@ label { display:block; font-size:10px; letter-spacing:2px; color:#b7c1c9; margin
   .sb-team { width:100%; flex:none; }
   .panel-buttons .menu-btn, .spawn-actions .menu-btn { padding:12px 10px; font-size:11px; letter-spacing:.5px; }
 }
+.sb-panel.narrow { width:min(720px,94vw); }
+#hud > :is(#minimap,#streaks,#vitals,#ammoBox,#killfeed,#scorebar,#objText,#streakBanner,#killMsg,#reloadHint) { zoom:var(--hud,1); }

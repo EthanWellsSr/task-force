@@ -76,12 +76,12 @@ const GEAR_NOTES = {
   smoke: 'Blocks sight lines for 8 seconds.',
   decoy: 'Fakes gunfire to pull enemies away.',
   snapshot: 'Marks nearby enemies for 5 seconds.',
-  flashbang: 'Blinds anyone looking its way.',
+  flashbang: 'Blinds everyone nearby, teammates too. Look away to halve it.',
   uav: 'Shows enemies on the minimap for 20 seconds.',
   cuav: 'Jams enemy comms for 15 seconds.',
   carepackage: 'Drops ammo or a random killstreak.',
-  airstrike: 'Calls bombs onto the battlefield.',
-  napalm: 'Sets a lane of the map on fire.',
+  airstrike: 'Drops a line of bombs where you aim.',
+  napalm: 'Rains fire on random spots across the map.',
 };
 
 const CROSSHAIR_COLORS = { white: '#ffffff', green: '#5dff8a', cyan: '#4fe3ff', yellow: '#ffe45c', magenta: '#ff6cf0' };
@@ -92,7 +92,7 @@ const UI = {
     friendlyDifficulty: 'regular', enemyDifficulty: 'regular',
     difficulty: 'regular',
     teamSize: 6, scoreLimit: 75, timeLimit: 600,
-    adsSens: 1.0, crossColor: 'white', crossDot: true,
+    adsSens: 1.0, hudScale: 1.0, crossColor: 'white', crossDot: true,
   },
   classes: [],
   editIdx: 0,        // class being edited
@@ -109,6 +109,7 @@ const UI = {
     this.renderClassEditor();
     this.renderControlHints();
     this.applyCrosshair();
+    this.applyHudScale();
     AudioSys.setVolume(this.settings.volume);
     // cache crosshair line elements so crosshairSpread() avoids per-frame querySelector calls
     this._chT = document.querySelector('.ch-t');
@@ -380,11 +381,13 @@ const UI = {
         this.saveSettings();
         if (key === 'volume') AudioSys.setVolume(this.settings.volume);
         if (key === 'fov') MAIN.applyFov();
+        if (key === 'hudScale') this.applyHudScale();
       });
     };
     bindRange('setSens', 'sens', 'setSensVal', v => v.toFixed(1));
     bindRange('setFov', 'fov', 'setFovVal', v => v.toFixed(0));
     bindRange('setVol', 'volume', 'setVolVal', v => Math.round(v * 100) + '%');
+    bindRange('setHud', 'hudScale', 'setHudVal', v => Math.round(v * 100) + '%');
     bindRange('setAds', 'adsSens', 'setAdsVal', v => v.toFixed(1));
     for (const [name, color] of Object.entries(CROSSHAIR_COLORS)) {
       const chip = document.createElement('button');
@@ -454,6 +457,8 @@ const UI = {
     });
   },
 
+  applyHudScale() { this.$('hud').style.setProperty('--hud', this.settings.hudScale); },
+
   applyCrosshair() {
     const color = CROSSHAIR_COLORS[this.settings.crossColor] || CROSSHAIR_COLORS.white;
     for (const id of ['crosshair', 'crossPreview']) {
@@ -466,6 +471,7 @@ const UI = {
   renderSettings() {
     const s = this.settings;
     this.$('setAds').value = s.adsSens; this.$('setAdsVal').textContent = s.adsSens.toFixed(1);
+    this.$('setHud').value = s.hudScale; this.$('setHudVal').textContent = Math.round(s.hudScale * 100) + '%';
     this.$('setCrossDot').checked = s.crossDot;
     this.$('setFullscreen').checked = !!document.fullscreenElement;
     this.$('matchNote').textContent = MAIN.inMatch() ? 'Changes here apply to your next match.' : '';
@@ -1388,6 +1394,8 @@ const UI = {
   },
 
   // banked-killstreak selector under the minimap (null hides it)
+  setJammed(on) { this.$('jamTag').classList.toggle('hidden', !on); },
+
   setStreakTag(text) {
     const el = this.$('streakTag');
     if (text) {
@@ -1452,6 +1460,7 @@ const UI = {
 
   buildScoreboard(mode, combatants, scores) {
     this.$('sbTitle').textContent = MAP_NAMES[MAIN.matchInfo().mapId] + ' / ' + mode.name;
+    this.$('sbTitle').parentElement.classList.toggle('narrow', mode.structure === 'ffa');
     this.renderBoards(this.$('sbBoards'), mode, combatants, scores);
   },
 
