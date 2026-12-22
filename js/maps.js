@@ -180,6 +180,18 @@ function finishTexture(kind) {
           if (x % 128 === 5 && y % 32 === 0) value *= .2;
           break;
         }
+        case 'enamel': {
+          const streak=weather(x,y,4,64), patch=weather(x,y,32,32);
+          const wear=grain*.42+streak*.7+patch*.63;
+          value=222+grain*.5+streak*.77+patch*.45;
+          if (wear < -20) {
+            pixels[i]=value*1.08;
+            pixels[i+1]=value*.63;
+            pixels[i+2]=value*.39;
+            continue;
+          }
+          break;
+        }
         case 'corrugated':
           value += 26*Math.sin(x*Math.PI/8);
           if (y%128 < 2) value *= .65;
@@ -258,9 +270,10 @@ class MapKit {
     this._mats = {};
   }
   finish(kind, ...colors) {
-    const metal = kind === 'corrugated';
+    const metal = kind === 'corrugated' || kind === 'enamel';
     const gloss = metal ? 0x383a3c : kind === 'siding' ? 0x161616 : 0x070706;
     for (const color of colors) {
+      if (this._mats[color]?.map === finishTexture(kind)) continue;
       this._mats[color] = new THREE.MeshPhongMaterial({
         color:new THREE.Color(color).multiplyScalar(1.1),
         map:finishTexture(kind), normalMap:reliefTexture(kind),
@@ -351,6 +364,7 @@ class MapKit {
     parent.add(mesh);
   }
   cargo(x, y, z, w, h, d, color) {
+    this.finish('enamel',color);
     this.box(x,y,z,w,h,d,color);
     const alongX = w > d;
     const half = Math.max(w,d)/2, side = Math.min(w,d)/2;
@@ -1373,6 +1387,9 @@ function buildDerrickDunes(scene, colliders) {
   scene.fog = new THREE.Fog(0xdcb887, 70, 150);
 
   k.finish('sand', 0xc2a36b);
+  k.finish('enamel', oxide, DECK, PIPE, MACHINE, 0x7a7a48, 0x8a8a45);
+  k.finish('corrugated', SHED);
+  k.finish('concrete', 0x8f8878, 0x9c8455, 0x6a5a48);
   // sand: desert plain beyond the dunes, solid slab inside
   k.box(0, -0.55, 0, 1200, 1, 1200, 0xbf9f68, { solid: false, shadow: false }); // fills the nuke-cutscene horizon
   k.box(0, -0.5, 0, W * 2 + 4, 1, W * 2 + 4, 0xc2a36b);
@@ -1842,6 +1859,7 @@ function buildFreightlock(scene, colliders) {
   // decorative, so collision/nav are unchanged from a plain box.
   function container(cx, cy, cz, axis, color, len = CL) {
     const ax = axis === 'x';
+    k.finish('enamel',color);
     k.box(cx, cy, cz, ax ? len : 2.6, H, ax ? 2.6 : len, color);   // body + collider
     ribs(cx, cy, cz, ax, len, color);
     frame(cx, cy, cz, ax ? len / 2 : 1.3, ax ? 1.3 : len / 2);
@@ -1860,6 +1878,7 @@ function buildFreightlock(scene, colliders) {
   // frame/lintel only, no body/end collider) so a player or bot walks
   // straight through along the long axis. Nav seeds thread the open axis.
   function hollowContainer(cx, cy, cz, axis, color) {
+    k.finish('enamel',color);
     const len = CL, ax = axis === 'x', hl = len / 2, hw = 1.3;
     const lo = cy - H / 2, hi = cy + H / 2, WT = 0.14;
     // two long side walls (colliders), thin across the short axis, full height
