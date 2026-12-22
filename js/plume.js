@@ -132,5 +132,35 @@ const Plume = (() => {
     group.scale.setScalar(height);
     return {group,material};
   }
-  return {build,surge};
+  function seaMaterial(scale) {
+    return new THREE.ShaderMaterial({
+      uniforms:{field:{value:noiseTile()},age:{value:0},scale:{value:scale},impact:{value:-1}},
+      vertexShader:`
+        varying vec3 world;
+        void main() {
+          vec4 pos=modelMatrix*vec4(position,1.);
+          world=pos.xyz;
+          gl_Position=projectionMatrix*viewMatrix*pos;
+        }`,
+      fragmentShader:noise+`
+        varying vec3 world;
+        uniform float scale,impact;
+        void main() {
+          vec3 view=normalize(cameraPosition-world);
+          vec2 p=world.xz/scale;
+          float wave=billow(vec3(p*vec2(.59,2.7)+vec2(.03,.14)*age,age*.09));
+          float chop=noise3(vec3(p*vec2(3.,18.),age*.55));
+          float detail=1.-smoothstep(9.,68.,distance(cameraPosition,world)/scale);
+          float glint=mix(.5,wave,.33+.67*detail)+.29*detail*(chop-.5);
+          float band=abs(view.x-.60)+.24*abs(view.y);
+          vec3 ocean=mix(vec3(.035,.105,.16),vec3(.23,.38,.44),glint);
+          ocean+=vec3(.98,.55,.24)*exp(-band*7.)*smoothstep(.33,.78,glint);
+          ocean+=vec3(.3,.36,.36)*smoothstep(.78,.97,glint);
+          float reflection=exp(-abs(p.x)*.115-max(0.,-p.y)*.31);
+          if(impact>=0.) ocean+=vec3(1.,.42,.11)*reflection*glint*exp(-impact*.41);
+          gl_FragColor=vec4(mix(ocean,vec3(.78,.54,.43),.55*pow(1.-view.y,6.)),1.);
+        }`,
+    });
+  }
+  return {build,surge,seaMaterial};
 })();

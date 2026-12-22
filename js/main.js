@@ -3365,7 +3365,8 @@ function buildFreightlockNukeDiorama(B) {
   const ocean = tagGroup('freightlock-open-ocean', 'open-ocean');
   const oceanSurface = new THREE.Mesh(
     new THREE.BoxGeometry(oceanSpan, 0.04, oceanSpan),
-    new THREE.MeshBasicMaterial({ color: WATER }));
+    Plume.seaMaterial(B));
+  g.userData.sea = oceanSurface.material.uniforms;
   oceanSurface.position.set(0, waterY - 0.02, 0);
   ocean.add(oceanSurface);
   let waveCount = 0;
@@ -3701,6 +3702,12 @@ function updateNukeCine(dt) {
   const c = _cine;
   if (!c) return;
   c.t += dt;
+
+  if (c.diorama?.userData.sea) {
+    const sea = c.diorama.userData.sea;
+    sea.age.value = c.t;
+    sea.impact.value = c.impactT;
+  }
 
   // Derrick Dunes' walking beams nod slowly and out of phase, like an active
   // field rather than a grid of static props.
