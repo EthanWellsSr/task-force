@@ -219,5 +219,51 @@ const Aftermath = (() => {
     };
   }
 
-  return {collapse,fragments,vehicles,cargo};
+  // A camera-space veil follows the projected centre of the incandescent
+  // cloud. As the fire cools, scattered light gives way to dusty air.
+  function atmosphere(parent) {
+    const material=new THREE.ShaderMaterial({
+      transparent:true,depthTest:false,depthWrite:false,
+      uniforms:{age:{value:0},center:{value:new THREE.Vector2()},aspect:{value:1}},
+      vertexShader:`
+        varying vec2 screen;
+        void main() {
+          screen=position.xy;
+          gl_Position=vec4(screen,0.,1.);
+        }`,
+      fragmentShader:`
+        varying vec2 screen;
+        uniform float age,aspect;
+        uniform vec2 center;
+        void main() {
+          vec2 offset=(screen-center)*vec2(aspect,1.);
+          float radius=length(offset);
+          float glare=exp(-radius*2.35)*exp(-age*.49);
+          float smoke=smoothstep(2.,8.,age);
+          float vignette=.14*dot(screen,screen);
+          vec3 tint=mix(vec3(.06,.047,.043),vec3(.24,.205,.18),smoke);
+          float shade=.17+vignette*.67;
+          float hot=clamp(glare*1.27,0.,1.);
+          float alpha=hot+(1.-hot)*shade;
+          vec3 bloom=mix(vec3(1.,.69,.32),vec3(1.,.99,.91),1.-smoothstep(.04,.39,radius));
+          gl_FragColor=vec4(mix(tint,bloom,hot/alpha),alpha);
+        }`,
+    });
+    const veil=new THREE.Mesh(new THREE.PlaneGeometry(2,2),material);
+    veil.frustumCulled=false;
+    veil.renderOrder=1000;
+    parent.add(veil);
+    const point=new THREE.Vector3();
+    return (age,cloud,height,camera)=>{
+      camera.updateMatrixWorld();
+      point.copy(cloud.position);
+      point.y+=height*cloud.scale.y*(.39+.54*THREE.MathUtils.smoothstep(age,.32,3.7));
+      point.project(camera);
+      material.uniforms.center.value.set(point.x,point.y);
+      material.uniforms.aspect.value=camera.aspect;
+      material.uniforms.age.value=age;
+    };
+  }
+
+  return {collapse,fragments,vehicles,cargo,atmosphere};
 })();

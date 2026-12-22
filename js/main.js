@@ -3747,6 +3747,7 @@ function nukeImpact(x, z) {
   }
   c.restoreStructures=Aftermath.collapse(structures,cloud.group,
     c.surface.material.uniforms.front,c.cloudHeight);
+  c.atmosphere=Aftermath.atmosphere(c.diorama);
   c.updateShards=Aftermath.fragments(structures,cloud.group.position,c.cloudHeight,c.diorama);
   for (let i = 0; i < 12; i++) { // burning ground around the zero point
     const a = Math.random() * Math.PI * 2, r = 2 + Math.random() * c.B * 0.45;
@@ -3889,6 +3890,7 @@ function updateNukeCine(dt) {
     const s = cloudGrowth(c.impactT);
     c.cloud.group.scale.set(s, s, s);
     const front=s*(.15+.64*(1-Math.exp(-c.impactT*.65)));
+    c.atmosphere(c.impactT,c.cloud.group,c.cloudHeight,G.camera);
     c.updateShards(c.impactT,front);
     c.vehicles.update(c.impactT,front);
     c.updateCargo?.(c.impactT,front);
