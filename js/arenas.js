@@ -1319,7 +1319,10 @@ function buildDerrickDunes(scene, colliders) {
   }
   for (const u of [446.4, 462.5]) p.block(u - .7, 254.2, u + .7, 255.6, L3 - L1 - .24, OXIDE, { y: L1 });
   const X = [446.4, 462.8].map(u => p.x(u)), Z = [236.2, 255.4].map(v => p.z(v));
-  for (const y of [L2, L2 + 0]) for (const z of Z) { beam([X[0], y, z], [X[1], y + 2.76, z], .1, OXIDE); beam([X[1], y, z], [X[0], y + 2.76, z], .1, OXIDE); }
+  for (const z of Z) {
+    beam([X[0], L2, z], [X[1], L3 - .24, z], .1, OXIDE);
+    beam([X[1], L2, z], [X[0], L3 - .24, z], .1, OXIDE);
+  }
   for (const [y, u1, v1, u2, v2] of [[L1, 423, 224.3, 495.4, 238.6], [L1, 423, 238.6, 463, 268.5], [L2, 446.4, 236, 463, 255.6], [L3, 446.4, 236, 463, 255.6]])
     for (const v of [v1, v2]) beam([p.x(u1), y - .12, p.z(v)], [p.x(u2), y - .12, p.z(v)], .27, DARK);
   p.wall(423, 237, 446.4, 237, L1 - .24, SHED2, { gaps: [door(440, 1.7)] });
@@ -1337,7 +1340,20 @@ function buildDerrickDunes(scene, colliders) {
   });
   // crown: mast and flood lamps
   beam([p.x(448), L3, p.z(238)], [p.x(448), L3 + 6, p.z(238)], .14, DARK);
-  for (const y of [L3 + 3, L3 + 4.6]) beam([p.x(448) - .8, y, p.z(238)], [p.x(448) + .8, y, p.z(238)], .07, OXIDE);
+  k.trim(scene, add => {
+    const x = p.x(448), z = p.z(238);
+    for (const [y, side] of [[L3 + 3, -1], [L3 + 4.6, 1]]) {
+      add(x, y, z, 1.8, .09, .09, OXIDE);
+      for (const dx of [-.65, .65]) {
+        add(x + dx, y, z + side * .16, .72, .54, .26, DARK);
+        add(x + dx, y, z + side * .3, .61, .43, .04, 0xffe6ac);
+        for (const offset of [-.1, .1])
+          add(x + dx, y + offset, z + side * .33, .64, .018, .025, DARK);
+      }
+    }
+    add(x, L3 + 6, z, .28, .12, .28, DARK);
+    add(x, L3 + 6.16, z, .18, .22, .18, 0xe33e23);
+  });
 
   // ---- pipes
   const PY = 3.6;
