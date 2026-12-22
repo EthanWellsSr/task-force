@@ -205,6 +205,39 @@ class Blueprint {
       }
     }
   }
+  // Close the sightline through gaps in the irregular lot walls. Keep
+  // every panel outside the playable rectangle, flush with its movement stop.
+  boundary(w,d,desert) {
+    const body=desert ? 0xb6976d : 0x81847f;
+    const coping=desert ? 0x846546 : 0x545c5c;
+    const height=desert ? 3.1 : 2.65;
+    this.k.finish(desert ? 'stucco' : 'concrete',body);
+    const scene=this.k.scene;
+    this.k.trim(scene,add=>{
+      for(const sign of [-1,1]) for(const alongX of [false,true]) {
+        const half=alongX?w:d, stop=alongX?d:w;
+        const count=Math.ceil(half*2/3.6);
+        const width=half*2/count;
+        const position=sign*(stop+.12);
+        this.k.box(alongX?0:position,height/2,alongX?position:0,
+          alongX?half*2+.48:.24,height,alongX ? .24 : half*2,body,{solid:false});
+        const trim=(u,y,a,b,c,color)=>alongX
+          ? add(u,y,position,a,b,c,color) : add(position,y,u,c,b,a,color);
+        trim(0,height,2*half,.13,.32,coping);
+        trim(0,.23,2*half,.45,.29,coping);
+        for(let j=0;j<=count;j++) {
+          const u=-half+j*width;
+          trim(u,height/2,.16,height,.34,coping);
+          trim(u,height+.095,.23,.09,.39,body);
+          if(!desert && j<count) {
+            trim(u,height+.39,.058,.78,.058,0x393d3c);
+            for(const dy of [.29,.52,.74]) trim(u+width/2,height+dy,width,.021,.021,0x393d3c);
+          }
+        }
+      }
+    });
+  }
+
   // Out-of-bounds blocks: [x, z, width, height, depth] in metres.
   flats(list, colors) {
     list.forEach(([x, z, w, h, d], i) => {
@@ -862,6 +895,7 @@ function buildDeadLease(scene, colliders) {
     stack.position.set(x, h / 2, z); scene.add(stack);
   }
 
+  p.boundary(W,D,false);
   const spawns = {
     tf: p.points([[388, 52], [415, 34], [448, 40], [470, 34], [520, 36], [552, 48], [415, 90], [522, 90]]),
     sp: p.points([[300, 448], [335, 443], [366, 451], [400, 446], [418, 449], [448, 449], [480, 444], [482, 400]]),
@@ -1225,6 +1259,7 @@ function buildChinooksRest(scene, colliders) {
   for (const [u, v, h] of [[611, 227.5, 7], [633.5, 282, 7.6], [618, 303, 6.6], [638, 313, 7.2], [610.6, 260.5, 6.8], [643, 244, 7.4]]) p.palm(p.x(u), p.z(v), h);
   for (const [u, v] of [[617, 236], [628, 262], [646, 292], [626, 312], [640, 262]]) p.shrub(p.x(u), p.z(v));
 
+  p.boundary(W,D,true);
   const spawns = {
     tf: p.points([[221, 334], [233, 311], [262, 334], [284, 328], [260, 285], [289, 270], [308, 370], [313, 350]]),
     sp: p.points([[652, 226], [656, 262], [640, 232], [650, 304], [625, 314], [602, 222], [655, 285], [597, 270]]),
