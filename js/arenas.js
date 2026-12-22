@@ -1042,10 +1042,23 @@ function buildChinooksRest(scene, colliders) {
     }
     p.turned(p.x(397.9), p.z(245.5), 4.8, 2.3, -1.234, 2.1); p.turned(p.x(398.7), p.z(248.5), 2.6, 1, -1.234, 1.5, 2);
   }
-  for (const [u, v, r, y] of [[386, 190, 3.2, .02], [392, 208, 4, .024], [391, 224, 2.8, .028], [398, 245, 3.4, .032], [404, 258, 2, .036]]) {
-    const scorch = new THREE.Mesh(new THREE.CircleGeometry(r, 28), k.mat(0x4a4037));
-    scorch.rotation.x = -Math.PI / 2; scorch.position.set(p.x(u), y, p.z(v)); scorch.receiveShadow = true; scene.add(scorch);
-  }
+  // Blend soot into the sand with the same grain as the airborne smoke.
+  // A single batch follows the wreck, with narrower streaks between impacts.
+  const burns = [[386,190,4.2,5,.2], [392,208,4.8,5.8,-.35], [391,224,3.4,4.7,.45],
+    [398,245,4.4,5.3,.3], [404,258,2.8,3.9,-.15], [389,218,.7,5,.12], [397,230,.5,6,.26]];
+  const soot = new THREE.InstancedMesh(new THREE.PlaneGeometry(),
+    new THREE.MeshLambertMaterial({ map: smokeMap, color: 0x796b60, transparent: true, depthWrite: false }),
+    burns.length);
+  const patch = new THREE.Object3D();
+  burns.forEach(([u, v, w, d, yaw], i) => {
+    patch.position.set(p.x(u), .018, p.z(v));
+    patch.rotation.set(-Math.PI / 2, yaw, 0, 'YXZ');
+    patch.scale.set(w * 2, d * 2, 1);
+    patch.updateMatrix();
+    soot.setMatrixAt(i, patch.matrix);
+  });
+  soot.receiveShadow = true;
+  scene.add(soot);
   plume(p.x(393), 2.6, p.z(222), 1);
 
 
