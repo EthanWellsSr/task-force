@@ -161,6 +161,42 @@ const Plume = (() => {
     group.scale.setScalar(height);
     return {group,material};
   }
+  // Keep the surface imprint fixed in world space while the cloud rises.
+  // The disturbance follows the leading lip of surge(), then cools in place.
+  function surface(height,water) {
+    const material=new THREE.ShaderMaterial({
+      uniforms:{field:{value:noiseTile()},age:{value:0},front:{value:0},sea:{value:water?1:0}},
+      transparent:true,depthWrite:false,
+      vertexShader:`
+        varying vec2 local;
+        void main(){
+          local=position.xz;
+          gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+        }`,
+      fragmentShader:noise+`
+        varying vec2 local;
+        uniform float front,sea;
+        void main(){
+          float r=length(local);
+          if(r>front+.08) discard;
+          float n=billow(vec3(local*11.,age*sea*.18));
+          float streak=billow(vec3(local/(.038+r)*21.,r*5.+age*sea*.47));
+          float edge=r+.11*(n-.5)+.082*(streak-.5);
+          float band=1.-smoothstep(front-.08,front+.065,edge);
+          float fade=1.-smoothstep(.14,.76,edge);
+          float hot=exp(-age*.66)*smoothstep(.36,.78,n);
+          vec3 soot=vec3(.074,.06,.052)*(.55+streak)+vec3(.91,.26,.04)*hot;
+          vec3 foam=vec3(.76,.88,.9)*smoothstep(.22,.69,streak);
+          float amount=mix(.84,.54*smoothstep(.25,.63,n),sea);
+          gl_FragColor=vec4(mix(soot,foam,sea),band*fade*amount);
+        }`,
+    });
+    const mesh=new THREE.Mesh(new THREE.PlaneGeometry(1.86,1.86).rotateX(-Math.PI/2),material);
+    mesh.scale.setScalar(height);
+    mesh.position.y=water ? -height*.27/42+.08 : .16;
+    return mesh;
+  }
+
   function seaMaterial(scale) {
     return new THREE.ShaderMaterial({
       uniforms:{field:{value:noiseTile()},age:{value:0},scale:{value:scale},impact:{value:-1}},
@@ -191,5 +227,5 @@ const Plume = (() => {
         }`,
     });
   }
-  return {build,surge,seaMaterial};
+  return {build,surge,surface,seaMaterial};
 })();
