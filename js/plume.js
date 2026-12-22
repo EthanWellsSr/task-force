@@ -93,5 +93,44 @@ const Plume = (() => {
     volume.scale.setScalar(height);
     return volume;
   }
-  return {build};
+  // Offset layers give the leading edge height when seen from low angles.
+  function surge(height, mapId) {
+    const water = mapId === 'freightlock';
+    const tint = water ? 0xd5eef4 : ['deadlease','breachworks'].includes(mapId) ? 0xaaa69e : 0xd5ae7b;
+    const material = new THREE.ShaderMaterial({
+      uniforms:{field:{value:noiseTile()}, age:{value:0}, tint:{value:new THREE.Color(tint)}},
+      transparent:true, depthWrite:false, side:THREE.DoubleSide,
+      vertexShader:`
+        varying vec3 v;
+        void main() {
+          v=position;
+          gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+        }`,
+      fragmentShader:noise+`
+        uniform vec3 tint;
+        varying vec3 v;
+        void main() {
+          float r=length(v.xz);
+          float wave=.15+.64*(1.-exp(-age*.65));
+          if(r>wave+.1) discard;
+          float n=billow(vec3(v.xz*18.,v.y*14.-age*.5));
+          float edge=r-wave+v.y*.78+(n-.5)*.17;
+          float lip=1.-smoothstep(.0,.073,abs(edge));
+          float dust=smoothstep(-.55,0.,edge)*(1.-smoothstep(-.08,.04,edge));
+          float opacity=(lip*.46+dust*.39)*smoothstep(.19,.73,n);
+          opacity*=1.-smoothstep(1.,8.,age);
+          gl_FragColor=vec4(tint*(.48+n*.68+lip*.34),opacity);
+        }`,
+    });
+    const group=new THREE.Group();
+    const geo=new THREE.PlaneGeometry(1.84,1.84).rotateX(-Math.PI/2);
+    for (let i=0;i<5;i++) {
+      const layer=new THREE.Mesh(geo.clone().translate(0,.006+i*.012,0),material);
+      layer.renderOrder=i+1;
+      group.add(layer);
+    }
+    group.scale.setScalar(height);
+    return {group,material};
+  }
+  return {build,surge};
 })();

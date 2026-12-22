@@ -2985,21 +2985,14 @@ function buildMushroomCloud(B, sceneHeight = B * 5) {
   const volume = Plume.build(H);
   g.add(volume);
 
-  // Expanding white-orange pressure ring at the water/deck plane.
-  const shockMaterial = new THREE.MeshBasicMaterial({
-    color: 0xffd39a, transparent: true, opacity: 0.85,
-    side: THREE.DoubleSide, depthWrite: false,
-  });
-  const shockwave = new THREE.Mesh(
-    new THREE.TorusGeometry(H * 0.28, H * 0.022, 8, 64), shockMaterial);
-  shockwave.rotation.x = Math.PI / 2;
-  shockwave.position.y = H * 0.035;
-  g.add(shockwave);
+  const surge = Plume.surge(H,G.mapId);
+  g.add(surge.group);
+  volume.renderOrder = 6;
 
   const light = new THREE.PointLight(0xff6b20, 22, H * 4);
   light.position.y = H * 0.23;
   g.add(light);
-  return { group: g, light, volume, shockwave, shockMaterial };
+  return { group: g, light, volume, surge };
 }
 
 // Tsar Taverns-only desert dressing for the nuke pull-back: scattered saguaro
@@ -3782,10 +3775,8 @@ function updateNukeCine(dt) {
     const s = cloudGrowth(c.impactT);
     c.cloud.group.scale.set(s, s, s);
     c.cloud.volume.material.uniforms.age.value = c.impactT;
-    const shockGrowth = Math.min(1, c.impactT / 3.6);
-    const shockScale = 0.18 + shockGrowth * 2.9;
-    c.cloud.shockwave.scale.set(shockScale, shockScale, shockScale);
-    c.cloud.shockMaterial.opacity = Math.max(0, 0.9 * (1 - c.impactT / 6.8));
+    c.cloud.surge.material.uniforms.age.value = c.impactT;
+    c.cloud.surge.group.visible = c.impactT < 8;
     c.cloud.light.intensity = 8*Math.exp(-c.impactT*1.2) + 1.25*Math.exp(-c.impactT*.34);
     for (const b of G.bots) if (!b.alive) b.update(dt); // death anims play out
     if (c.impactT >= 10.5) {
