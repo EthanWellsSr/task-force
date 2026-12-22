@@ -430,7 +430,7 @@ const Scenery = (() => {
 
   // Paint the paper flush against the actual hit surface, leaving enough
   // clearance for the pooled marks to remain visible on top of the print.
-  function rangeTargets(group) {
+  function rangeTargets(group, targets) {
     const canvas = document.createElement('canvas');
     canvas.width = 512;
     canvas.height = 768;
@@ -476,13 +476,10 @@ const Scenery = (() => {
       mesh.receiveShadow = true;
       group.add(mesh);
     }
-    for (const side of [-1,1]) {
-      for (const x of [-3,3]) paper(x+side*.071,1.12,8.5,side*Math.PI/2);
-      paper(side*6,.93,9.489,Math.PI);
-    }
+    for (const target of targets) paper(...target);
   }
 
-  function build(scene, mapId) {
+  function build(scene, mapId, map) {
     const group = new THREE.Group();
     group.name = 'arena-horizon';
     if (mapId === 'freightlock') deckCranes(group);
@@ -501,8 +498,8 @@ const Scenery = (() => {
       ]);
     }
     if (mapId === 'breachworks') {
-      rangeTargets(group);
-      grove(group, [[19,14.5,9],[23,12,11],[-18,-15.5,10],[-23,-12,8],[-19,16,12],[20,-14,9]]);
+      rangeTargets(group, map.targets);
+      grove(group, [[21,28,10],[22,-24,11],[-21,30,9],[-22,-26,11],[8,38,12],[-9,40,10],[-12,-39,9]]);
     }
     if (mapId === 'deadlease') officeSigns(group);
     scene.add(group);

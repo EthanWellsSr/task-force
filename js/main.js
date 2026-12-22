@@ -5338,17 +5338,18 @@ function startMatch(mapId, modeId = 'tdm') {
   const S = Math.max(G.map.bounds.x, G.map.bounds.z) + 8;
   sun.shadow.camera.left = -S; sun.shadow.camera.right = S;
   sun.shadow.camera.top = S; sun.shadow.camera.bottom = -S;
-  sun.shadow.camera.far = 150;
+  sun.shadow.camera.far = 150 + S;
+  sun.position.multiplyScalar(Math.max(1, S / 34)); // keep long arenas inside the frustum
   G.scene.add(sun);
   G.map.updateSky = Graphics.addSky(G.scene, mapId, sun);
-  G.map.updateSigns = Scenery.build(G.scene, mapId);
+  G.map.updateSigns = Scenery.build(G.scene, mapId, G.map);
   G.scene.fog.near = 9;
   G.scene.fog.far = Math.max(95, G.scene.fog.far * .8);
   G.scene.add(new THREE.HemisphereLight(G.map.hemi.sky, G.map.hemi.ground, G.map.hemi.intensity * .92));
 
   if (mapId === 'tsartaverns') G.map.glassProbe = Graphics.streetGlass(G.scene,G.renderer);
   G.scene.add(G.camera);
-  G.graph = buildNavGraph(G.map.waypointSeeds, G.colliders);
+  G.graph = G.map.graph || buildNavGraph(G.map.waypointSeeds, G.colliders);
   initFxPools(G.scene);
   initGrenadePreview(G.scene);
   buildMinimapBg();
@@ -5521,9 +5522,8 @@ function deploy() {
   player.proneAmt = 0;
   player.pos.copy(pickSpawn(player.team));
   player.vel.set(0, 0, 0);
-  player.yaw = G.mode && G.mode.structure === 'ffa'
-    ? Math.random() * Math.PI * 2
-    : player.team === 'tf' ? (G.mapId === 'derrickdunes' ? Math.PI * 1.25 : Math.PI) : 0;
+  // Look toward the middle of the arena, wherever this spawn sits.
+  player.yaw = Math.atan2(player.pos.x, player.pos.z);
   player.pitch = 0;
   player.alive = true;
   vmRoot.visible = true;
