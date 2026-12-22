@@ -325,7 +325,7 @@ function alignSleeve(sleeve,end) {
 
 // All joint locations use the hip as their origin. Rotate the chest forward
 // on the way down, keeping the head and sight line facing the target.
-function poseSoldier(ud, crouch, prone, pitch = 0, sprint = false, recoil = 0) {
+function poseSoldier(ud, crouch, prone, pitch = 0, sprint = false, recoil = 0, raised = 1) {
   const standingLean = sprint ? .24 : .085;
   const lean = Math.acos(1 - .9*prone) +
     THREE.MathUtils.lerp(standingLean,.41,crouch)*(1-prone);
@@ -340,13 +340,18 @@ function poseSoldier(ud, crouch, prone, pitch = 0, sprint = false, recoil = 0) {
     joint.position.y = hipY;
     joint.position.z = hipZ;
   }
-  ud.head.position.set(0,hipY+.615*up,hipZ+.615*forward+.038);
+  // Bring the cheek to the stock as both arms lift into the sight line.
+  // Ease the lift away as the prone pose puts the elbows on the ground.
+  const brace = (sprint || ud.weaponKey==='tomahawk') ? 0 : raised*(1-prone);
+  ud.head.position.set(.039*brace,hipY+.615*up-.039*brace,hipZ+.615*forward+.038+.025*brace);
+  ud.head.rotation.z=-.105*brace;
   ud.shoulders.position.set(0,hipY+.487*up,hipZ+.487*forward);
   const aim = THREE.MathUtils.clamp(pitch,-.52,.62);
   ud.head.rotation.x = -aim*.72;
   if (ud.tag) ud.tag.position.y = THREE.MathUtils.lerp(2.05-.47*crouch,.96,prone);
   ud.shoulders.rotation.x = -aim + (sprint ? .29 : 0) - recoil*.09;
-  ud.shoulders.position.z -= recoil*.04;
+  ud.shoulders.position.y+=.072*brace;
+  ud.shoulders.position.z-=recoil*.04+.033*brace;
   poseArms(ud,prone,recoil);
 }
 
@@ -651,6 +656,7 @@ class Bot {
     this.crouched = false;
     this.prone = false;
     this.sprinting = false;
+    this.adsAmt = 0;
     this.crouchAmt = 0;
     this.proneAmt = 0;
     this.stanceT = 0;
@@ -763,8 +769,10 @@ class Bot {
     const pWant = this.prone ? 1 : 0;
     this.crouchAmt += (cWant - this.crouchAmt) * Math.min(1, dt * 10);
     this.proneAmt += (pWant - this.proneAmt) * Math.min(1, dt * 8);
+    const raise = this.canSee && !this.sprinting ? 1 : 0;
+    this.adsAmt += (raise-this.adsAmt)*(1-Math.exp(-dt*12));
     poseSoldier(this.mesh.userData, this.crouchAmt, this.proneAmt,
-      this.canSee ? this.pitch : 0, this.sprinting, Math.max(0, this.flashT/.05));
+      this.canSee ? this.pitch : 0, this.sprinting, Math.max(0, this.flashT/.05), this.adsAmt);
     this.mesh.userData.botPose = {
       crouched: this.crouched,
       prone: this.prone,
@@ -783,6 +791,7 @@ class Bot {
     this.velY = 0;
     this.onGround = true;
     this.crouched = false; this.prone = false; this.sprinting = false;
+    this.adsAmt = 0;
     this.crouchAmt = 0; this.proneAmt = 0; this.stanceT = 0;
     this.hp = 100;
     this.alive = true;

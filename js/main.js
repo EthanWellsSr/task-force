@@ -5853,7 +5853,7 @@ function applyReplayFrameToMesh(mesh, frame, replayT, fall = 0, weaponOverride =
   const ud = mesh.userData || {};
   if (ud.body) {
     poseSoldier(ud, frame.crouchAmt || 0, frame.proneAmt || 0,
-      frame.pitch || 0, frame.sprinting, frame.flash ? 1 : 0);
+      frame.pitch || 0, frame.sprinting, frame.flash ? 1 : 0, frame.adsAmt || 0);
     ud.body.rotation.x = -0.16 * (frame.throwAmt || 0);
   }
   if (ud.gun) ud.gun.visible = (frame.throwAmt || 0) < 0.08;
@@ -5959,7 +5959,7 @@ function createKillCamVictim() {
   const mesh = buildSoldierMesh(player.team, 'YOU', false, combatantReplayWeapon(player));
   mesh.position.copy(player.pos);
   mesh.rotation.set(0, (player.yaw || 0) + Math.PI, 0);
-  poseSoldier(mesh.userData, player.crouchAmt, player.proneAmt, player.pitch);
+  poseSoldier(mesh.userData, player.crouchAmt, player.proneAmt, player.pitch, player.sprinting, 0, player.adsAmt);
   animateStride(mesh.userData, 0, 0, false, player.crouchAmt, player.proneAmt);
   mesh.visible = true;
   G.scene.add(mesh);
