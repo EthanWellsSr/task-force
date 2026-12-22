@@ -151,6 +151,21 @@ class Blueprint {
           add(.6, h * .72, side * (hl + .02), .4, .32, .025, 0xe1c272);
         }
       }
+      if (hollow) {
+        // Reflective tape on the jambs distinguishes through routes from sealed stacks.
+        for (const end of [-1, 1]) for (const side of [-1, 1]) {
+          for (let i = 0; i < 5; i++)
+            add(side * hw, h - .28 - i * .19, end * (hl + .071), .115, .17, .015,
+              i % 2 ? 0x272927 : 0xffbc39);
+        }
+        for (let z = -hl + .55; z < hl - .2; z += .62) {
+          add(0, h - .16, z, w - .24, .045, .08, dark);
+          for (const side of [-1, 1])
+            add(side * (hw - .13), h / 2, z, .025, h - .25, .08, dark);
+        }
+        for (let z = -hl + .3; z < hl; z += .6)
+          add(0, .037, z, w - .25, .006, .018, 0x302921);
+      }
       if (hollow) add(0, .02, 0, w - .24, .03, len, 0x4d4131);
     });
     if (quarter) k.markCargo(cx, y + h / 2, cz, !!s, len, hw + (hollow ? .1 : .05));
