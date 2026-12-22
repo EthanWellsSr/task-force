@@ -551,5 +551,42 @@ const Scenery = (() => {
     return group;
   }
 
-  return { build, district };
+  function mesas(group,B,oil) {
+    const random=randomSequence(oil?525:731);
+    const xyz=[], rgb=[], triangles=[];
+    const sides=28;
+    const strata=[[0,1.25,0xad805b],[.19,.85,0xbc8d64],[.3,.66,0x985c3c],
+      [.42,.61,0x87553c],[.46,.63,0xaf7651],[.88,.52,0xa06946],
+      [.94,.54,0x80492e],[1,.49,0xc39162],[1,0,0xc39162]];
+    for(let n=0;n<27;n++) {
+      const angle=2*Math.PI*(n+random()*.5)/27;
+      const distance=B*((oil?11:7)+random()*3);
+      const x=Math.sin(angle)*distance,z=Math.cos(angle)*distance;
+      const height=B*(.55+random()*1.33);
+      const width=B*(.68+random()*1.48);
+      const cuts=Array.from({length:sides},()=>.84+random()*.26);
+      strata.forEach(([y,r,color],level)=>{
+        const tint=new THREE.Color(color);
+        const start=xyz.length/3;
+        for(let j=0;j<sides;j++) {
+          const a=j*2*Math.PI/sides;
+          const radius=r*width*cuts[j];
+          xyz.push(x+Math.sin(a)*radius,y*height*(1+.032*Math.cos(4*a))-.12,
+            z+Math.cos(a)*radius*.72);
+          rgb.push(tint.r,tint.g,tint.b);
+          if(!level) continue;
+          const u=start+j,v=start+(j+1)%sides;
+          triangles.push(u-sides,v-sides,u,v-sides,v,u);
+        }
+      });
+    }
+    const geometry=new THREE.BufferGeometry();
+    geometry.setAttribute('position',new THREE.Float32BufferAttribute(xyz,3));
+    geometry.setAttribute('color',new THREE.Float32BufferAttribute(rgb,3));
+    geometry.setIndex(triangles);
+    geometry.computeVertexNormals();
+    group.add(new THREE.Mesh(geometry,new THREE.MeshLambertMaterial({vertexColors:true})));
+  }
+
+  return { build, district, mesas };
 })();

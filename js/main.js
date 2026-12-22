@@ -3040,16 +3040,7 @@ function buildNukeDiorama(B) {
     tw.position.set(Math.sin(a) * r, NUKE_GROUND_Y + 0.42, Math.cos(a) * r);
     g.add(tw);
   }
-  // rock buttes / mesas on the mid-distance for a horizon silhouette
-  for (let i = 0; i < 11; i++) {
-    const a = Math.random() * Math.PI * 2, r = B * (6 + Math.random() * 8);
-    const h = B * (0.4 + Math.random() * 1.2), w = B * (0.6 + Math.random() * 1.4);
-    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, w * (0.7 + Math.random() * 0.6)),
-      mat(Math.random() < 0.5 ? 0x9a6a4a : 0x8a5a40));
-    m.position.set(Math.sin(a) * r, NUKE_GROUND_Y + h / 2, Math.cos(a) * r);
-    m.castShadow = true;
-    g.add(m);
-  }
+  Scenery.mesas(g,B,false);
   return g;
 }
 
@@ -3277,6 +3268,7 @@ function buildDerrickDunesNukeDiorama(B) {
     box(details, 2.5, 0.12, 0.12, STEEL_DK, B * 9.05, 5.35, z);
   }
 
+  Scenery.mesas(g,B,true);
   g.userData.oilAcreage = {
     pumpjacks: pumpjackCount,
     drillingRigs: rigSites.length,
