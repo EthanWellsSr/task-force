@@ -2222,24 +2222,28 @@ function spawnPointsForTeam(team) {
 
 function pickSpawn(team) {
   const pts = spawnPointsForTeam(team);
-  const enemies = G.combatants.filter(c => c.team !== team && c.alive);
-  const mates = G.combatants.filter(c => c.team === team && c.alive);
-  let best = null, bestScore = -1e9;
+  const living = G.combatants.filter(c => c.alive);
+  const eye = new THREE.Vector3(), chest = new THREE.Vector3();
+  let best = null, bestScore = -Infinity;
   for (const [x, z] of pts) {
-    let minE = 999;
-    for (const e of enemies) {
-      const d = Math.hypot(e.pos.x - x, e.pos.z - z);
-      if (d < minE) minE = d;
+    chest.set(x, 1.15, z);
+    let nearest = 40, mate = 3, exposed = 0, occupied = false;
+    for (const c of living) {
+      const dx = Math.abs(c.pos.x - x), dz = Math.abs(c.pos.z - z);
+      if (c.pos.y < 1.85 && dx < .85 && dz < .85) occupied = true;
+      const d = Math.hypot(dx, dz, c.pos.y);
+      if (c.team === team) {
+        mate = Math.min(mate, d);
+        continue;
+      }
+      nearest = Math.min(nearest, d);
+      eye.copy(c.pos);
+      eye.y += c.isPlayer ? eyeHeight() : c.bodyHeight() - .1;
+      if (losClear(eye, chest, G.colliders)) exposed++;
     }
-    let minM = 999;
-    for (const m of mates) {
-      const d = Math.hypot(m.pos.x - x, m.pos.z - z);
-      if (d < minM) minM = d;
-    }
-    // reward distance from enemies; heavily penalize spawning on top of a
-    // living teammate so two bots respawning the same frame don't overlap
-    let score = minE + Math.random() * 8;
-    if (minM < 3) score -= (3 - minM) * 20;
+    // Prefer hard cover, but don't trade a long sightline for a point-blank spawn.
+    const score = Math.min(nearest, 24) + Math.random() * 3 - (3 - mate) * 6
+      - Math.min(exposed, 3) * 12 - Math.max(0, 6 - nearest) * 10 - (occupied ? 200 : 0);
     if (score > bestScore) { bestScore = score; best = [x, z]; }
   }
   return new THREE.Vector3(best[0], 0, best[1]);
