@@ -21,6 +21,7 @@ Then open http://localhost:8642 in Chrome/Safari/Firefox.
 
 Pick a game mode in the lobby, click a map, choose a class, and hit DEPLOY. In Gun Game
 the weapon ladder replaces class selection. Click the game once to capture your mouse.
+On the loadout screen, `1`-`5` picks a class and `Enter` deploys.
 
 ## Controls
 
@@ -74,6 +75,8 @@ the weapon ladder replaces class selection. Click the game once to capture your 
   Airstrike, Napalm Strike, plus the special Tactical Nuke
 - **Bots** — 4 difficulty levels (Options menu), they patrol, hunt, strafe, and use the killfeed like you do
 - **Maps** — Tsar Taverns, Derrick Dunes, Freightlock, Breachworks, Dead Lease, and Chinook's Rest
+- **Options** — match rules, rebindable keys, separate aiming sensitivity, field of view,
+  full screen, and crosshair color, all reachable from the pause menu
 - Health regen, hitmarkers, headshots, killfeed, minimap (enemies show when they fire),
   fixed and variable scope sway (hold Shift to steady), damage direction indicator
 
@@ -84,7 +87,7 @@ node checks/offline.cjs
 ```
 
 This opens `index.html` straight from the file in headless Chrome with the network off.
-It covers the lobby, options, class editor and deployment, plus weapon animations,
+It covers the lobby, options, class editor, HUD, pause and match results, plus weapon animations,
 soldier poses and GPU memory leaks. No web server is needed.
 
 It requires Node and Playwright. If they aren't found automatically, point to them:

@@ -1049,16 +1049,18 @@ const UI = {
     this.updateKillCam(seconds || 0);
     this.hideKillCamYouMarker();
     this.$('killCam').classList.remove('hidden');
+    this.$('hud').classList.add('replay');
   },
 
   updateKillCam(seconds) {
     const el = this.$('killCamTimer');
-    if (el) el.textContent = 'SPAWN IN ' + Math.max(0, Math.ceil(seconds));
+    if (el) el.textContent = 'RESPAWN IN ' + Math.max(0, Math.ceil(seconds));
   },
 
   hideKillCam() {
     const el = this.$('killCam');
     if (el) el.classList.add('hidden');
+    this.$('hud').classList.remove('replay');
     this.hideKillCamYouMarker();
   },
 

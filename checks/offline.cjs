@@ -78,8 +78,56 @@ async function checkFileLaunch(browser, root) {
   for (const sample of arenas) assert.deepStrictEqual(sample, arenas[0], 'Arena teardown leaked GPU resources');
   await checkCombatGraphics(page);
   await checkSoldierRig(page);
+  await checkInterface(page);
   assert.deepStrictEqual(errors, []);
   await page.close();
+}
+
+async function checkInterface(page) {
+  const visible = id => page.locator('#' + id).isVisible();
+  // Class rows keep their focus after a pick and never equip locked gear.
+  await page.click('#btnClasses');
+  await page.click('[aria-controls="perksKit"]');
+  const before = await page.evaluate(() => JSON.stringify(UI.classes[0]));
+  await page.locator('#perk1List .locked').first().click({ force: true });
+  assert.strictEqual(await page.evaluate(() => JSON.stringify(UI.classes[0])), before, 'Locked perk was equipped');
+  await page.click('[aria-controls="gearKit"]');
+  await page.locator('#lethalList .pick', { hasText: 'NONE' }).click();
+  assert.strictEqual(await page.evaluate(() => UI.classes[0].lethal), 'none');
+  assert.match(await page.evaluate(() => document.activeElement.innerText), /NONE/);
+  await page.keyboard.press('Escape');
+
+  // Pick and deploy by keyboard, then follow a kill through the HUD.
+  await page.click('[data-map="freightlock"]');
+  await page.keyboard.press('2');
+  await page.keyboard.press('Enter');
+  assert.ok(await visible('hud'));
+  assert.strictEqual(await page.evaluate(() => UI.selectedClass), 1);
+  await page.evaluate(() => {
+    const { G, player } = DEBUG;
+    UI.setKeybind('deployStreak', 'KeyH');
+    const foe = G.bots.find(b => b.team !== player.team);
+    for (let i = 0; i < 5; i++) registerKill(player, foe, 'MAC-10', false);
+  });
+  assert.strictEqual(await page.innerText('#xpPop'), '+500');
+  assert.match(await page.innerText('#streakBanner'), /\[H\]/, 'Streak prompt ignores the rebound key');
+
+  // Options and the quit prompt both return to the paused match.
+  await page.waitForFunction(() => document.pointerLockElement);
+  await page.evaluate(() => document.exitPointerLock());
+  await page.waitForSelector('#pauseScreen:not(.hidden)');
+  await page.click('#btnPauseSettings');
+  await page.keyboard.press('Escape');
+  await page.click('#btnQuitMatch');
+  await page.keyboard.press('Escape');
+  assert.ok(await visible('pauseScreen'), 'Cancelled quit left the match');
+
+  await page.evaluate(() => { DEBUG.G.state = 'playing'; endMatch(true); });
+  assert.strictEqual(await page.locator('#endBoards tbody tr').count(), 12);
+  assert.strictEqual(await page.locator('#endBoards tr.me').count(), 1);
+  await page.click('#btnNextMap');
+  assert.strictEqual(await page.evaluate(() => DEBUG.G.mapId), 'breachworks');
+  await page.evaluate(() => MAIN.quitMatch());
 }
 
 async function checkSoldierRig(page) {

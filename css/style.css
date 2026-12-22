@@ -137,15 +137,19 @@ kbd {
   font:700 10px/1.2 monospace; background:#1b262fd9; border:1px solid #53626e; border-bottom-width:2px;
 }
 
+/* Replays drop the live HUD so stale health and ammo don't read as yours. */
+#hud.replay > :is(#vitals,#ammoBox,#streaks,#minimap,#crosshair,#reloadHint,#objText,#targetName,#xpPop,#killMsg,#dmgIndicator,#vignette,#streakBanner,#scorebar,#killfeed,#scopeOverlay) { display:none; }
+#hud.replay::before, #hud.replay::after { content:""; position:absolute; left:0; right:0; height:11vh; background:#05080b; }
+#hud.replay::before { top:0; }
+#hud.replay::after { bottom:0; }
 #killCam {
-  position:absolute; top:82px; left:50%; transform:translateX(-50%);
-  min-width:260px; padding:10px 16px; text-align:center;
-  background:rgba(10,12,8,.78); border:1px solid rgba(255,134,61,.75);
-  color:#f4f6f7; letter-spacing:2px; pointer-events:none;
+  position:absolute; z-index:1; bottom:0; left:50%; transform:translateX(-50%); height:11vh; width:min(900px,92vw);
+  display:flex; align-items:center; gap:18px; color:#f4f6f7; pointer-events:none;
 }
-#killCam .kc-eyebrow { font-size:10px; color:#ff863d; margin-bottom:4px; }
-#killCamKiller { font-size:18px; font-weight:800; }
-#killCamWeapon, #killCamTimer { font-size:10px; color:#aeb49c; margin-top:3px; }
+#killCam .kc-eyebrow { font:700 12px monospace; letter-spacing:2px; color:#ff8a76; }
+#killCamKiller { font-size:26px; font-weight:800; }
+#killCamWeapon { padding:5px 10px; font-size:12px; font-weight:700; background:#ffffff1c; }
+#killCamTimer { margin-left:auto; font-size:13px; font-weight:700; letter-spacing:1px; color:#c3ced7; }
 #killCamYouMarker {
   position:absolute;
   left:0;
@@ -374,7 +378,7 @@ label { display:block; font-size:10px; letter-spacing:2px; color:#b7c1c9; margin
   .spawn-actions { position:sticky; bottom:0; background:#080c10; padding:8px 0; }
 }
 #deathInfo { margin-bottom:16px; }
-#killedByText { font-size:15px; color:#d05040; letter-spacing:2px; margin-bottom:6px; }
+#killedByText { font-size:17px; font-weight:800; color:#ff8a76; letter-spacing:1px; margin-bottom:6px; }
 #respawnCountdown { font-size:26px; font-weight:800; color:#ff863d; }
 
 /* ================= HUD ================= */
