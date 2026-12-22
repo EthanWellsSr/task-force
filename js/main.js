@@ -634,14 +634,25 @@ const VM_RECIPES = {
     s(.004,.005,.002,0xffd88d,0,.079,-.2);
     return .24;
   },
-  f2000({ p, s, m, ring, cyl, dark, mid, black }) {
+  f2000({ shell, p, s, m, ring, cyl, dark, mid, black }) {
     const polymer = 0x555849, inset = 0x34372f;
     // Enclosed bullpup stock, separate cheekpiece and rubber butt pad.
-    p(.092,.129,.405,polymer,0,-.028,-.085);
-    p(.096,.124,.034,black,0,-.031,.12);
-    p(.081,.034,.244,inset,0,.025,.002);
-    p(.078,.075,.335,polymer,0,-.003,-.4);
-    p(.082,.067,.224,inset,0,-.037,-.467);
+    shell(polymer,[
+      [-.305,.061,.075,-.006],[-.276,.085,.098,-.014],
+      [-.226,.089,.108,-.018],[-.168,.092,.128,-.028],
+      [-.06,.094,.126,-.027],[.025,.094,.115,-.021],
+      [.095,.096,.13,-.029],[.108,.093,.126,-.029],
+    ]);
+    shell(black,[[.102,.094,.126,-.029],[.107,.098,.13,-.029],
+      [.123,.098,.13,-.029],[.134,.091,.123,-.029],[.137,.081,.112,-.029]]);
+    shell(inset,[[-.133,.049,.014,.031],[-.09,.078,.025,.03],
+      [.073,.085,.036,.027],[.101,.08,.032,.026],[.11,.07,.023,.024]]);
+    shell(polymer,[[-.572,.049,.046,.003],[-.56,.072,.071,-.002],
+      [-.48,.079,.079,-.004],[-.322,.082,.078,-.003],[-.245,.08,.074,-.002]]);
+    shell(inset,[[-.57,.05,.038,-.023],[-.547,.081,.055,-.032],
+      [-.452,.086,.074,-.037],[-.399,.079,.07,-.036],[-.355,.05,.045,-.027]]);
+    for(let i=-5;i<=5;i++)
+      p(.075-.0014*i*i,.004,.003,black,0,-.029+i*.009,.137);
     p(.046,.095,.056,inset,0,-.078,-.266).rotation.x = -.18;
     p(.035,.026,.145,polymer,0,-.112,-.325);
     p(.036,.088,.037,polymer,0,-.079,-.386).rotation.x = .25;
@@ -1118,6 +1129,9 @@ function buildViewModel(w, switching = false) {
     map: camoOn?.pattern ? camoTexture() : null,
     specular: 0x343a43, shininess: 34,
   });
+  const shell = (color, sections) => {
+    g.add(new THREE.Mesh(Graphics.shell(sections), mat(color)));
+  };
   const part = (wd, h, d, c, x, y, z) => {
     const m = new THREE.Mesh(Graphics.bevel(wd, h, d), mat(c));
     m.position.set(x, y, z);
@@ -1175,7 +1189,7 @@ function buildViewModel(w, switching = false) {
   let len = 0.62;
   const recipe = VM_RECIPES[w.key];
   if (recipe) {
-    len = recipe({ p: part, s: sight, ring: sightRing, o: opticClearance, u: ugrip,
+    len = recipe({ shell, p: part, s: sight, ring: sightRing, o: opticClearance, u: ugrip,
       m: magp, k: cyclep, a: arrowp, str: stringp, cyl, dark, mid, wood, black,
       weapon: w });
   } else if (type === 'ar') {

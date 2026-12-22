@@ -318,5 +318,45 @@ const Graphics = (() => {
     }
   }
 
-  return { addSky, streetGlass, lightHomes, contactShadows, bevel, groundShadows, batchScenery, flash:makeFlash() };
+  // Cross sections advance toward the shooter. Duplicate the UV seam and
+  // share its normals so highlights wrap continuously around molded parts.
+  function shell(sections) {
+    const xyz=[], uv=[], indices=[], n=32, stride=n+1;
+    sections.forEach(([z,w,h,y,power=.6],row)=>{
+      const curve=v=>Math.sign(v)*Math.abs(v)**power;
+      for(let j=0;j<=n;j++){
+        const theta=(j%n)*2*Math.PI/n;
+        xyz.push(w*.5*curve(Math.cos(theta)), y+h*.5*curve(Math.sin(theta)), z);
+        uv.push(j/n,(z-sections[0][0])/(sections[sections.length-1][0]-sections[0][0]));
+        if(row && j<n){
+          const a=(row-1)*stride+j, b=a+stride;
+          indices.push(a,a+1,b,a+1,b+1,b);
+        }
+      }
+    });
+    for(const row of [0,sections.length-1]){
+      const start=xyz.length/3;
+      const [z,w,h,y]=sections[row];
+      for(let j=0;j<n;j++){
+        const k=3*(row*stride+j);
+        xyz.push(xyz[k],xyz[k+1],z);
+        uv.push(.5+xyz[k]/w,.5+(xyz[k+1]-y)/h);
+        if(j>=2) indices.push(start,start+j-(row?1:0),start+j-(row?0:1));
+      }
+    }
+    const geo=new THREE.BufferGeometry();
+    geo.setAttribute('position',new THREE.Float32BufferAttribute(xyz,3));
+    geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+    geo.setIndex(indices);
+    geo.computeVertexNormals();
+    const normal=geo.attributes.normal;
+    for(let a=0;a<sections.length*stride;a+=stride){
+      const v=new THREE.Vector3().fromBufferAttribute(normal,a)
+        .add(new THREE.Vector3().fromBufferAttribute(normal,a+n)).normalize();
+      for(const i of [a,a+n]) normal.setXYZ(i,v.x,v.y,v.z);
+    }
+    return geo;
+  }
+
+  return { shell, addSky, streetGlass, lightHomes, contactShadows, bevel, groundShadows, batchScenery, flash:makeFlash() };
 })();
