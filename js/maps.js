@@ -1569,11 +1569,26 @@ function buildDerrickDunes(scene, colliders) {
   // ---- Pipeline: elevated pipe run covering the north edge, playable
   // over and under, with a spur toward the tower (visual cylinders +
   // one box collider each, supports every ~8 m)
+  const fittings=[];
+  function collar(x,y,z,r,h,axis,color) {
+    const turn=new THREE.Euler(axis==='z'?Math.PI/2:0,0,axis==='x'?Math.PI/2:0);
+    const matrix=new THREE.Matrix4().compose(new THREE.Vector3(x,y,z),
+      new THREE.Quaternion().setFromEuler(turn),new THREE.Vector3(r,h,r));
+    fittings.push({matrix,color});
+  }
   function pipeRun(cx, cz, len, alongZ) {
     for (const [oy, oa] of [[2.85, -0.45], [2.85, 0.45]]) {
-      const m = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, len, 12), k.mat(PIPE));
+      const m = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, len, 28), k.mat(PIPE));
       if (alongZ) { m.rotation.x = Math.PI / 2; m.position.set(cx + oa, oy, cz); }
       else { m.rotation.z = Math.PI / 2; m.position.set(cx, oy, cz + oa); }
+      const count=Math.ceil(len/6);
+      for(let i=0;i<=count;i++) {
+        const t=(len-.22)*(i/count-.5);
+        for(const shift of [-.049,.049]) {
+          collar(m.position.x+(alongZ?0:t+shift),oy,m.position.z+(alongZ?t+shift:0),
+            .589,.081,alongZ?'z':'x',0x544339);
+        }
+      }
       m.castShadow = true; m.receiveShadow = true;
       scene.add(m);
     }
@@ -1624,21 +1639,45 @@ function buildDerrickDunes(scene, colliders) {
   // Front Gate and Fuel Depot; hosts the tower mid-platform route (#8c)
   k.cargo(4, 1.3, 20.5, 6.5, 2.6, 2.5, 0x8a4a35);
   k.cargo(-2.5, 1.3, 19, 2.5, 2.6, 6, 0x9a4a30);
-  const tank = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.4, 5, 14), k.mat(0x8a8a45));
+  const tank = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.4, 5, 32), k.mat(0x8a8a45));
   tank.rotation.z = Math.PI / 2;
   tank.position.set(1, 1.4, 23);
   tank.castShadow = true; tank.receiveShadow = true;
   scene.add(tank);
   k.blocker(1, 1.4, 23, 5, 2.8, 2.8);
 
+  for (const x of [-1.45,-.43,2.43,3.45]) collar(x,1.4,23,1.425,.088,'x',0x53463c);
+  for (const x of [-1.52,3.52]) collar(x,1.4,23,.29,.11,'x',0x53463c);
+
   // ---- Fuel Depot (SE): vertical tanks + barrier clutter
   for (const [tx, tz] of [[-18, 19.5], [-15.5, 16.5]]) {
-    const t = new THREE.Mesh(new THREE.CylinderGeometry(1.7, 1.7, 3.4, 14), k.mat(0x7a7a48));
+    const t = new THREE.Mesh(new THREE.CylinderGeometry(1.7, 1.7, 3.4, 32), k.mat(0x7a7a48));
     t.position.set(tx, 1.7, tz);
     t.castShadow = true; t.receiveShadow = true;
+    for (const y of [.08,1.15,2.25,3.34])
+      collar(tx,y,tz,1.73,y<.1?.16:.069,'y',0x464134);
+    collar(tx,2.83,tz,1.711,.29,'y',0xb4a075);
+    collar(tx,3.44,tz,.46,.09,'y',0x4d4c42);
+    collar(tx,3.51,tz,.51,.059,'y',0x766655);
+    k.trim(scene,add=>{
+      for(const side of [-1,1]){
+        add(tx+side*.265,1.76,tz-1.755,.047,3.32,.054,0x413b32);
+        for(const y of [.22,1.67,3.21])
+          add(tx+side*.265,y,tz-1.69,.051,.057,.19,0x413b32);
+      }
+      for(let i=0;i<11;i++) add(tx,.25+i*.293,tz-1.76,.53,.036,.04,0xa18c65);
+    });
     scene.add(t);
     k.blocker(tx, 1.7, tz, 3.4, 3.4, 3.4);
   }
+  const bands=new THREE.InstancedMesh(new THREE.CylinderGeometry(1,1,1,32),
+    new THREE.MeshPhongMaterial({specular:0x34312a,shininess:22}),fittings.length);
+  fittings.forEach(({matrix,color},index)=>{
+    bands.setMatrixAt(index,matrix);
+    bands.setColorAt(index,new THREE.Color(color));
+  });
+  bands.receiveShadow=true;
+  scene.add(bands);
   k.box(-20.5, 0.65, 14.5, 2.8, 1.3, 0.9, 0x8a8478);
 
   // ---- south barricade CQB pocket (between Fuel Depot and Maintenance):
