@@ -363,11 +363,68 @@ class MapKit {
     mesh.receiveShadow = true;
     parent.add(mesh);
   }
+  // Paint both long faces from one match-local stencil atlas. Keep the
+  // backs culled so lettering stays outside walk-through containers.
+  markCargo(x,y,z,alongX,length,offset) {
+    (this.labels ||= []).push({x,y,z,alongX,length,offset});
+  }
+  paintCargo() {
+    if (!this.labels || typeof document === 'undefined') return;
+    const canvas=document.createElement('canvas');
+    const cols=4, rows=Math.ceil(this.labels.length/cols);
+    canvas.width=512*cols;
+    canvas.height=128*rows;
+    const ctx=canvas.getContext('2d');
+    const xyz=[], uv=[], indices=[];
+    this.labels.forEach(({x,y,z,alongX,length,offset},i)=>{
+      const col=i%cols, row=Math.floor(i/cols);
+      ctx.save();
+      ctx.translate(512*col,128*row);
+      ctx.fillStyle='#dfd9bd';
+      if (this.labels.length<12 || (i*17)%11<5) {
+        ctx.font='italic 900 70px Arial';
+        ctx.fillText(['MISTRAL','KESTREL','ORBIT','STRATA'][i%4],14,80,320);
+        ctx.fillRect(16,91,310,5);
+      }
+      ctx.font='bold 19px monospace';
+      ctx.fillText('TFXU '+(321074+i*917),353,49);
+      ctx.fillText('22G1',353,73);
+      ctx.fillStyle='#dfa12e';
+      for(let n=0;n<3;n++) ctx.fillRect(353+n*22,84,15,12);
+      ctx.restore();
+      for(const sign of [-1,1]) {
+        const base=xyz.length/3;
+        for(const [u,v] of [[0,0],[1,0],[1,1],[0,1]]) {
+          const span=(u-.5)*Math.min(length*.8,4.65)*sign;
+          xyz.push(x+(alongX?span:sign*offset),y+.16+(v-.5)*1.13,z+(alongX?sign*offset:-span));
+          uv.push((col+u)/cols,1-(row+1-v)/rows);
+        }
+        indices.push(base,base+1,base+2,base,base+2,base+3);
+      }
+    });
+    const image=ctx.getImageData(0,0,canvas.width,canvas.height);
+    const grain=surfaceGrain.image;
+    for(let i=0;i<image.data.length;i+=4) {
+      if(grain.data[i%grain.data.length]<212) image.data[i+3]=0;
+    }
+    ctx.putImageData(image,0,0);
+    const map=new THREE.CanvasTexture(canvas);
+    map.anisotropy=4;
+    const geo=new THREE.BufferGeometry();
+    geo.setAttribute('position',new THREE.Float32BufferAttribute(xyz,3));
+    geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+    geo.setIndex(indices);
+    geo.computeVertexNormals();
+    const mesh=new THREE.Mesh(geo,new THREE.MeshLambertMaterial({map,alphaTest:.35}));
+    mesh.receiveShadow=true;
+    this.scene.add(mesh);
+  }
   cargo(x, y, z, w, h, d, color) {
     this.finish('enamel',color);
     this.box(x,y,z,w,h,d,color);
     const alongX = w > d;
     const half = Math.max(w,d)/2, side = Math.min(w,d)/2;
+    this.markCargo(x,y,z,alongX,half*2,side+.027);
     const dark = new THREE.Color(color).multiplyScalar(.63).getHex();
     this.trim(this.scene, add => {
       const panel = (u,v,t,a,b,c,tint) => alongX
@@ -1764,6 +1821,7 @@ function buildDerrickDunes(scene, colliders) {
     [16, -2, 3.75], [10, -2, 3.75], // tower-spur top (dead-ends short of the tip)
   ];
 
+  k.paintCargo();
   return {
     name: 'DERRICK DUNES',
     bounds: { x: W, z: W },
@@ -1825,6 +1883,7 @@ function buildFreightlock(scene, colliders) {
   // single InstancedMesh. `ofs` pushes the ribs out to the visible face for
   // hollow containers whose face sits at a wall, not at ±1.3.
   function ribs(cx, cy, cz, ax, len, color, ofs = 1.3) {
+    k.markCargo(cx,cy,cz,ax,len,ofs+.054);
     const nR = Math.max(3, Math.round((len - 0.3) / 0.32));
     const ribH = H - 0.34, pr = 0.05, hl = len / 2;
     const geo = new THREE.BoxGeometry(ax ? 0.075 : pr, ribH, ax ? pr : 0.075);
@@ -2057,6 +2116,7 @@ function buildFreightlock(scene, colliders) {
   for (let i = 0; i < climbZs.length; i++) pushElevated(centerX, climbZs[i], climbTops[i]);
   push3(4.3, 3.0, 2.6); push3(4.3, 2.0, 2.6);
 
+  k.paintCargo();
   return {
     name: 'FREIGHTLOCK',
     bounds: { x: W, z: D },
@@ -2342,6 +2402,7 @@ function buildBreachworks(scene, colliders) {
     [0, -1.9, 3.2], [0, -0.4, 3.325], [0, 0.8, 3.325],
   ];
 
+  k.paintCargo();
   return {
     name: 'BREACHWORKS',
     bounds: { x: W, z: D },
@@ -2655,6 +2716,7 @@ function buildDeadLease(scene, colliders) {
     [11.5, 2.9], [11.8, 6.8], [15.8, 6.6], [12, 11.3], [16.3, 11.3],
   ];
 
+  k.paintCargo();
   return {
     name: 'DEAD LEASE',
     bounds: { x: W, z: D },
