@@ -151,6 +151,38 @@ const Graphics = (() => {
     }
   }
 
+  // Shade the foot of vertical surfaces. Evaluate height
+  // per fragment so tall uninterrupted wall panels have the same falloff.
+  function shadeFootings(scene) {
+    const materials=new Set();
+    scene.traverse(({material})=>{
+      if (material?.isMeshLambertMaterial || material?.isMeshPhongMaterial) materials.add(material);
+    });
+    for(const material of materials) {
+      const previous=material.onBeforeCompile;
+      const cacheKey=material.customProgramCacheKey()+'/footing';
+      material.customProgramCacheKey=()=>cacheKey;
+      material.onBeforeCompile=function(shader,renderer) {
+        previous.call(this,shader,renderer);
+        shader.vertexShader='varying vec2 footing;\n'+shader.vertexShader.replace(
+          '#include <project_vertex>',`
+          vec4 basePoint=vec4(transformed,1.);
+          vec3 baseNormal=objectNormal;
+          #ifdef USE_INSTANCING
+            basePoint=instanceMatrix*basePoint;
+            baseNormal=mat3(instanceMatrix)*baseNormal;
+          #endif
+          footing=vec2((modelMatrix*basePoint).y,abs(normalize(mat3(modelMatrix)*baseNormal).y));
+          #include <project_vertex>`);
+        shader.fragmentShader='varying vec2 footing;\n'+shader.fragmentShader.replace(
+          '#include <envmap_fragment>',`
+          float shelter=(1.-smoothstep(.0,.65,footing.x))*(1.-footing.y);
+          outgoingLight*=1.-shelter*vec3(.29,.31,.33);
+          #include <envmap_fragment>`);
+      };
+    }
+  }
+
   // A transparent radial burst replaces the solid yellow plane. Reuse the
   // same material across view models and replays; rotation lives on the mesh.
   function makeFlash() {
@@ -454,5 +486,5 @@ const Graphics = (() => {
       .rotateX(Math.PI/2),i%2?0x393835:0x302e2a,0,.002,.043-i*.012);
   }
 
-  return { hatchet, shell, addSky, streetGlass, lightRooms, contactShadows, bevel, groundShadows, batchScenery, flash:makeFlash() };
+  return { shadeFootings, hatchet, shell, addSky, streetGlass, lightRooms, contactShadows, bevel, groundShadows, batchScenery, flash:makeFlash() };
 })();

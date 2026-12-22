@@ -5386,6 +5386,7 @@ function startMatch(mapId, modeId = 'tdm') {
   Graphics.groundShadows(G.scene, G.map.bounds);
   Graphics.batchScenery(G.scene, Math.max(G.map.bounds.x, G.map.bounds.z) > 30 ? 26 : 12);
   if (G.map.rooms) G.map.roomLight = Graphics.lightRooms(G.scene, G.map);
+  Graphics.shadeFootings(G.scene);
   const sun = new THREE.DirectionalLight(G.map.sun.color, G.map.sun.intensity * .78);
   sun.shadow.normalBias = .028;
   sun.shadow.bias = -.00012;
