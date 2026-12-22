@@ -4,9 +4,6 @@ Scope rules I'm using: single-file or tight edits to existing modules, testable 
 opening index.html or running checks/*.cjs, no new toolchains or assets beyond what's
 in the repo. Easiest first:
 
-11. Physics module extraction. _boxOverlap/_fitsAt/moveEntity sit at the top of js/main.js
-    but are shared with bots.js; move them to a js/physics.js loaded before bots.js, and
-    update checks/arenas.cjs, which currently evals them back out of main.js by marker.
 12. Endgame timer warning. When a time-limited match drops under 60s remaining, pulse the
     HUD timer and fire an audio sting; verify the trigger fires once per match in
     ui.js/matchflow.js wiring.
@@ -39,6 +36,10 @@ in the repo. Easiest first:
    and render fading edge wedges in ui.js that clear on respawn. Verify with a
    Playwright run that gets shot from behind: wedge appears, points rearward, and
    is gone after the next spawn.
+21. Floating damage numbers. When a hit lands, pop the damage value above the victim's
+   screen position (crits in yellow); merge hits within ~300ms into one total. Wire
+   combat.js hit events into a ui.js overlay that projects world positions and clears
+   on respawn; verify with Playwright that a burst of shots produces merged floats.
 
 Notes on my odds: items 3, 4, 7 are solid fits for me — mostly reading code,
 small targeted edits, verifiable in place. Items 2, 6, 8, 9 need more taste but are doable.

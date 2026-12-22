@@ -7,8 +7,7 @@ const source = ['graphics', 'maps', 'arenas', 'bots'].map(file =>
   fs.readFileSync(path.join(__dirname, '../js', file + '.js'), 'utf8')).join('\n');
 const { MAPS, losClear, rayWorld, Bot } = new Function('THREE',
   source + '\nreturn { MAPS, losClear, rayWorld, Bot };')(THREE);
-const movement = fs.readFileSync(path.join(__dirname,'../js/main.js'),'utf8')
-  .split('// ---------- global state')[0];
+const movement = fs.readFileSync(path.join(__dirname,'../js/physics.js'),'utf8');
 const {moveEntity,_fitsAt} = new Function('THREE',movement+'\nreturn {moveEntity,_fitsAt};')(THREE);
 const at = ([x, z], y) => new THREE.Vector3(x, y, z);
 const ESCAPE_DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1], [.707, .707], [-.707, .707], [.707, -.707], [-.707, -.707]];
