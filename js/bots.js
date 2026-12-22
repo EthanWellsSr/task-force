@@ -852,6 +852,16 @@ class Bot {
       to = nearestWaypoint(g, this.lastKnown, this.world.colliders);
     } else {
       to = Math.floor(Math.random() * g.points.length);
+      // Large arenas: favour the busier of a few random destinations, so
+      // patrols drift toward the fight instead of wandering empty rooms.
+      if (g.points.length > 450) {
+        const heat = i => Math.min(...this.world.api.getEnemies(this.team)
+          .filter(e => e.alive).map(e => e.pos.distanceTo(g.points[i])));
+        for (let n = 0; n < 3; n++) {
+          const other = Math.floor(Math.random() * g.points.length);
+          if (heat(other) < heat(to)) to = other;
+        }
+      }
     }
     const path = navPath(g, from, to);
     this.path = path;

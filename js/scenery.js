@@ -380,7 +380,7 @@ const Scenery = (() => {
     group.add(cranes);
   }
 
-  function officeSigns(group) {
+  function officeSigns(group, map) {
     function sign(x,z,yaw,number,label) {
       placard(group,x,2.58,z,1.66,.37,yaw,(ctx,w,h) => {
         ctx.fillStyle = '#212c31';
@@ -396,19 +396,9 @@ const Scenery = (() => {
         ctx.fillText(label,number ? 309 : 256,h/2+3,number ? 364 : 470);
       });
     }
-    sign(-14.9,-3.86,0,null,'EXIT  ↓');
-    sign(-7.4,-3.86,0,null,'EXIT  ↓');
-    sign(3,-3.86,0,null,'EXIT  ↓');
-    sign(9.86,4.6,-Math.PI/2,null,'EXIT  ↓');
-    sign(-10.8,3.09,0,'01','ACCOUNTS');
-    sign(-4.6,3.09,0,'01','ACCOUNTS');
-    sign(-8.7,4.91,Math.PI,'02','SALES');
-    sign(-1.7,4.91,Math.PI,'03','RECORDS');
-    sign(7.1,4.91,Math.PI,'04','STORAGE');
-    sign(-2.09,-.2,-Math.PI/2,'00','LOBBY');
-    sign(3.91,2.1,-Math.PI/2,'05','LOCKERS');
+    for (const spec of map.signs) sign(...spec);
     // A stopped clock hanging in reception.
-    placard(group,3.895,2.3,.2,.5,.5,-Math.PI/2,(ctx,w,h) => {
+    placard(group,map.clock[0],2.3,map.clock[1],.5,.5,map.clock[2],(ctx,w,h) => {
       ctx.fillStyle = '#252c30';
       ctx.fillRect(0,0,w,h);
       ctx.translate(256,256);
@@ -501,7 +491,7 @@ const Scenery = (() => {
       rangeTargets(group, map.targets);
       grove(group, [[21,28,10],[22,-24,11],[-21,30,9],[-22,-26,11],[8,38,12],[-9,40,10],[-12,-39,9]]);
     }
-    if (mapId === 'deadlease') officeSigns(group);
+    if (mapId === 'deadlease') officeSigns(group, map);
     scene.add(group);
     if (mapId === 'tsartaverns') return tavernSigns(group);
   }

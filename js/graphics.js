@@ -195,6 +195,63 @@ const Graphics = (() => {
     });
   }
 
+  // Bake ceiling lamps into a small overhead map: red holds brightness, green
+  // the ceiling height. Light therefore stops at the walls and the roof.
+  function lightRooms(scene, { bounds, rooms, lamps }) {
+    const size = 1024, reach = 2 * Math.max(bounds.x, bounds.z) + 4, scale = size / reach;
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = size;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#000';
+    ctx.fillRect(0, 0, size, size);
+    const at = v => Math.round((v + reach/2) * scale); // whole texels, so rooms abut
+    ctx.globalCompositeOperation = 'lighter';
+    for (const [x1,z1,x2,z2,top] of rooms) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(at(x1), at(z1), at(x2)-at(x1), at(z2)-at(z1));
+      ctx.clip();
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.fillStyle = `rgb(26,${Math.ceil(top*20)},0)`;
+      ctx.fillRect(at(x1), at(z1), at(x2)-at(x1), at(z2)-at(z1));
+      ctx.globalCompositeOperation = 'lighter';
+      for (const [x,y,z] of lamps) {
+        const radius = 4.2 + y*.8;
+        const glow = ctx.createRadialGradient(at(x),at(z),0,at(x),at(z),radius*scale);
+        for (let i=0;i<=8;i++) glow.addColorStop(i/8,`rgba(${Math.round(150*(1-i/8)**1.7)},0,0,1)`);
+        ctx.fillStyle = glow;
+        ctx.fillRect(at(x-radius),at(z-radius),2*radius*scale,2*radius*scale);
+      }
+      ctx.restore();
+    }
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.flipY = false;
+    texture.generateMipmaps = false;
+    texture.minFilter = THREE.LinearFilter;
+    const roomMap = { value:texture }, roomReach = { value:reach };
+    function indoorShader(shader) {
+      Object.assign(shader.uniforms, { roomMap, roomReach });
+      shader.vertexShader = 'varying vec3 roomPoint;\n' + shader.vertexShader.replace(
+        '#include <project_vertex>',`
+        vec4 roomLocal = vec4(transformed,1.);
+        #ifdef USE_INSTANCING
+          roomLocal = instanceMatrix * roomLocal;
+        #endif
+        roomPoint = (modelMatrix * roomLocal).xyz;
+        #include <project_vertex>`);
+      shader.fragmentShader = 'varying vec3 roomPoint;\nuniform sampler2D roomMap;\nuniform float roomReach;\n'
+        + shader.fragmentShader.replace('#include <envmap_fragment>',`
+        vec2 roomTexel = texture2D(roomMap, roomPoint.xz/roomReach + .5).rg;
+        if (roomPoint.y < roomTexel.g*12.75 + .03)
+          outgoingLight += diffuseColor.rgb * vec3(1.,.88,.7) * roomTexel.r;
+        #include <envmap_fragment>`);
+    }
+    scene.traverse(({ material }) => {
+      if (material?.isMeshLambertMaterial || material?.isMeshPhongMaterial) material.onBeforeCompile = indoorShader;
+    });
+    return texture;
+  }
+
   // One transparent batch for both soles and the broader body contact.
   // Check support under each footprint independently, including stairs.
   function contactShadows(scene,capacity,colliders) {
@@ -270,7 +327,46 @@ const Graphics = (() => {
 
   // Group static scenery in local cells so the camera can still cull distant
   // sections. Preserve UVs and bake each tint into the merged vertex colors.
-  function batchScenery(scene) {
+  function batchScenery(scene, cell = 12) {
+    // Trim strips and drums arrive as many small batches; draw them together.
+    const trims = new Map(), drums = [];
+    for (const mesh of scene.children) {
+      if (mesh.userData.trim) {
+        if (!trims.has(mesh.material)) trims.set(mesh.material, []);
+        trims.get(mesh.material).push(mesh);
+      } else if (mesh.userData.drum !== undefined) drums.push(mesh);
+    }
+    const matrix = new THREE.Matrix4(), color = new THREE.Color();
+    for (const [material, group] of trims) {
+      const total = group.reduce((sum, mesh) => sum + mesh.count, 0);
+      const merged = new THREE.InstancedMesh(group[0].geometry, material, total);
+      let index = 0;
+      for (const mesh of group) {
+        for (let i = 0; i < mesh.count; i++) {
+          mesh.getMatrixAt(i, matrix);
+          mesh.getColorAt(i, color);
+          merged.setMatrixAt(index, matrix);
+          merged.setColorAt(index++, color);
+        }
+        scene.remove(mesh);
+      }
+      merged.receiveShadow = true;
+      merged.frustumCulled = false;
+      scene.add(merged);
+    }
+    if (drums.length) {
+      const merged = new THREE.InstancedMesh(drums[0].geometry, drums[0].material.clone(), drums.length);
+      merged.material.color.setHex(0xffffff);
+      drums.forEach((mesh, i) => {
+        mesh.updateMatrix();
+        merged.setMatrixAt(i, mesh.matrix);
+        merged.setColorAt(i, mesh.material.color);
+        scene.remove(mesh);
+      });
+      merged.castShadow = merged.receiveShadow = true;
+      merged.frustumCulled = false;
+      scene.add(merged);
+    }
     const cells = new Map();
     for (const mesh of scene.children) {
       if (!mesh.isMesh || mesh.isInstancedMesh || mesh.children.length || mesh.name) continue;
@@ -280,7 +376,7 @@ const Graphics = (() => {
           material.aoMap || material.transparent || material.vertexColors || !material.map) continue;
       const { width, depth } = geometry.parameters;
       if (Math.max(width, depth) > 24) continue;
-      const key = [Math.floor(position.x/12), Math.floor(position.z/12), material.map.id, material.emissive.getHex(),material.userData.glazing,
+      const key = [Math.floor(position.x/cell), Math.floor(position.z/cell), material.map.id, material.emissive.getHex(),material.userData.glazing,
         mesh.castShadow, mesh.receiveShadow].join('/');
       if (!cells.has(key)) cells.set(key, []);
       cells.get(key).push(mesh);
@@ -358,5 +454,5 @@ const Graphics = (() => {
     return geo;
   }
 
-  return { shell, addSky, streetGlass, lightHomes, contactShadows, bevel, groundShadows, batchScenery, flash:makeFlash() };
+  return { shell, addSky, streetGlass, lightHomes, lightRooms, contactShadows, bevel, groundShadows, batchScenery, flash:makeFlash() };
 })();

@@ -2413,9 +2413,15 @@ function carePackageDropPoint() {
   const p = player.pos.clone().addScaledVector(forward, 5);
   p.x = THREE.MathUtils.clamp(p.x, -G.map.bounds.x + 2, G.map.bounds.x - 2);
   p.z = THREE.MathUtils.clamp(p.z, -G.map.bounds.z + 2, G.map.bounds.z - 2);
-  const hit = rayWorld(new THREE.Vector3(p.x, 40, p.z), new THREE.Vector3(0, -1, 0), 45, G.colliders);
-  p.y = hit ? hit.point.y : 0;
-  return p;
+  // Land on the nearest reachable spot under open sky, never on a sealed roof
+  // or beyond the wall.
+  const down = new THREE.Vector3(0, -1, 0), sky = new THREE.Vector3();
+  const near = G.graph.points.slice().sort((a, b) => a.distanceToSquared(p) - b.distanceToSquared(p));
+  for (const spot of near.slice(0, 250)) {
+    const hit = rayWorld(sky.set(spot.x, 40, spot.z), down, 45, G.colliders);
+    if (!hit || Math.abs(hit.point.y - spot.y) < .2) return spot.clone();
+  }
+  return player.pos.clone();
 }
 
 function deployCarePackage() {
@@ -5306,6 +5312,7 @@ function releaseArena() {
   if (!G.scene) return;
   G.scene.remove(G.camera);
   G.map?.glassProbe?.dispose();
+  G.map?.roomLight?.dispose();
   releaseSceneObjects(G.scene);
   G.renderer.renderLists.dispose();
   G.scene = null;
@@ -5327,8 +5334,9 @@ function startMatch(mapId, modeId = 'tdm') {
   G.scene = new THREE.Scene();
   G.map = MAPS[mapId](G.scene, G.colliders);
   Graphics.groundShadows(G.scene, G.map.bounds);
-  Graphics.batchScenery(G.scene);
+  Graphics.batchScenery(G.scene, Math.max(G.map.bounds.x, G.map.bounds.z) > 30 ? 26 : 12);
   if (mapId === 'tsartaverns') Graphics.lightHomes(G.scene);
+  if (G.map.rooms) G.map.roomLight = Graphics.lightRooms(G.scene, G.map);
   const sun = new THREE.DirectionalLight(G.map.sun.color, G.map.sun.intensity * .78);
   sun.shadow.normalBias = .028;
   sun.shadow.bias = -.00012;
