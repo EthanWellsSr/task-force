@@ -547,6 +547,22 @@ function buildBreachworks(scene, colliders) {
   k.sandbags(p.x(460), .7, p.z(440), 17.6, 1.4, 1.2, SANDBAG);
   p.wall(537, 404, 537, 450, H, PLY, { t: .14 }); p.wall(525, 404, 537, 404, H, PLY, { t: .14 });
   k.trim(scene, add => {
+    // Enamel lane plates face the approach from the north (screen right is -x).
+    const digits = ['bc', 'abdeg', 'abcdg', 'bcfg', 'acdfg', 'acdefg'];
+    digits.forEach((digit, i) => {
+      const x = p.x(432 + i * 16), z = p.z(409);
+      add(x, .59, z - .16, .56, .65, .03, STEELD);
+      add(x, .59, z - .18, .5, .59, .02, 0x232729);
+      const segments = { a:[0,2], b:[1,1], c:[1,-1], d:[0,-2], e:[-1,-1], f:[-1,1], g:[0,0] };
+      for (const key of digit) {
+        const [u, v] = segments[key];
+        add(x - u * .105, .59 + v * .105, z - .196, u ? .052 : .21, u ? .21 : .052, .015, 0xffda83);
+      }
+      for (const s of [-1, 1]) {
+        add(x + s * 1.2, .008, p.z(421), .055, .01, 3.45, 0xd4b979);
+        add(x + s * .99, .59, z - .16, .14, .36, .025, 0xc6a244);
+      }
+    });
     const stripe = (u1, v1, u2, v2) => {
       const along = Math.abs(u2 - u1) > Math.abs(v2 - v1);
       const n = Math.round((along ? u2 - u1 : v2 - v1) / 3);
