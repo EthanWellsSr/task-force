@@ -21,6 +21,17 @@ function releaseSceneObjects(root) {
   for (const resource of resources) resource.dispose();
 }
 
+// Final-minute alarm: fires exactly one audio sting per timed match, the
+// instant G.timeLeft crosses into the last 60 s. startMatch re-arms it; the
+// HUD's amber pulse is class-driven in ui.js and needs no state here.
+let _endgameWarned = false;
+
+function endgameAlarm() {
+  if (_endgameWarned || !isFinite(G.timeLeft) || G.timeLeft > 60) return;
+  _endgameWarned = true;
+  AudioSys.finalMinute();
+}
+
 function releaseArena() {
   if (!G.scene) return;
   _cine?.restoreStructures?.();
@@ -81,6 +92,7 @@ function startMatch(mapId, modeId = 'tdm') {
   G.scores = makeModeScores(G.mode);
   G.timeLeft = UI.settings.timeLimit > 0 ? UI.settings.timeLimit : Infinity;
   G.time = 0;
+  _endgameWarned = false; // re-arm the final-minute sting for this match
   _killCam = null;
   killCamCleanupVictim();
   _carePackages.length = 0;

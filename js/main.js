@@ -1460,6 +1460,7 @@ function loop() {
   if (live) {
     G.time += dt;
     G.timeLeft -= dt;
+    endgameAlarm(); // final-minute sting: once per match as the clock crosses 60 s
     if (G.timeLeft <= 0) { G.timeLeft = 0; endMatch(); }
 
     // Freeze the world during the killcam — the replay is a fixed window that

@@ -1338,7 +1338,14 @@ const UI = {
       const m = Math.floor(Math.max(0, timeLeft) / 60), s = Math.floor(Math.max(0, timeLeft) % 60);
       timer = m + ':' + String(s).padStart(2, '0');
     }
-    if (c.timer !== timer) { c.timer = timer; this.$('matchTimer').textContent = timer; this.$('matchTimer').classList.toggle('final', timeLeft <= 30); }
+    const tEl = this.$('matchTimer');
+    if (c.timer !== timer) { c.timer = timer; tEl.textContent = timer; }
+    // final-minute warning: amber while under a minute left, pulsing unless
+    // reduced motion is on; .final keeps its stronger red at 30 s and below.
+    const warn = isFinite(timeLeft) && timeLeft <= 60;
+    tEl.classList.toggle('warn', warn);
+    tEl.classList.toggle('pulse', warn && !this.settings.reducedMotion);
+    tEl.classList.toggle('final', timeLeft <= 30);
   },
 
   showHitmarker(kill, headshot = false) {

@@ -4,9 +4,6 @@ Scope rules I'm using: single-file or tight edits to existing modules, testable 
 opening index.html or running checks/*.cjs, no new toolchains or assets beyond what's
 in the repo. Easiest first:
 
-12. Endgame timer warning. When a time-limited match drops under 60s remaining, pulse the
-    HUD timer and fire an audio sting; verify the trigger fires once per match in
-    ui.js/matchflow.js wiring.
 13. Teammate loss ping. When a teammate dies (TDM), mark the killer's last-known position on
     the minimap and drop one line into the reward feed ("COOKED down by <name>"); verify it
     clears at match reset and never fires in FFA/Gun Game.
@@ -40,6 +37,10 @@ in the repo. Easiest first:
    screen position (crits in yellow); merge hits within ~300ms into one total. Wire
    combat.js hit events into a ui.js overlay that projects world positions and clears
    on respawn; verify with Playwright that a burst of shots produces merged floats.
+22. Low-ammo amber. When the active magazine drops under roughly a quarter of its size,
+    amber-light the ammo counter and play a short dry click once per magazine (re-arm on
+    reload or weapon swap); verify Gun Game ladder steps and scavenger pickups don't
+    false-trigger it by checking the class in a Playwright run against #ammoBox.
 
 Notes on my odds: items 3, 4, 7 are solid fits for me — mostly reading code,
 small targeted edits, verifiable in place. Items 2, 6, 8, 9 need more taste but are doable.

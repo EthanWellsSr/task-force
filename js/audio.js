@@ -711,6 +711,25 @@ const AudioSys = {
     if (this._jamStop) { this._jamStop(); this._jamStop = null; }
   },
 
+  // Final-minute warning: three tight two-tone bursts, urgent but short enough
+  // to sit under gunfire. Fired once per timed match (see endgameAlarm()).
+  finalMinute() {
+    if (!this.ensure()) return;
+    const t = this.ctx.currentTime;
+    for (let i = 0; i < 3; i++) {
+      [988, 740].forEach((f, j) => {
+        const osc = this.ctx.createOscillator();
+        osc.type = 'square'; osc.frequency.value = f;
+        const g = this.ctx.createGain();
+        const at = t + i * 0.16 + j * 0.07;
+        g.gain.setValueAtTime(0.1, at);
+        g.gain.exponentialRampToValueAtTime(0.001, at + 0.09);
+        osc.connect(g); g.connect(this.master);
+        osc.start(at); osc.stop(at + 0.12);
+      });
+    }
+  },
+
   matchEnd(win) {
     if (!this.ensure()) return;
     const t = this.ctx.currentTime;

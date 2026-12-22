@@ -4,7 +4,7 @@
   "description": "A fast, close-quarters browser FPS with bots. No install, no build step.",
   "main": "index.js",
   "scripts": {
-    "test": "node checks/arenas.cjs && CHROME_EXECUTABLE=${CHROME_EXECUTABLE:-/usr/bin/google-chrome} PLAYWRIGHT_REQUIRE=playwright-core node checks/offline.cjs && CHROME_EXECUTABLE=${CHROME_EXECUTABLE:-/usr/bin/google-chrome} PLAYWRIGHT_REQUIRE=playwright-core node checks/cinematics.cjs"
+    "test": "node checks/arenas.cjs && CHROME_EXECUTABLE=${CHROME_EXECUTABLE:-/usr/bin/google-chrome} PLAYWRIGHT_REQUIRE=playwright-core node checks/offline.cjs && CHROME_EXECUTABLE=${CHROME_EXECUTABLE:-/usr/bin/google-chrome} PLAYWRIGHT_REQUIRE=playwright-core node checks/cinematics.cjs && CHROME_EXECUTABLE=${CHROME_EXECUTABLE:-/usr/bin/google-chrome} PLAYWRIGHT_REQUIRE=playwright-core node checks/endgame.cjs"
   },
   "repository": {
     "type": "git",
