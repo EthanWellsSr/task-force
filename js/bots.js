@@ -412,12 +412,22 @@ function buildSoldierMesh(team, name, showTag, weaponRef = null) {
       oval(.121,.14,.062,rubber,0,-.016,.108);
       for (const y of [-.068,.022]) oval(.174,.035,.19,webbing,0,y,0);
     }, c.uniform);
-    const boot = soldierSection('boot', (pad,oval,strip) => {
-      pad(.137,.175,.174,rubber,0,.03,-.016);
-      oval(.145,.133,.282,rubber,0,-.037,.041);
-      pad(.148,.085,.154,0x292928,0,-.052,.112);
-      pad(.152,.032,.298,0x101318,0,-.094,.044);
-      for (let i=0;i<4;i++) strip(.093,.013,.016,webbing,0,.048-i*.019,.069+i*.008);
+    const boot = soldierSection('boot', (pad,oval,strip,profile) => {
+      const leather=0x36322c, sole=0x151617;
+      // Roll the toe up while keeping the planted heel at the rig datum.
+      profile([[-.11,0,0,.04],[-.11,.071,.144,.04,.56],
+        [-.097,.076,.151,.044,.6],[-.079,.076,.151,.044,.6],
+        [-.073,.072,.148,.044,.61],[-.07,0,0,.04]],sole);
+      profile([[-.079,.072,.148,.044,.61],[-.047,.071,.145,.043,.65],
+        [-.021,.068,.128,.032,.71],[.003,.065,.096,.004],
+        [.049,.062,.081,-.013],[.075,.07,.082,-.017],
+        [.104,.069,.081,-.018],[.122,.057,.064,-.016],[.123,0,0]],leather);
+      oval(.138,.073,.108,0x272624,0,-.048,.131);
+      oval(.146,.042,.17,rubber,0,.09,-.015);
+      for (let i=0;i<5;i++) for(const side of [-1,1]) {
+        strip(.079,.008,.009,0x746858,0,.068-i*.017,.068+i*.008,0,side*.22);
+        strip(.008,.014,.023,webbing,side*.073,-.094,.11-i*.041);
+      }
     });
     knee.position.y = boot.position.y = -.385;
     joint.add(knee);
