@@ -286,7 +286,23 @@ class Blueprint {
         alongX ? add(x + u, y, z + s * off, .56, .22, .03, 0x79776e) : add(x + s * off, y, z + u, .03, .22, .56, 0x79776e);
       }
       add(x + (alongX ? .55 : .1), h + .01, z + (alongX ? .1 : .6), .32, .01, .24, 0xd0cab8);
-      if (computer) { add(x, h + .23, z + .215, .37, .3, .012, 0x17262b); add(x, h + .23, z - .215, .37, .3, .012, 0x17262b); }
+      if (computer) {
+        // Face the operator across the short dimension of the desk.
+        const detail = (u, y, v, width, height, depth, color) => {
+          if (alongX) add(x + u, h + y, z + v, width, height, depth, color);
+          else add(x + v, h + y, z - u, depth, height, width, color);
+        };
+        const face = alongX ? .21 : .23;
+        detail(0, .238, face, .38, .31, .024, 0x524f44);
+        detail(0, .238, face + .014, .34, .27, .012, 0x17262b);
+        detail(.16, .049, face, .025, .014, .012, 0xaacc62);
+        for (let i = 0; i < 7; i++)
+          detail(0, .16 + i * .03, -face, .29, .012, .015, 0x514e43);
+        detail(0, .018, .36, .54, .035, .2, 0xb8b09a);
+        for (let i = 0; i < 4; i++)
+          detail(0, .04, .3 + i * .04, .49, .013, .029, 0x615f58);
+        detail(.34, .022, .35, .075, .044, .12, 0xaaa38e);
+      }
     });
   }
 
