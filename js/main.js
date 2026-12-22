@@ -1227,20 +1227,36 @@ function buildViewModel(w, switching = false) {
     g.add(new THREE.Mesh(Graphics.shell(sections), mat(color, true)));
   };
   const part = (wd, h, d, c, x, y, z, molded = false) => {
-    const m = new THREE.Mesh(Graphics.bevel(wd, h, d), mat(c, molded));
+    const geometry = Graphics.bevel(wd,h,d);
+    const material = mat(c,molded);
+    // Rubbed edges catch light on blued and parkerized parts. Use the
+    // bevel normals so broad faces retain their original finish and camo.
+    const red=c>>16, blue=c&255;
+    if (!molded && red<105 && Math.abs(red-blue)<18 && Math.min(wd,h,d)>.005) {
+      const normal=geometry.attributes.normal;
+      const shades=new Float32Array(normal.count*3);
+      for(let i=0;i<normal.count;i++) {
+        const face=Math.max(Math.abs(normal.getX(i)),Math.abs(normal.getY(i)),Math.abs(normal.getZ(i)));
+        const wear=1+(1-face)*(.55+.32*Math.sin(i*13+x*97+y*71+z*52));
+        shades.fill(wear,3*i,3*i+3);
+      }
+      geometry.setAttribute('color',new THREE.BufferAttribute(shades,3));
+      material.vertexColors=true;
+    }
+    const m = new THREE.Mesh(geometry,material);
     m.position.set(x, y, z);
     g.add(m);
     return m;
   };
   const cyl = (r, l, c, x, y, z) => {
-    const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, l, 10), mat(c));
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, l, 20), mat(c));
     m.rotation.x = Math.PI / 2;
     m.position.set(x, y, z);
     g.add(m);
     return m;
   };
   const vcyl = (r, l, c, x, y, z) => {
-    const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, l, 10), mat(c));
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, l, 20), mat(c));
     m.position.set(x, y, z);
     g.add(m);
     return m;
