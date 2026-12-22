@@ -23,6 +23,8 @@ in the repo. Easiest first:
    %, damage dealt/taken, best weapon per player, plus a post-match "rematch" flow.
 9. Accessibility pass. Colorblind-safe team colors, a reduced-motion mode for camera shake
    and flashes, and keyboard-only menu navigation where missing.
+10. Gamepad support. Map stick/mouse equivalents via the Gamepad API: move, aim, fire, jump,
+    reload — additive only, no changes to existing input paths.
 
 Notes on my odds: items 2 (carefully), 4, 5, 8 are solid fits for me — mostly reading code,
 small targeted edits, verifiable in place. Items 3, 7, 9 need more taste but are doable.
