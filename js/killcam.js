@@ -390,6 +390,7 @@ function startKillCam(attacker, weaponName, shot) {
     yaw: lethalFrame.yaw,
     pitch: lethalFrame.pitch,
     weaponName,
+    intel: killerIntelLine(attacker), // #15: killer's condition at the fatal moment
     victim,
     victimReplay,
     aim: lethalFrame.aim,                                    // fatal-round impact point
@@ -418,6 +419,7 @@ function startKillCam(attacker, weaponName, shot) {
 }
 
 function finishKillCam(attacker, weaponName) {
+  const intelLine = _killCam ? _killCam.intel : null; // #15: read before the state dies
   _killCam = null;
   killCamCleanupVictim();
   restorePlayerViewModel(true);
@@ -426,7 +428,7 @@ function finishKillCam(attacker, weaponName) {
   G.state = 'dead';
   player.respawnT = (G.mode || MODES.tdm).respawn ? 1.0 : Infinity;
   document.exitPointerLock && document.exitPointerLock();
-  UI.renderSpawnScreen(`KILLED BY ${attacker ? attacker.name : '?'}  [${weaponName}]`);
+  UI.renderSpawnScreen(`KILLED BY ${attacker ? attacker.name : '?'}  [${weaponName}]`, intelLine);
   UI.setRespawnCountdown(player.respawnT);
   UI.show('spawnScreen');
 }

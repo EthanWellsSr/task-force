@@ -5,6 +5,27 @@
 // is recorded — friendly fire and self-damage never earn an assist. One
 // entry per attacker, its time refreshed on each new hit.
 const ASSIST_WINDOW = 5; // seconds of "current engagement" (~the regen delay)
+const STREAK_WINDOW = 4.0; // seconds between kills that keeps a multi-kill alive
+const STREAK_LABELS = [null, null, 'DOUBLE KILL!', 'TRIPLE KILL!', 'MULTI KILL!', 'RAMPAGE!', 'UNSTOPPABLE!'];
+
+// #15: one-line readout of the killer's condition at the moment you die, for
+// the extra line on the KILLED BY card. Mid-multi-kill (fresh streak window)
+// wins; otherwise a player killer with an unreaped reward in the bank gets
+// called out. Bots never hold rewards, so the bank branch is player-only.
+function killerIntelLine(killer) {
+  if (!killer) return null;
+  const count = killer._killStreakCount || 0;
+  if (count >= 2 && G.time - (killer._lastKillTime ?? -99) <= STREAK_WINDOW) {
+    const label = STREAK_LABELS[Math.min(count, STREAK_LABELS.length - 1)];
+    return 'ON A ' + String(label).replace('!', '');
+  }
+  if (killer.isPlayer && killer._bankedStreaks && killer._bankedStreaks.length) {
+    const ks = killer._bankedStreaks[killer._bankedStreaks.length - 1];
+    return 'HAD ' + ks.name.toUpperCase() + ' BANKED';
+  }
+  return null;
+}
+
 function recordDamage(victim, attacker) {
   if (!attacker || attacker === victim || attacker.team === victim.team) return;
   if (!victim.recentDamagers) victim.recentDamagers = [];
@@ -55,6 +76,14 @@ function registerKill(killer, victim, weaponName, headshot) {
       }
       victim.recentDamagers.length = 0; // engagement's over
     }
+    // #15: multi-kill watch runs for every enemy kill, not just the player's,
+    // so the KILLED BY card can report what condition the killer died in.
+    if (G.time - (killer._lastKillTime ?? -99) <= STREAK_WINDOW) {
+      killer._killStreakCount = (killer._killStreakCount || 0) + 1;
+    } else {
+      killer._killStreakCount = 1;
+    }
+    killer._lastKillTime = G.time;
     addModeKillScore(killer, victim, weaponName);
     // match stats — per-weapon kill tally behind the "best gun" readout
     const wk = killer._weaponKills || (killer._weaponKills = {});
@@ -92,16 +121,9 @@ function registerKill(killer, victim, weaponName, headshot) {
         }
         addWeaponCategoryXpForKill(weaponName, headshot);
       }
-      // kill streak tracking (resets if more than 4 s between kills)
-      const STREAK_WINDOW = 4.0;
-      if (G.time - killer._lastKillTime <= STREAK_WINDOW) {
-        killer._killStreakCount++;
-      } else {
-        killer._killStreakCount = 1;
-      }
-      killer._lastKillTime = G.time;
-      const streakLabels = [null, null, 'DOUBLE KILL!', 'TRIPLE KILL!', 'MULTI KILL!', 'RAMPAGE!', 'UNSTOPPABLE!'];
-      const streakMsg = streakLabels[Math.min(killer._killStreakCount, streakLabels.length - 1)];
+      // #15: the multi-kill counter is maintained above for every enemy kill;
+      // this block only decides what to announce on the player's own streak.
+      const streakMsg = STREAK_LABELS[Math.min(killer._killStreakCount, STREAK_LABELS.length - 1)];
       const hsTag = headshot ? 'HEADSHOT! ' : '';
       // revenge ledger: _hasKilledMe is set on whoever kills the player (in
       // damagePlayer below), so killing that enemy later reads as a revenge
@@ -195,7 +217,7 @@ function damagePlayer(dmg, attacker, weaponName, headshot, bypassProtect, shot) 
       G.state = 'dead';
       player.respawnT = (G.mode || MODES.tdm).respawn ? 3.5 : Infinity;
       document.exitPointerLock && document.exitPointerLock();
-      UI.renderSpawnScreen(`KILLED BY ${attacker ? attacker.name : '?'}  [${weaponName}]`);
+      UI.renderSpawnScreen(`KILLED BY ${attacker ? attacker.name : '?'}  [${weaponName}]`, killerIntelLine(attacker)); // #15
       UI.show('spawnScreen');
     }
   }

@@ -4,9 +4,6 @@ Scope rules I'm using: single-file or tight edits to existing modules, testable 
 opening index.html or running checks/*.cjs, no new toolchains or assets beyond what's
 in the repo. Easiest first:
 
-15. Killcam intel line. When you die to someone mid-multi-kill or with a banked streak, show
-    one extra line on the KILLED BY card ("on a RAMPAGE" / "had CARE PACKAGE banked"); feed
-    killer state from combat.js into killcam.js and clear it per match.
 16. Bot stuck watchdog. Track per-bot no-progress time while a path is assigned; past a
    few seconds, re-resolve to the nearest visible waypoint and jitter yaw so snags on
    geometry self-heal instead of jittering forever. Verify by counting watchdog re-snaps
@@ -42,6 +39,10 @@ in the repo. Easiest first:
 24. Critical health warning. Below 25% HP, pulse the screen-edge vignette red and loop a
     slow heartbeat thump until healed or killed; re-arm per life, go quiet under reduced
     motion, and verify with a Playwright run that both stop once health regens back up.
+25. Hitmarker feedback. When a shot of yours lands damage on an enemy, flash a small
+    crosshair hitmarker (solid for the killing blow); fade it within ~300ms and suppress
+    under reduced motion; wire combat.js hit/kill events into a ui.js overlay element and
+    verify in a Playwright run that firing at a bot lights the marker but missing does not.
 
 Notes on my odds: items 3, 4, 7 are solid fits for me — mostly reading code,
 small targeted edits, verifiable in place. Items 2, 6, 8, 9 need more taste but are doable.

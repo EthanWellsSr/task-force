@@ -969,11 +969,15 @@ const UI = {
   },
 
   // ---------- spawn screen ----------
-  renderSpawnScreen(deathInfo) {
+  renderSpawnScreen(deathInfo, intel) {
     this.renderControlHints();
     this.$('btnSpawnBack').classList.toggle('hidden', !MAIN.canReturnToMapSelect());
     this.$('deathInfo').classList.toggle('hidden', !deathInfo);
     this.$('killedByText').textContent = deathInfo || '';
+    // #15: extra KILLED BY intel line — the killer's condition when you died
+    const el = this.$('killedIntel');
+    el.textContent = intel || '';
+    el.classList.toggle('hidden', !intel);
     this.$('btnDeploy').textContent = MAIN.isPaused() ? 'RESUME' : 'DEPLOY';
     this.$('spawnTitle').textContent = MAIN.isPaused() ? 'NEXT RESPAWN' :
       deathInfo ? 'CHANGE LOADOUT' : 'CHOOSE LOADOUT';

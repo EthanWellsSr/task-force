@@ -379,6 +379,7 @@ label { display:block; font-size:10px; letter-spacing:2px; color:#b7c1c9; margin
 }
 #deathInfo { margin-bottom:16px; }
 #killedByText { font-size:17px; font-weight:800; color:#ff8a76; letter-spacing:1px; margin-bottom:6px; }
+#killedIntel { font-size:14px; font-weight:700; color:#ffc25c; letter-spacing:1px; margin-bottom:6px; }
 #respawnCountdown { font-size:26px; font-weight:800; color:#ff863d; }
 
 /* ================= HUD ================= */

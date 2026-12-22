@@ -168,6 +168,7 @@ function startMatch(mapId, modeId = 'tdm') {
     c._replay = [];
     // per-match scoreboard stats reset with every match start/rematch
     c.shotsFired = 0; c.hits = 0; c.dmgDealt = 0; c.dmgTaken = 0; c._weaponKills = {};
+    c._killStreakCount = 0; c._lastKillTime = -99; // #15: killer intel dies with the match
   }
   if (isGunGameMode()) {
     for (const c of G.combatants) prepareGunGameCombatant(c);
