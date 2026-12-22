@@ -701,6 +701,11 @@ const VM_RECIPES = {
     for (let i = 0; i < 3; i++) cyl(.023,.005,mid,0,.005,-.648-i*.014);
     s(.04,.018,.022,black,0,.061,-.111);
     ring(.021,.015,black,0,.082,-.111);
+    for (const side of [-1,1]) {
+      s(.007,.017,.018,mid,side*.018,.066,-.111);
+      s(.002,.002,.001,0xe8ddb6,side*.018,.082,-.1078);
+    }
+    s(.003,.004,.001,0xe7b665,0,.0795,-.493);
     s(.004,.029,.009,black,0,.0675,-.498);
     for (const side of [-1,1]) s(.005,.04,.014,dark,.018*side,.071,-.498);
     return .696;
@@ -1191,7 +1196,13 @@ function buildViewModel(w, switching = false) {
   const irons = [];
   const sight = (...a) => { const m = part(...a); irons.push(m); return m; };
   const sightRing = (outer, inner, c, x, y, z) => {
-    const m = new THREE.Mesh(new THREE.RingGeometry(inner, outer, 16), mat(c));
+    // Revolve the beveled aperture around the bore, retaining the clear radius.
+    const lip = (outer-inner)*.22;
+    const profile = [[outer,-.004],[outer,.002],[outer-lip,.003],
+      [inner+lip,.003],[inner,.002],[inner,-.004],[outer,-.004]];
+    const geo = new THREE.LatheGeometry(profile.map(([r,z])=>new THREE.Vector2(r,z)),40);
+    geo.rotateX(Math.PI/2);
+    const m = new THREE.Mesh(geo, mat(c));
     m.position.set(x, y, z);
     g.add(m);
     irons.push(m);
