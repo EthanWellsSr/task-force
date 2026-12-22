@@ -4,8 +4,6 @@ Scope rules I'm using: single-file or tight edits to existing modules, testable 
 opening index.html or running checks/*.cjs, no new toolchains or assets beyond what's
 in the repo. Easiest first:
 
-9. Gamepad support. Map stick/mouse equivalents via the Gamepad API: move, aim, fire, jump,
-   reload — additive only, no changes to existing input paths.
 10. Startup hitch. Profiling shows the only main-thread long task is a one-time ~70ms
     around deploy (map build/texture upload). Trace it and shave it; verify with
     PerformanceObserver longtask entries during startMatch + deploy.
@@ -34,6 +32,10 @@ in the repo. Easiest first:
 18. Scoreboard column sorting. Clicking the K/D/A/K-D/DMG headers re-ranks the live
    scoreboard by that column (desc, name tie-break); keep the choice for the match and
    reset it at match start. Verify with a Playwright click sequence against #sbBoards.
+19. Controller rumble feedback. When the player takes damage or scores a kill, pulse the active
+   pad's vibrationActuator (brief dual-rumble) if one is present; no-op cleanly without a pad
+   and stay silent in reduced-motion. Verify playEffect call counts against a stubbed
+   actuator during an offline match run.
 
 Notes on my odds: items 3, 4, 7 are solid fits for me — mostly reading code,
 small targeted edits, verifiable in place. Items 2, 6, 8, 9 need more taste but are doable.

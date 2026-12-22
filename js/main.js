@@ -924,7 +924,7 @@ function updatePlayer(dt) {
   if (player.stamina <= 0) player.winded = true;
   else if (player.stamina >= 0.25) player.winded = false;
   const wantSprint = UI.actionDown('sprint', keys) && UI.actionDown('moveForward', keys) &&
-    !player.adsHeld && !firing && !player.crouched && !player.prone;
+    !player.adsHeld && !Gamepad.ads && !firing && !player.crouched && !player.prone;
   // #18d: sprint can only start/stop on the ground — the state is then frozen
   // through the jump so a sprint-jump stays fast and a walk-jump can't flip
   // into a sprint mid-air (the ×1.42 speed only bakes in at takeoff)
@@ -945,7 +945,7 @@ function updatePlayer(dt) {
   // ---- ADS amount (hold RMB or toggle with X). Reloading lowers the gun
   // out of ADS (COD-style) so the #10b reload roll never fights the sight
   // line; a held RMB re-aims the moment reloadT runs out.
-  const adsActive = player.adsHeld || player.adsToggle;
+  const adsActive = player.adsHeld || player.adsToggle || Gamepad.ads; // gamepad: LT holds ADS
   const adsTarget = (adsActive && !player.sprinting && player.switchT <= 0 && player.reloadT <= 0) ? 1 : 0;
   const rate = dt / def.adsTime;
   player.adsAmt += THREE.MathUtils.clamp(adsTarget - player.adsAmt, -rate, rate);
@@ -955,12 +955,39 @@ function updatePlayer(dt) {
   G.camera.fov = THREE.MathUtils.lerp(fovBase, fovBase / effZoom, player.adsAmt);
   G.camera.updateProjectionMatrix();
 
+  // ---- gamepad look (additive): the right stick turns like the mouse
+  // would — same sensitivity curve, adsSens blend and stun penalty, applied
+  // per frame because pads emit no movement events.
+  if (Gamepad.active && (Gamepad.lookX !== 0 || Gamepad.lookY !== 0)) {
+    const fovScale = G.camera.fov / UI.settings.fov;
+    let s = 4.5 * UI.settings.sens * dt * fovScale; // ~4.5 rad/s at full stick
+    s *= 1 + (UI.settings.adsSens - 1) * player.adsAmt;
+    if (player.stunT > 0) s *= 0.15; // stunned: look speed heavily slowed
+    player.yaw -= Gamepad.lookX * s;
+    player.pitch = THREE.MathUtils.clamp(player.pitch - Gamepad.lookY * s, -1.53, 1.53);
+  }
+
+  // ---- gamepad reload (additive): X button edge mirrors pressing R
+  if (Gamepad.reloadPressed) startReload();
+
   // ---- movement
   let ix = 0, iz = 0;
   if (UI.actionDown('moveForward', keys)) iz -= 1;
   if (UI.actionDown('moveBack', keys)) iz += 1;
   if (UI.actionDown('moveLeft', keys)) ix -= 1;
   if (UI.actionDown('moveRight', keys)) ix += 1;
+  // ---- gamepad movement (additive): the left stick merges into WASD
+  // without touching key state, and its deflection scales speed so a half
+  // tilt walks instead of sprinting. Keyboard-only input is unaffected.
+  let padScale = 1;
+  if (Gamepad.active) {
+    const mag = Math.hypot(Gamepad.moveX, Gamepad.moveY);
+    if (mag > 0) {
+      ix += Gamepad.moveX;
+      iz += Gamepad.moveY; // stick up is negative Y = forward, matching WASD
+      padScale = Math.min(1, mag);
+    }
+  }
   const ilen = Math.hypot(ix, iz);
   let speed = 5.2 * def.speed;
   if (player.perks.has('lightweight')) speed *= 1.08;
@@ -980,6 +1007,7 @@ function updatePlayer(dt) {
     vx = (rx * nx - fx * nz) * speed;
     vz = (rz * nx - fz * nz) * speed;
   }
+  if (padScale < 1) { vx *= padScale; vz *= padScale; } // analog throttle
   player.speedNow = Math.hypot(vx, vz);
 
   if (player.vault) {
@@ -988,7 +1016,7 @@ function updatePlayer(dt) {
   } else {
     // gravity & jump
     player.vel.y -= 13 * dt;
-    if (UI.actionDown('jump', keys) && player.onGround && !player.prone) {
+    if ((UI.actionDown('jump', keys) || Gamepad.jump) && player.onGround && !player.prone) {
       player.vel.y = 5.5;
       player.onGround = false;
     }
@@ -1081,23 +1109,27 @@ function updatePlayer(dt) {
   }
 
   // ---- firing
-  if (firing && player.sprinting) player.sprinting = false;
+  // gamepad adds a second trigger without touching the mouse one: RT held
+  // sustains auto/burst fire; its per-frame edge starts semi/pump shots,
+  // burst queues, and lobbed throws.
+  const padFireHeld = Gamepad.fireHeld, padFirePressed = Gamepad.firePressed;
+  if ((firing || padFireHeld) && player.sprinting) player.sprinting = false;
   const canFire = player.reloadT <= 0 && player.switchT <= 0 && player.meleeT <= 0.33 &&
     player.cooking === null; // the trigger hand is holding a live grenade
   if (canFire && player.fireCooldown <= 0 && def.throwWeapon) {
     // #16c: a throw weapon lobs on the trigger edge instead of shooting;
     // an empty hand (already thrown, mag 0) just dry-clicks until retrieved
-    if (triggerEdge) {
+    if (triggerEdge || padFirePressed) {
       if (w.mag > 0) { throwTomahawk(w); player.fireCooldown = 0.6; }
       else AudioSys.dry();
     }
   } else if (canFire && player.fireCooldown <= 0) {
     let wants = false;
-    if (def.mode === 'auto') wants = firing;
+    if (def.mode === 'auto') wants = firing || padFireHeld;
     else if (def.mode === 'burst') {
-      if (triggerEdge && player.burstQueue <= 0) player.burstQueue = def.burstCount;
+      if ((triggerEdge || padFirePressed) && player.burstQueue <= 0) player.burstQueue = def.burstCount;
       wants = player.burstQueue > 0;
-    } else wants = triggerEdge; // semi / bolt / pump
+    } else wants = triggerEdge || padFirePressed; // semi / bolt / pump
     if (wants) {
       if (w.mag <= 0) {
         AudioSys.dry();
@@ -1507,6 +1539,10 @@ function loop() {
   const now = performance.now();
   let dt = Math.min(0.033, (now - lastT) / 1000);
   lastT = now;
+
+  // One gamepad poll per frame, independent of match state: edges are then
+  // single-frame by construction and never leak across menus or deaths.
+  Gamepad.update();
 
   const live = G.state === 'playing' || G.state === 'dead' || G.state === 'killcam';
   if (live) {
