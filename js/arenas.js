@@ -87,6 +87,60 @@ class Blueprint {
     return mesh;
   }
 
+  // Shipping container standing along z before yaw. Hollow ones keep their
+  // side walls and a roof, with the doors swung open at both ends.
+  container(cx, cz, yaw, color, { hollow = false, len = 6.06, y = 0, h = 2.6 } = {}) {
+    const k = this.k, w = 2.44, hw = w / 2, hl = len / 2;
+    k.finish('enamel', color);
+    const tint = f => new THREE.Color(color).multiplyScalar(f).getHex();
+    const group = new THREE.Group();
+    group.position.set(cx, y, cz);
+    group.rotation.y = yaw;
+    k.scene.add(group);
+    const quarter = Math.abs(Math.round(yaw / (Math.PI / 2)) - yaw / (Math.PI / 2)) < .001;
+    const c = Math.round(Math.cos(yaw)), s = Math.round(Math.sin(yaw));
+    const part = (x, yy, z, a, b, d, shade = color) => {
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(a, b, d), k.mat(shade));
+      mesh.position.set(x, yy, z);
+      mesh.castShadow = mesh.receiveShadow = true;
+      group.add(mesh);
+      if (quarter) k.blocker(cx + x * c + z * s, y + yy, cz - x * s + z * c, s ? d : a, b, s ? a : d);
+      else this.turned(cx + x * Math.cos(yaw) + z * Math.sin(yaw),
+        cz - x * Math.sin(yaw) + z * Math.cos(yaw), a, d, yaw, b, y + yy - b / 2);
+    };
+    if (hollow) {
+      for (const side of [-1, 1]) part(side * (hw - .06), h / 2, 0, .12, h, len);
+      part(0, h - .07, 0, w - .24, .14, len, tint(.8));
+    } else part(0, h / 2, 0, w, h, len);
+    k.trim(group, add => {
+      const dark = tint(.63), post = 0x2b2f31;
+      for (const side of [-1, 1]) {
+        for (let z = -hl + .2; z < hl - .1; z += .31) add(side * hw, h / 2, z, .05, h - .24, .09, dark);
+        for (const edge of [-1, 1]) {
+          add(side * hw, h / 2 + edge * (h / 2 - .06), 0, .1, .12, len, post);
+          add(0, h / 2 + edge * (h / 2 - .06), side * hl, w, .12, .1, post);
+          add(edge * hw, h / 2, side * hl, .13, h, .13, post);
+          if (hollow) {
+            const x = edge * (hw + .06);
+            add(x, h / 2, side * (hl - .62), .05, h - .3, 1.12, tint(.8));
+            for (const z of [.3, .85]) add(x + edge * .045, h / 2, side * (hl - z), .05, h - .3, .05, 0x919695);
+          } else for (const x of [.27, .92]) {
+            add(edge * x, h / 2, side * (hl + .04), .056, h - .24, .056, 0x919695);
+            add(edge * x, h * .32, side * (hl + .07), .3, .07, .05, 0x52585d);
+          }
+        }
+        if (!hollow) {
+          add(0, h / 2, side * hl, .05, h - .24, .05, 0x15181a);
+          add(.6, h * .72, side * (hl + .02), .4, .32, .025, 0xe1c272);
+        }
+      }
+      if (hollow) add(0, .02, 0, w - .24, .03, len, 0x4d4131);
+    });
+    if (quarter) k.markCargo(cx, y + h / 2, cz, !!s, len, hw + (hollow ? .1 : .05));
+    if (hollow) for (const z of [-hl - .8, -hl + .5, 0, hl - .5, hl + .8])
+      this.seeds.push([cx + z * Math.sin(yaw), cz + z * Math.cos(yaw), y]);
+  }
+
   // Cover the floor with a grid, link it, then drop every node a bot could
   // not both reach from a spawn and return from.
   graph(bounds, spacing, spawns) {
@@ -317,6 +371,78 @@ function buildBreachworks(scene, colliders) {
     targets: [0, 1, 2, 3, 4, 5].map(i => [p.x(432 + i * 16), 1.1, p.z(434) - .071, Math.PI]),
     sun: { color: 0xf4f0e4, intensity: .9, pos: [20, 40, -15] },
     hemi: { sky: 0xaeb8c4, ground: 0x5a544a, intensity: .85 },
+    windows: k.windows,
+  };
+}
+
+// ============================================================
+// FREIGHTLOCK — 32 x 34 m container yard. Four pairs of containers form
+// the crossroads, one pair lies against each end wall, and each side wall
+// has an upright container with a second one leaned askew behind it.
+// ============================================================
+function buildFreightlock(scene, colliders) {
+  const k = new MapKit(scene, colliders);
+  const p = new Blueprint(k, 444.5, 256.5, .16);
+  const W = 16.1, D = 16.9, HALF = Math.PI / 2;
+  const BLUE = 0x3a5670, GREEN = 0x4a6540, YELL = 0x9c8636, OXIDE = 0x8a4b34,
+        GREY = 0x565a5c, TEAL = 0x3d6b64, MAROON = 0x6e3d38;
+  const ns = { solid: false }, nsf = { solid: false, shadow: false };
+  scene.background = new THREE.Color(0x8f9aa6);
+  scene.fog = new THREE.Fog(0x8f9aa6, 55, 120);
+  k.finish('concrete', 0x7c766a);
+  k.box(0, -.55, 0, 1200, 1, 1200, 0x6f6a60, nsf);
+  k.box(0, -.5, 0, W * 2 + 6, 1, D * 2 + 6, 0x7c766a);
+  for (const [u, v, w, d] of [[430, 205, 3, 2.2], [500, 300, 2.4, 3], [380, 300, 2.2, 2], [470, 340, 3.2, 1.8]])
+    k.box(p.x(u), .015, p.z(v), w, .02, d, 0x5f5a52, nsf);
+
+  // ---- perimeter: double-stacked, no way out
+  const colors = [BLUE, OXIDE, GREEN, YELL, GREY, TEAL, MAROON];
+  let n = 0;
+  for (const s of [-1, 1]) {
+    for (let i = 0; i < 6; i++) for (const y of [0, 2.6]) {
+      p.container(s * (W + 1.22), (i - 2.5) * 6.1, 0, colors[(n += 3) % 7], { y });
+      if (i < 5) p.container((i - 2) * 6.1, s * (D + 1.22), HALF, colors[(n += 2) % 7], { y });
+    }
+    k.blocker(s * (W + .6), 7, 0, 1, 16, D * 2 + 4);
+    k.blocker(0, 7, s * (D + .6), W * 2 + 4, 16, 1);
+  }
+
+  // ---- the crossroads: 2 x 2 blocks, each a pair standing side by side
+  const pair = (u, v, a, b, hollow) => {
+    p.container(p.x(u) - 1.24, p.z(v), 0, a, { hollow });
+    p.container(p.x(u) + 1.24, p.z(v), 0, b);
+  };
+  pair(421.5, 229.5, GREEN, OXIDE, true); pair(467, 229.5, BLUE, GREY);
+  pair(421.5, 283, MAROON, BLUE); pair(467, 283, TEAL, YELL);
+  // ---- end pairs: the inner container of each is open at both ends
+  p.container(p.x(439.5), -D + 1.24, HALF, GREY);
+  p.container(p.x(439.5), -D + 3.72, HALF, TEAL, { hollow: true });
+  p.container(p.x(441), D - 1.24, HALF, GREEN);
+  p.container(p.x(441), D - 3.72, HALF, MAROON, { hollow: true });
+  // ---- side pairs: one upright and open, one leaned against the wall
+  p.container(p.x(381), p.z(254), 0, YELL, { hollow: true });
+  p.container(p.x(361), p.z(250), -.44, OXIDE);
+  p.container(p.x(510), p.z(256), 0, BLUE, { hollow: true });
+  p.container(p.x(529.5), p.z(255), .21, GREEN);
+
+  // ---- scrap in the corners
+  k.car(p.x(518), p.z(183), 0x6a6660, true); k.car(p.x(371), p.z(331), 0x5a4a40, true);
+  for (const [u, v, c] of [[384, 170], [389, 173], [386, 177, 0x3d5a66], [488, 178], [494, 181],
+    [523, 203, 0x3d5a66], [527, 206], [392, 338], [388, 343], [521, 300], [526, 304, 0x3d5a66], [495, 338]])
+    k.barrel(p.x(u), p.z(v), c);
+  for (const [u, v, size] of [[361, 175, 1.1], [368, 179, .9], [498, 344, 1.1], [505, 341, .9], [396, 166, .9]])
+    k.crate(p.x(u), p.z(v), size, 0x6f5f3f);
+
+  const spawns = {
+    tf: p.points([[351, 162], [374, 160], [411, 164], [468, 162], [500, 163], [536, 164]]),
+    sp: p.points([[351, 351], [386, 353], [411, 350], [470, 351], [512, 352], [537, 351]]),
+  };
+  k.paintCargo();
+  const bounds = { x: W, z: D };
+  return {
+    name: 'FREIGHTLOCK', bounds, spawns, graph: p.graph(bounds, 1.9, spawns),
+    sun: { color: 0xf2f4f8, intensity: 1, pos: [18, 40, -22] },
+    hemi: { sky: 0xbcccdc, ground: 0x6a6258, intensity: .8 },
     windows: k.windows,
   };
 }

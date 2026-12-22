@@ -3510,10 +3510,10 @@ function buildFreightlockNukeDiorama(B) {
     }
   }
 
-  // The existing 31×29 m Freightlock arena occupies the clearly marked
+  // The 32×34 m Freightlock arena occupies the clearly marked
   // midships deck. Cargo remains fore and aft so the map is never occluded.
   const deckMarks = tagGroup('freightlock-midships-deck-markings', 'midships-map');
-  const mapHalfX = B + 1.2, mapHalfZ = B * 0.96 + 1.2;
+  const mapHalfX = B + 2.4, mapHalfZ = B + 3.2;
   for (const x of [-mapHalfX, mapHalfX])
     box(deckMarks, 0.16, 0.025, mapHalfZ * 2, DECK_LINE, x, deckY + 0.018, 0);
   for (const z of [-mapHalfZ, mapHalfZ])
