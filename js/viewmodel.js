@@ -1,0 +1,1381 @@
+// viewmodel.js - extracted verbatim from js/main.js (lines 389-1767).
+// Loaded before js/main.js in index.html; keep that script order.
+const VM_POS = {
+  hip: new THREE.Vector3(0.27, -0.25, -0.52),
+  ads: new THREE.Vector3(0, -0.082, -0.38),
+};
+
+// Muzzle-flash quad size per weapon class (#15b tuning)
+const VM_FLASH = { ar: 0.12, marksman: 0.12, smg: 0.1, lmg: 0.15, sniper: 0.13, shotgun: 0.14, pistol: 0.08, crossbow: 0 };
+
+const VM_RETICLE = {
+  reddot: 0.005,
+  holoDot: 0.004,
+  holoRingInner: 0.0085,
+  holoRingOuter: 0.011,
+  acogHair: 0.0017,
+  acogArm: 0.008,
+  acogChevron: 0.010,
+  scopeHair: 0.0015,
+  scopeArm: 0.010,
+};
+
+// Red dot mount points (#9c): rail-top y + mount z per weapon key
+// (model-type keys cover the generic fallback bodies). The dot centers
+// 0.039 above y; buildViewModel shifts userData.adsPos so it lands on
+// screen center at full ADS.
+const VM_OPTIC = {
+  mac10: { y:.064, z:-.118 }, m60: { y:.063, z:-.176 },
+  f2000: { y: 0.056, z: -0.18 },
+  crossbow: { y: 0.065, z: -0.16 },
+  m4a1: { y: 0.059, z: -0.18 },
+  scar: { y: 0.055, z: -0.14 },
+  ak47: { y: 0.069, z: -0.24 },
+  acr: { y: 0.041, z: -0.16 },
+  tar21: { y: 0.048, z: -0.1 },
+  famas: { y: 0.066, z: -0.13 },
+  fal: { y: 0.04, z: -0.12 },
+  mp5k: { y: 0.043, z: -0.1 },
+  ump45: { y: 0.045, z: -0.12 },
+  vector: { y: 0.05, z: -0.15 },
+  p90: { y: 0.052, z: -0.18 },
+  rpd: { y: 0.045, z: -0.15 },
+  m240: { y: 0.05, z: -0.16 },
+  mg4: { y: 0.046, z: -0.14 },
+  m14: { y: 0.052, z: -0.22 },
+  marksman: { y: 0.052, z: -0.22 },
+  sniper: { y: 0.052, z: -0.22 },
+  spas12: { y: 0.04, z: -0.1 },
+  r870: { y: 0.038, z: -0.1 },
+  aa12: { y: 0.05, z: -0.14 },
+  ar: { y: 0.0425, z: -0.14 }, smg: { y: 0.045, z: -0.12 },
+  lmg: { y: 0.05, z: -0.15 }, shotgun: { y: 0.04, z: -0.12 },
+  pistol: { y: 0.07, z: -0.1 },
+};
+
+// Foregrip mount points (#9d): y = handguard/body underside (grip top), z =
+// spot along the fore-end — per weapon because handguard depths/spans differ
+// (model-type keys cover the generic fallback bodies). Stats (recoil/bloom
+// ×.8) already flow through resolveWeaponDef; this table is visual only.
+const VM_GRIP = {
+  mac10: { y:-.04, z:-.211 }, m60: { y:-.06, z:-.51 },
+  f2000: { y: -0.07, z: -0.46 },
+  m4a1: { y: -0.039, z: -0.5 },
+  scar: { y: -0.045, z: -0.42 },
+  ak47: { y: -0.043, z: -0.52 },
+  acr: { y: -0.043, z: -0.47 },
+  tar21: { y: -0.066, z: -0.5 },
+  famas: { y: -0.045, z: -0.36 },
+  fal: { y: -0.042, z: -0.46 },
+  mp5k: { y: -0.055, z: -0.23 },
+  ump45: { y: -0.045, z: -0.3 },
+  vector: { y: -0.088, z: -0.33 },
+  p90: { y: -0.07, z: -0.3 },
+  rpd: { y: -0.042, z: -0.47 },
+  m240: { y: -0.045, z: -0.5 },
+  mg4: { y: -0.05, z: -0.5 },
+  m14: { y: -0.045, z: -0.48 },
+  spas12: { y: -0.054, z: -0.4 },
+  r870: { y: -0.054, z: -0.42 },
+  aa12: { y: -0.04, z: -0.36 },
+  ar: { y: -0.042, z: -0.45 }, smg: { y: -0.045, z: -0.32 },
+  lmg: { y: -0.05, z: -0.5 }, marksman: { y: -0.045, z: -0.48 }, shotgun: { y: -0.07, z: -0.42 },
+};
+
+// Hand anchors (#10a): trigger-hand fist [y, z] on the pistol grip per
+// weapon key (model-type keys cover the generic fallback bodies). The
+// support fist derives from VM_GRIP (handguard underside / pump sleeve);
+// `sup` overrides it where no grip point exists (pistols: mag well,
+// snipers: fore stock) or where the derivation sits wrong (MP5K wraps
+// its built-in vertical grip).
+const VM_HANDS = {
+  mac10: { trig:[-.087,-.044] }, m60: { trig:[-.086,-.066] },
+  m9: { trig:[-.067,-.008], sup:[-.095,.007,'grip'] },
+  f2000: { trig: [-0.088, -0.266] },
+  m4a1: { trig: [-0.09, -0.05] },
+  scar: { trig: [-0.088, -0.02] },
+  ak47: { trig: [-0.09, -0.035] },
+  acr: { trig: [-0.09, -0.04] },
+  tar21: { trig: [-0.088, -0.24] },
+  famas: { trig: [-0.092, -0.2] },
+  fal: { trig: [-0.086, -0.04] },
+  mp5k: { trig: [-0.072, -0.02], sup: [-0.115, -0.23, 'grip'] },
+  ump45: { trig: [-0.088, -0.05] },
+  vector: { trig: [-0.105, -0.03] },
+  p90: { trig: [-0.105, -0.2] },
+  rpd: { trig: [-0.088, -0.06] },
+  m240: { trig: [-0.088, -0.05] },
+  mg4: { trig: [-0.088, -0.05] },
+  intervention: { trig: [-0.092, -0.1], sup: [-0.052, -0.45] },
+  barrett: { trig: [-0.092, -0.04], sup: [-0.062, -0.5] },
+  usp: { trig: [-0.075, -0.01], sup: [-0.105, 0.008, 'grip'] },
+  deagle: { trig: [-0.08, 0], sup: [-0.115, 0.015, 'grip'] },
+  g18: { trig: [-0.068, 0], sup: [-0.1, 0.012, 'grip'] },
+  spas12: { trig: [-0.085, -0.03] },
+  r870: { trig: [-0.085, -0.02] },
+  aa12: { trig: [-0.09, 0.04] },
+  ar: { trig: [-0.088, -0.06] }, smg: { trig: [-0.09, -0.02] },
+  lmg: { trig: [-0.088, -0.05] }, marksman: { trig: [-0.08, -0.08], sup: [-0.055, -0.45] },
+  sniper: { trig: [-0.08, -0.08], sup: [-0.055, -0.45] },
+  shotgun: { trig: [-0.085, -0.03] }, pistol: { trig: [-0.068, 0], sup: [-0.096, 0.012, 'grip'] },
+  crossbow: { trig: [-0.078, -0.02], sup: [-0.02, -0.42] }, // grip hand rear, support cups the fore-rail
+};
+
+// Mag pull (#10b): gun-local travel of the mag part + support hand when
+// the reload anim pulls it, with an rx tip so the mag rocks out instead
+// of sliding straight. Default suits underslung box mags; the P90's
+// top-mounted mag lifts up and back off the rail instead.
+const VM_MAG_PULL = {
+  p90: { x: 0, y: 0.075, z: 0.15, rx: -0.25 },
+  // AK magazines unlatch at the rear, then rock down and forward before
+  // clearing the well. The slight side roll keeps the curved body readable.
+  ak47: { x: -0.035, y: -0.15, z: -0.085, rx: 0.78, rz: -0.12 },
+  default: { x: 0, y: -0.17, z: 0.06, rx: 0.45 },
+};
+
+// Camo palettes (#9e): 4 shades dark→light per camo, zero stat effect.
+// A part's original color maps onto the ramp by luminance (camoShade), so
+// recipe-local colors (SCAR tan, TAR-21 olive, P90 shell) recolor too —
+// swapping only the injected dark/mid/wood would leave those guns bare.
+// pattern camos multiply a shared grayscale blotch CanvasTexture into the
+// Lambert color; gold is a flat swap. Attachment parts stay black.
+const VM_CAMOS = {
+  camoDesert:   { shades: [0x4f4530, 0x7d6c48, 0xa38e61, 0xc4ad7e], pattern: true },
+  camoWoodland: { shades: [0x1f2b1a, 0x3a4f2e, 0x59683f, 0x7c8656], pattern: true },
+  camoUrban:    { shades: [0x25292d, 0x444b52, 0x68717a, 0x9aa3aa], pattern: true },
+  camoArctic:   { shades: [0x7d8790, 0xa2acb5, 0xc8d2d9, 0xf0f3f5], pattern: true },
+  camoJungle:   { shades: [0x15271b, 0x284a2f, 0x3f6b42, 0x71935c], pattern: true },
+  camoDigital:  { shades: [0x2b3134, 0x4a555b, 0x6b797f, 0x93a1a6], pattern: true },
+  camoTiger:    { shades: [0x1b1710, 0x6c4518, 0xb56f20, 0xd49a3a], pattern: true },
+  camoHex:      { shades: [0x1c2528, 0x365055, 0x5f7d7f, 0x91a6a4], pattern: true },
+  camoCarbon:   { shades: [0x111315, 0x25292d, 0x3c4348, 0x5e666b], pattern: true },
+  camoRedline:  { shades: [0x1a1010, 0x3a1c1d, 0x7c2428, 0xd13a3f], pattern: true },
+  camoBlueSteel:{ shades: [0x13202d, 0x26415c, 0x3d6790, 0x78a3c4], pattern: true },
+  camoTopo:     { shades: [0x2c3329, 0x526147, 0x81936e, 0xb8c49a], pattern: true },
+  camoSplinter: { shades: [0x22261d, 0x535945, 0x858b6b, 0xb6ba91], pattern: true },
+  camoGold:     { shades: [0x7a5714, 0xa87c1e, 0xd2a428, 0xf0c94e], pattern: false },
+};
+
+// A pair of shared grayscale tiles. Longitudinal tool marks on steel,
+// isotropic stippling on injection-molded parts and rubber.
+const weaponGrain = new Map();
+function finishGrain(molded) {
+  if (weaponGrain.has(molded)) return weaponGrain.get(molded);
+  const n = 256, data = new Uint8Array(n*n*4);
+  let seed = 2731;
+  const rand = () => ((seed = Math.imul(seed,1664525)+1013904223 >>> 0) >>> 8)/16777216;
+  for (let y=0; y<n; y++) {
+    const groove = molded ? 0 : rand()*24;
+    for (let x=0; x<n; x++) {
+      const i = (y*n+x)*4;
+      data[i] = data[i+1] = data[i+2] = 255-groove-rand()*(molded ? 62 : 26);
+      data[i+3] = 255;
+    }
+  }
+  const texture = new THREE.DataTexture(data,n,n,THREE.RGBAFormat);
+  texture.generateMipmaps = true;
+  texture.minFilter = THREE.LinearMipmapLinearFilter;
+  texture.magFilter = THREE.LinearFilter;
+  texture.needsUpdate = true;
+  weaponGrain.set(molded,texture);
+  return texture;
+}
+
+// Longitudinal figure and fine pores in the clear-coated wood furniture.
+function stockGrain() {
+  if (weaponGrain.has('wood')) return weaponGrain.get('wood');
+  const data=new Uint8Array(256*256*4);
+  for(let v=0;v<256;v++) for(let u=0;u<256;u++) {
+    const i=(v*256+u)*4;
+    const arc=Math.sin(u*.018+v*.027)*3.7+Math.cos(u*.037-v*.015)*1.8;
+    const ring=v+arc+.58*Math.sin(u*.066+v*.091);
+    const pore=Math.sin(u*4.18+v*12.3)*Math.cos(u*.098-v*4.7);
+    const value=201+20*Math.sin(ring*.31)+15*Math.sin(ring*1.6)+17*pore
+      -41*Math.pow(.5+.5*Math.cos(ring*.89),8);
+    data[i]=Math.min(255,value+9); data[i+1]=value; data[i+2]=value-7; data[i+3]=255;
+  }
+  const texture=new THREE.DataTexture(data,256,256,THREE.RGBAFormat);
+  texture.generateMipmaps=true;
+  texture.minFilter=THREE.LinearMipmapLinearFilter;
+  texture.magFilter=THREE.LinearFilter;
+  texture.anisotropy=4;
+  texture.needsUpdate=true;
+  weaponGrain.set('wood',texture);
+  return texture;
+}
+
+// Shared blotch overlay for pattern camos — white base so the Lambert
+// color shows through, gray ellipses darken into camo splotches. Box UVs
+// stretch it per face, so splotch scale varies per part like real wraps.
+let _camoTex = null;
+function camoTexture() {
+  if (_camoTex) return _camoTex;
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = 64;
+  const ctx = cv.getContext('2d');
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, 64, 64);
+  const blots = [
+    [9, 11, 12, 7, '#a0a0a0'], [34, 5, 10, 8, '#c4c4c4'], [55, 14, 11, 9, '#adadad'],
+    [20, 30, 9, 11, '#b8b8b8'], [45, 34, 13, 8, '#9c9c9c'], [4, 44, 8, 9, '#c0c0c0'],
+    [26, 52, 12, 8, '#a6a6a6'], [54, 54, 9, 10, '#bcbcbc'], [40, 20, 6, 6, '#949494'],
+  ];
+  for (const [x, y, rx, ry, c] of blots) {
+    ctx.fillStyle = c;
+    ctx.beginPath();
+    ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  _camoTex = new THREE.CanvasTexture(cv);
+  return _camoTex;
+}
+
+// Map an original part color onto a camo shade ramp by luminance —
+// gradient stops, not bands, so within-gun contrast (receiver vs mag vs
+// furniture) survives the swap instead of flattening to one shade.
+function camoShade(orig, shades) {
+  const c = new THREE.Color(orig);
+  const l = 0.299 * c.r + 0.587 * c.g + 0.114 * c.b;
+  const t = Math.min(1, l / 0.55) * (shades.length - 1);
+  const i = Math.min(shades.length - 2, Math.floor(t));
+  return new THREE.Color(shades[i]).lerp(new THREE.Color(shades[i + 1]), t - i);
+}
+
+// Per-weapon viewmodel recipes: each builds the real gun's silhouette from
+// part()/cyl() primitives and returns the muzzle distance (len). Sight line
+// stays at local y ~0.06 so the shared VM_POS.ads still centers the irons
+// (a mounted optic re-centers via userData.adsPos instead). Iron-sight
+// parts go through `s` (not `p`) so an optic can hide them; centerline
+// carry-handle / rail parts that would occlude an optic go through `o`;
+// a built-in vertical foregrip goes through `u` so the foregrip attachment
+// replaces it instead of doubling up (only the MP5K has one); mag parts go
+// through `m` so the reload anim (#10b) can pull them — guns whose mag isn't
+// a separate visible part (pistol-grip mags, SPAS tube, Vector mag-in-grip)
+// skip it and only play the tilt + hand motion; pump sleeves / bolt handles
+// go through `k` so the cycle anim (#10c) can slide them.
+// Weapons without a recipe fall back to the generic per-class body below.
+const VM_RECIPES = {
+  mac10({ p, m, s, ring, cyl, black, mid, dark }) {
+    // Compact stamped body with a wire stock and exposed charging knob.
+    p(.073,.085,.293,dark,0,.004,-.106);
+    p(.069,.035,.2,mid,0,-.044,-.078);
+    p(.05,.112,.074,black,0,-.083,-.044);
+    m(.036,.089,.057,mid,0,-.167,-.044);
+    m(.04,.009,.063,black,0,-.211,-.044);
+    cyl(.018,.078,mid,0,.006,-.285);
+    for (let i=0; i<5; i++) cyl(.019,.004,black,0,.006,-.293-i*.007);
+    for (const side of [-1,1]) {
+      cyl(.005,.24,mid,.03*side,-.029,.057);
+      p(.006,.049,.013,black,.03*side,-.052,.174);
+      p(.006,.044,.026,mid,.026*side,.054,.018);
+      s(.005,.042,.026,black,.024*side,.063,-.233);
+    }
+    p(.068,.012,.014,dark,0,-.076,.174);
+    p(.016,.004,.143,black,0,.047,-.127);
+    p(.033,.016,.024,mid,0,.055,-.078);
+    s(.047,.011,.021,black,0,.054,.018);
+    ring(.021,.013,black,0,.082,.018);
+    s(.004,.035,.007,mid,0,.0645,-.233);
+    return .324;
+  },
+  m60({ p, m, s, ring, cyl, dark, mid, black }) {
+    const canvas = 0x5e6345;
+    p(.093,.088,.399,dark,0,-.008,-.186);
+    p(.066,.081,.138,black,0,-.025,.059);
+    p(.072,.094,.021,mid,0,-.026,.131);
+    p(.099,.024,.269,mid,0,.039,-.193);
+    p(.063,.009,.228,dark,0,.054,-.198);
+    for (let i=0; i<10; i++) p(.054,.006,.009,mid,0,.06,-.101-i*.02);
+    p(.046,.119,.072,black,0,-.083,-.066);
+    cyl(.023,.623,mid,0,.005,-.662);
+    cyl(.015,.445,dark,0,-.037,-.572);
+    p(.081,.073,.286,black,0,-.021,-.51);
+    for (let i=0; i<10; i++) p(.086,.078,.009,dark,0,-.021,-.39-i*.027);
+    cyl(.031,.059,black,0,.005,-.741);
+    cyl(.026,.083,black,0,.005,-.956);
+    m(.16,.145,.132,canvas,-.048,-.113,-.226);
+    m(.168,.021,.14,0x404837,-.048,-.058,-.226);
+    for (let i=0; i<7; i++) {
+      const a = i*.238;
+      const x = -.046-.071*Math.sin(a), y = -.06+.071*Math.cos(a);
+      cyl(.009,.076,0xaf8446,x,y,-.235);
+      cyl(.01,.018,black,x,y,-.223);
+    }
+    s(.052,.02,.037,black,0,.047,-.023);
+    ring(.02,.013,black,0,.082,-.023);
+    s(.006,.054,.008,mid,0,.055,-.743);
+    for (const side of [-1,1]) {
+      s(.005,.06,.02,dark,side*.022,.058,-.743);
+      s(.008,.04,.021,mid,side*.019,.063,-.023);
+    }
+    return .998;
+  },
+  m9({ p, k, s, m, cyl, mid, dark, black }) {
+    // Open slide, grooved grip and contrasting sight dots.
+    p(.047,.035,.211,mid,0,.008,-.087);
+    k(.048,.038,.089,dark,0,.042,-.023);
+    cyl(.014,.173,0x636970,0,.042,-.154);
+    k(.047,.039,.027,dark,0,.041,-.209);
+    p(.042,.12,.066,black,0,-.052,-.008).rotation.x = -.19;
+    m(.041,.012,.061,mid,0,-.112,.004);
+    for (const side of [-1,1]) {
+      k(.009,.031,.15,dark,side*.019,.039,-.134);
+      for (let i=0; i<6; i++) k(.004,.027,.003,mid,side*.024,.041,-.005-i*.006);
+      s(.012,.024,.019,black,side*.014,.069,.002);
+      s(.005,.005,.002,0xe8ebd5,side*.014,.076,.012);
+    }
+    s(.007,.021,.014,black,0,.0715,-.208);
+    s(.004,.005,.002,0xffd88d,0,.079,-.2);
+    return .24;
+  },
+  f2000({ shell, p, s, m, ring, cyl, dark, mid, black }) {
+    const polymer = 0x555849, inset = 0x34372f;
+    // Enclosed bullpup stock, separate cheekpiece and rubber butt pad.
+    shell(polymer,[
+      [-.305,.061,.075,-.006],[-.276,.085,.098,-.014],
+      [-.226,.089,.108,-.018],[-.168,.092,.128,-.028],
+      [-.06,.094,.126,-.027],[.025,.094,.115,-.021],
+      [.095,.096,.13,-.029],[.108,.093,.126,-.029],
+    ]);
+    shell(black,[[.102,.094,.126,-.029],[.107,.098,.13,-.029],
+      [.123,.098,.13,-.029],[.134,.091,.123,-.029],[.137,.081,.112,-.029]]);
+    shell(inset,[[-.133,.049,.014,.031],[-.09,.078,.025,.03],
+      [.073,.085,.036,.027],[.101,.08,.032,.026],[.11,.07,.023,.024]]);
+    shell(polymer,[[-.572,.049,.046,.003],[-.56,.072,.071,-.002],
+      [-.48,.079,.079,-.004],[-.322,.082,.078,-.003],[-.245,.08,.074,-.002]]);
+    shell(inset,[[-.57,.05,.038,-.023],[-.547,.081,.055,-.032],
+      [-.452,.086,.074,-.037],[-.399,.079,.07,-.036],[-.355,.05,.045,-.027]]);
+    for(let i=-5;i<=5;i++)
+      p(.075-.0014*i*i,.004,.003,black,0,-.029+i*.009,.137,true);
+    p(.046,.095,.056,inset,0,-.078,-.266).rotation.x = -.18;
+    p(.035,.026,.145,polymer,0,-.112,-.325);
+    p(.036,.088,.037,polymer,0,-.079,-.386).rotation.x = .25;
+    m(.046,.118,.087,mid,0,-.115,-.112);
+    m(.052,.016,.092,black,0,-.171,-.112);
+    // Slotted rail, left charging handle, recessed panels and receiver pins.
+    p(.052,.017,.43,black,0,.041,-.295);
+    for (let i = 0; i < 19; i++) p(.048,.007,.012,mid,0,.052,-.094-i*.022);
+    p(.006,.018,.184,black,-.04,.009,-.396);
+    p(.042,.016,.028,mid,-.055,.01,-.336);
+    for (const side of [-1,1]) {
+      p(.004,.042,.16,inset,.046*side,-.022,-.045);
+      for (let i = 0; i < 6; i++) p(.006,.019,.009,black,.04*side,-.023,-.42-i*.021);
+      for (const z of [.067,-.156,-.238]) {
+        const pin = cyl(.006,.005,mid,.046*side,.008,z);
+        pin.rotation.y = Math.PI / 2;
+      }
+    }
+    cyl(.019,.125,dark,0,.005,-.609);
+    cyl(.022,.058,black,0,.005,-.667);
+    for (let i = 0; i < 3; i++) cyl(.023,.005,mid,0,.005,-.648-i*.014);
+    s(.04,.018,.022,black,0,.061,-.111);
+    ring(.021,.015,black,0,.082,-.111);
+    for (const side of [-1,1]) {
+      s(.007,.017,.018,mid,side*.018,.066,-.111);
+      s(.002,.002,.001,0xe8ddb6,side*.018,.082,-.1078);
+    }
+    s(.003,.004,.001,0xe7b665,0,.0795,-.493);
+    s(.004,.029,.009,black,0,.0675,-.498);
+    for (const side of [-1,1]) s(.005,.04,.014,dark,.018*side,.071,-.498);
+    return .696;
+  },
+  // Crossbow: stock + grip + receiver toward the camera, a flight rail the bolt
+  // rides forward on, and a bow (riser + two limbs + tip caps) at the front.
+  // The bolt (a) and bowstring (str) go into their own groups so the reload
+  // animation can slide/hide them. Rest pose = string cocked (drawn back), bolt
+  // loaded on the rail.
+  crossbow({ p, s, o, a, str, dark, mid, wood, black }) {
+    const limb = 0x2a2c30, steel = 0x8a8f98, shaftC = 0x7a6a48, fletch = 0xbb3b2f;
+    p(0.05, 0.05, 0.17, wood, 0, -0.008, 0.055);       // shoulder stock
+    p(0.05, 0.055, 0.12, dark, 0, 0.006, -0.055);      // receiver / trigger housing
+    p(0.032, 0.08, 0.045, black, 0, -0.062, -0.02);    // pistol grip
+    p(0.016, 0.026, 0.02, mid, 0, -0.02, -0.078);      // trigger-guard nub
+    p(0.03, 0.03, 0.6, dark, 0, 0.03, -0.34);          // flight rail
+    o(0.013, 0.016, 0.6, mid, 0, 0.052, -0.34);        // top groove rib (clear under optics)
+    s(0.012, 0.03, 0.02, dark, 0, 0.067, -0.55);       // front iron sight
+    s(0.022, 0.025, 0.02, dark, 0, 0.0695, -0.11);     // rear iron sight
+    p(0.055, 0.062, 0.05, mid, 0, 0.03, -0.6);         // front riser (limb mount)
+    p(0.3, 0.024, 0.03, limb, -0.16, 0.032, -0.6);     // left limb
+    p(0.3, 0.024, 0.03, limb, 0.16, 0.032, -0.6);      // right limb
+    p(0.028, 0.032, 0.03, black, -0.305, 0.032, -0.6); // left tip cap
+    p(0.028, 0.032, 0.03, black, 0.305, 0.032, -0.6);  // right tip cap
+    str(0.64, 0.006, 0.006, black, 0, 0.052, -0.34);   // bowstring (cocked over the latch)
+    a(0.011, 0.011, 0.34, shaftC, 0, 0.052, -0.5);     // bolt shaft
+    a(0.03, 0.03, 0.055, steel, 0, 0.052, -0.69);      // broadhead tip
+    a(0.004, 0.032, 0.05, fletch, 0, 0.068, -0.35);    // top fletch
+    a(0.032, 0.004, 0.05, fletch, 0, 0.052, -0.35);    // side fletch
+    return 0.72;
+  },
+  m4a1({ p, s, m, shell, ring, cyl, dark, mid, black }) {
+    // Split the upper and lower receiver at the takedown pin line.
+    cyl(.027,.43,dark,0,.016,-.219);
+    p(.051,.052,.284,dark,0,-.017,-.142);
+    p(.054,.036,.107,mid,0,-.044,-.18);
+    p(.059,.008,.112,dark,0,-.062,-.18);
+    p(.045,.012,.35,black,0,.047,-.257);
+    for(let i=0;i<17;i++) p(.048,.006,.012,mid,0,.056,-.092-i*.02);
+    p(.076,.012,.02,black,0,.034,-.014);
+    p(.016,.023,.045,mid,-.03,.003,-.122);
+    for (const z of [-.025,-.106,-.247])
+      cyl(.006,.057,mid,0,-.014,z).rotation.y=Math.PI/2;
+    shell(black,[[-.676,.052,.055,.002],[-.662,.063,.067,.001],
+      [-.451,.073,.077,0],[-.427,.065,.067,0]]);
+    for(let i=0;i<12;i++) cyl(.034+i*.00045,.008,dark,0,0,-.655+i*.017);
+    cyl(.041,.026,mid,0,0,-.436);
+    cyl(.012,.154,mid,0,.005,-.743);
+    cyl(.017,.046,black,0,.005,-.797);
+    for(let i=0;i<3;i++) cyl(.018,.003,mid,0,.005,-.779-i*.014);
+    // Magazine ribs follow the removable magazine throughout reloads.
+    m(.038,.139,.085,mid,0,-.105,-.18);
+    m(.042,.011,.092,black,0,-.173,-.18);
+    for(const side of [-1,1]) for(const z of [-.204,-.18,-.156])
+      m(.004,.098,.009,dark,side*.019,-.115,z);
+    cyl(.018,.152,mid,0,.013,.057);
+    shell(dark,[[.026,.037,.036,.013],[.04,.05,.053,.009],
+      [.128,.054,.058,.007],[.152,.049,.055,.005]]);
+    shell(black,[[.119,.041,.073,-.008],[.14,.052,.114,-.026],
+      [.159,.054,.116,-.026],[.166,.048,.11,-.026]]);
+    p(.027,.024,.095,dark,0,-.041,.092).rotation.x=.38;
+    p(.033,.107,.045,black,0,-.082,-.042,true).rotation.x=-.24;
+    p(.012,.009,.081,black,0,-.075,-.099);
+    s(.04,.014,.04,black,0,.061,-.118);
+    ring(.019,.013,black,0,.082,-.118);
+    for(const side of [-1,1]) {
+      s(.007,.028,.024,mid,.02*side,.071,-.118);
+      s(.006,.052,.014,dark,.014*side,.058,-.668).rotation.z=side*.13;
+    }
+    s(.036,.025,.026,dark,0,.039,-.668);
+    s(.004,.032,.007,black,0,.066,-.668);
+    return 0.82;
+  },
+  // Original fixed-stock Type 3 AK-47: milled receiver, reddish shellacked
+  // furniture, ribbed rock-and-lock steel magazine, right-side carrier handle,
+  // 800 m tangent rear leaf, and the threaded front post between protective
+  // ears. The sight geometry itself produces the ADS picture: an open rear
+  // notch framing the centered front post, never a generic aperture ring.
+  ak47({ p, s, o, m, k, dark, mid, black, weapon }) {
+    const blued = 0x24272a, bluedHi = 0x34383b;
+    const shellac = 0x7d351f, shellacDark = 0x562416;
+
+    // Milled receiver and smooth Type 3 top cover. Thin dark side insets read
+    // as the characteristic slanted lightening cuts without turning the solid
+    // low-poly receiver into a modern stamped AKM shell.
+    p(0.062, 0.09, 0.46, blued, 0, 0, -0.22);          // milled receiver
+    p(0.054, 0.038, 0.36, bluedHi, 0, 0.052, -0.19);   // smooth top cover
+    const cutL = p(0.008, 0.035, 0.19, black, -0.059, 0.004, -0.22);
+    const cutR = p(0.008, 0.035, 0.19, black, 0.059, 0.004, -0.22);
+    cutL.rotation.x = cutR.rotation.x = -0.08;
+
+    // Reddish Soviet shellac furniture: fixed stock, separate pistol grip,
+    // lower handguard and the smaller upper gas-tube handguard.
+    p(0.056, 0.095, 0.3, shellac, 0, -0.008, 0.15);    // fixed wood stock
+    p(0.058, 0.088, 0.045, shellacDark, 0, -0.005, 0.31); // steel buttplate edge
+    const grip = p(0.042, 0.105, 0.055, shellacDark, 0, -0.082, -0.035);
+    grip.rotation.x = -0.18;
+    p(0.068, 0.07, 0.27, shellac, 0, -0.015, -0.52);   // lower handguard
+    p(0.052, 0.045, 0.25, shellacDark, 0, 0.045, -0.51); // upper handguard
+
+    // Long-stroke gas system, barrel, gas block and original straight muzzle
+    // thread protector (no AKM slant brake on a Type 3).
+    p(0.027, 0.027, 0.4, bluedHi, 0, 0.018, -0.68);    // gas tube
+    p(0.022, 0.022, 0.44, mid, 0, -0.005, -0.77);     // barrel
+    p(0.055, 0.075, 0.055, blued, 0, 0.018, -0.69);   // gas block
+    p(0.03, 0.03, 0.09, blued, 0, -0.005, -1.025);    // thread protector
+    p(0.009, 0.009, 0.64, bluedHi, 0, -0.038, -0.7);  // cleaning rod
+
+    // Strongly curved ribbed 30-round stamped-steel magazine. Extended Mags
+    // keeps the agreed 45-round game capacity and adds a fourth visible lower
+    // section so the attachment is not a stat-only change.
+    const magSeg = (y, z, rx, h, d) => {
+      const seg = m(0.05, h, d, blued, 0, y, z);
+      seg.rotation.x = rx;
+      return seg;
+    };
+    magSeg(-0.078, -0.18, 0.05, 0.07, 0.09);
+    magSeg(-0.132, -0.19, 0.18, 0.072, 0.088);
+    magSeg(-0.185, -0.215, 0.34, 0.07, 0.084);
+    for (const y of [-0.11, -0.155, -0.2]) m(0.055, 0.009, 0.088, black, 0, y, -0.205);
+    if (weapon.attachments && weapon.attachments.includes('extmags')) {
+      magSeg(-0.238, -0.255, 0.48, 0.072, 0.08);
+      m(0.055, 0.009, 0.084, black, 0, -0.25, -0.27);
+    }
+
+    // Selector and right-side charging handle move as a group only during an
+    // empty reload. Tactical reloads leave the chambered round untouched.
+    p(0.008, 0.018, 0.22, bluedHi, 0.065, 0.022, -0.16); // selector lever
+    k(0.075, 0.014, 0.018, bluedHi, 0.06, 0.045, -0.12); // carrier/handle arm
+    k(0.024, 0.022, 0.028, black, 0.096, 0.045, -0.12);  // charging knob
+
+    // Type 3 tangent rear sight: forward-mounted leaf, sliding range collar,
+    // shallow open notch, battle setting plus eight visible scale ticks.
+    s(0.054, 0.012, 0.19, blued, 0, 0.057, -0.365);     // tangent leaf
+    s(0.066, 0.022, 0.035, black, 0, 0.064, -0.415);    // range slider
+    s(0.018, 0.034, 0.018, black, -0.018, 0.079, -0.275); // rear notch left
+    s(0.018, 0.034, 0.018, black, 0.018, 0.079, -0.275);  // rear notch right
+    for (let i = 0; i < 8; i++) {
+      const z = -0.315 - i * 0.018;
+      s(0.012, 0.006, 0.006, bluedHi, i % 2 ? 0.018 : -0.018, 0.066, z);
+    }
+
+    // Threaded front post in its windage drum. The two tall ears and their
+    // inward-curving caps remain distinct, so the post is never mistaken for
+    // a full circular hood in the sight picture.
+    s(0.066, 0.026, 0.034, blued, 0, 0.043, -0.885);    // windage drum/base
+    s(0.009, 0.055, 0.012, black, 0, 0.069, -0.885);    // threaded post
+    const earL = s(0.012, 0.07, 0.018, blued, -0.03, 0.066, -0.885);
+    const earR = s(0.012, 0.07, 0.018, blued, 0.03, 0.066, -0.885);
+    const capL = s(0.024, 0.012, 0.018, blued, -0.022, 0.098, -0.885);
+    const capR = s(0.024, 0.012, 0.018, blued, 0.022, 0.098, -0.885);
+    capL.rotation.z = -0.32;
+    capR.rotation.z = 0.32;
+
+    // A narrow receiver-cover spine is hidden with the irons whenever the
+    // removable optic bridge mounts. It is part of the bare Type 3 silhouette.
+    o(0.018, 0.012, 0.3, bluedHi, 0, 0.074, -0.19);
+    return 1.07;
+  },
+  scar({ p, s, m, black }) {
+    const tan = 0x8d7c58, tanDk = 0x6f6248;
+    p(0.055, 0.1, 0.56, tan, 0, 0.005, -0.27);       // tall slab receiver
+    p(0.026, 0.026, 0.22, black, 0, 0.012, -0.65);   // barrel
+    m(0.04, 0.12, 0.085, tanDk, 0, -0.095, -0.16);   // 20-rd box mag
+    p(0.05, 0.09, 0.16, tan, 0, 0.005, 0.09);        // wide stock
+    p(0.04, 0.028, 0.1, tanDk, 0, 0.062, 0.08);      // cheek riser
+    p(0.03, 0.07, 0.035, black, 0, -0.07, -0.02);    // grip
+    s(0.014, 0.042, 0.02, black, 0, 0.062, -0.54);   // folding front sight
+    s(0.018, 0.034, 0.02, black, 0, 0.058, -0.08);
+    return 0.78;
+  },
+  acr({ p, s, m, dark, mid }) {
+    const poly = 0x454a52;
+    p(0.055, 0.082, 0.4, poly, 0, 0, -0.22);         // upper
+    p(0.06, 0.07, 0.26, dark, 0, -0.008, -0.5);      // wide handguard
+    p(0.024, 0.024, 0.16, mid, 0, 0.006, -0.7);      // barrel
+    m(0.038, 0.13, 0.09, dark, 0, -0.1, -0.17);      // mag
+    p(0.046, 0.085, 0.18, poly, 0, -0.005, 0.08);    // folding stock
+    p(0.03, 0.07, 0.035, dark, 0, -0.072, -0.04);    // grip
+    s(0.014, 0.042, 0.02, dark, 0, 0.06, -0.56);
+    s(0.018, 0.034, 0.02, dark, 0, 0.056, -0.1);
+    return 0.78;
+  },
+  tar21({ p, s, m, dark }) {
+    const olive = 0x565e49;
+    p(0.06, 0.095, 0.62, olive, 0, 0, -0.19);        // one-piece bullpup body
+    p(0.055, 0.075, 0.14, olive, 0, -0.028, -0.53);  // sloped fore-end
+    p(0.026, 0.026, 0.16, dark, 0, 0.01, -0.62);     // barrel
+    m(0.038, 0.12, 0.08, dark, 0, -0.1, 0.04);       // mag BEHIND the grip
+    p(0.03, 0.062, 0.04, dark, 0, -0.072, -0.24);    // grip well forward
+    s(0.014, 0.04, 0.02, dark, 0, 0.062, -0.44);
+    s(0.018, 0.032, 0.02, dark, 0, 0.058, 0);
+    return 0.7;
+  },
+  famas({ p, s, m, dark, mid }) {
+    p(0.055, 0.08, 0.56, dark, 0, -0.005, -0.15);    // bullpup body
+    p(0.026, 0.026, 0.26, mid, 0, 0.008, -0.55);     // barrel
+    p(0.022, 0.022, 0.46, mid, 0, 0.055, -0.13);     // full-length carry handle
+    p(0.016, 0.03, 0.02, mid, 0, 0.038, 0.07);       // handle posts
+    p(0.016, 0.03, 0.02, mid, 0, 0.038, -0.33);
+    m(0.038, 0.115, 0.075, mid, 0, -0.1, 0.06);      // mag behind grip
+    p(0.03, 0.062, 0.04, dark, 0, -0.075, -0.2);     // grip
+    s(0.012, 0.03, 0.018, dark, 0, 0.062, -0.34);    // sights at the handle ends
+    s(0.014, 0.026, 0.018, dark, 0, 0.06, 0.08);
+    return 0.7;
+  },
+  fal({ p, s, m, dark, mid, wood }) {
+    p(0.05, 0.08, 0.5, dark, 0, 0, -0.25);           // long slim receiver
+    p(0.022, 0.022, 0.4, mid, 0, 0.008, -0.66);      // slim barrel
+    m(0.036, 0.12, 0.085, mid, 0, -0.095, -0.16);    // 20-rd mag
+    p(0.05, 0.085, 0.18, wood, 0, -0.005, 0.08);     // wood stock
+    p(0.03, 0.068, 0.04, wood, 0, -0.07, -0.04);     // wood grip
+    p(0.054, 0.06, 0.18, wood, 0, -0.012, -0.44);    // wood handguard
+    s(0.014, 0.05, 0.02, dark, 0, 0.062, -0.78);     // tall front sight
+    s(0.016, 0.032, 0.02, dark, 0, 0.055, -0.06);
+    return 0.88;
+  },
+  mp5k({ p, s, u, m, dark, mid }) {
+    // MP5K identity: ultra-short front, vertical foregrip, a forward-curling
+    // 30-rd banana ahead of the pistol grip, no stock, HK drum rear sight.
+    p(0.05, 0.078, 0.34, dark, 0, 0, -0.12);         // slim stubby receiver
+    p(0.026, 0.026, 0.06, mid, 0, 0.004, -0.33);     // very short snub barrel
+    p(0.055, 0.06, 0.11, mid, 0, -0.03, -0.26);      // fat front handguard
+    u(0.036, 0.098, 0.05, dark, 0, -0.108, -0.26);   // built-in vertical foregrip
+    m(0.032, 0.092, 0.052, mid, 0, -0.07, -0.12);    // 30-rd banana, upper body...
+    const m2 = m(0.03, 0.092, 0.05, mid, 0, -0.162, -0.138); // ...lower half, meeting it
+    m2.rotation.x = 0.4;                             // curls forward toward the muzzle
+    const grip = p(0.032, 0.076, 0.048, dark, 0, -0.052, -0.005); // pistol grip
+    grip.rotation.x = -0.2;                          // raked back
+    p(0.044, 0.078, 0.05, dark, 0, 0, 0.055);        // short receiver rear cap (no stock)
+    s(0.022, 0.038, 0.024, dark, 0, 0.06, -0.3);     // hooded front sight
+    s(0.026, 0.032, 0.024, dark, 0, 0.056, 0.02);    // HK drum rear sight
+    return 0.34;
+  },
+  ump45({ p, s, m, dark }) {
+    // UMP45 identity: long flat polymer receiver, a long slightly forward-
+    // raked .45 stick mag, and a skeletal side-folding stock (thin strut +
+    // buttplate) reading from the over-the-shoulder angle.
+    const poly = 0x3d4148;
+    p(0.05, 0.084, 0.44, poly, 0, 0, -0.16);         // long flat polymer receiver
+    p(0.024, 0.024, 0.12, dark, 0, 0.006, -0.44);    // barrel
+    const mag = m(0.034, 0.16, 0.062, dark, 0, -0.12, -0.11); // long .45 stick mag
+    mag.rotation.x = 0.16;                            // slight forward rake
+    const grip = p(0.032, 0.072, 0.046, dark, 0, -0.055, 0.0); // pistol grip
+    grip.rotation.x = -0.16;                          // raked back
+    p(0.026, 0.024, 0.19, poly, 0, 0.028, 0.135);    // upper folding-stock strut
+    p(0.02, 0.05, 0.02, poly, 0, -0.008, 0.135);     // stock crossbar
+    p(0.03, 0.088, 0.026, poly, 0, 0.02, 0.235);     // buttplate
+    s(0.013, 0.038, 0.02, dark, 0, 0.06, -0.37);     // front post
+    s(0.015, 0.032, 0.02, dark, 0, 0.057, -0.02);    // rear sight
+    return 0.5;
+  },
+  vector({ p, s, dark, mid }) {
+    p(0.05, 0.06, 0.42, dark, 0, 0.02, -0.17);       // upper rail/receiver
+    p(0.052, 0.085, 0.2, dark, 0, -0.045, -0.27);    // deep recoil housing
+    const grip = p(0.036, 0.13, 0.05, mid, 0, -0.095, -0.03); // mag-in-grip
+    grip.rotation.x = -0.12;
+    p(0.028, 0.045, 0.14, dark, 0, 0.025, 0.06);     // thin stock bar
+    p(0.036, 0.06, 0.03, dark, 0, 0.01, 0.13);       // butt pad
+    p(0.024, 0.024, 0.07, mid, 0, 0.02, -0.41);      // barrel
+    s(0.012, 0.034, 0.018, dark, 0, 0.062, -0.36);
+    s(0.014, 0.03, 0.018, dark, 0, 0.058, 0);
+    return 0.46;
+  },
+  p90({ p, s, m, dark }) {
+    const shell = 0x3c4038, magc = 0x6a7562;
+    p(0.055, 0.09, 0.52, shell, 0, -0.025, -0.11);   // one-piece bullpup shell
+    m(0.045, 0.028, 0.36, magc, 0, 0.038, -0.14);    // top-mounted mag
+    p(0.05, 0.06, 0.06, shell, 0, 0.03, 0.12);       // humped butt
+    p(0.024, 0.024, 0.09, dark, 0, 0.02, -0.41);     // barrel stub
+    p(0.04, 0.06, 0.05, shell, 0, -0.095, -0.2);     // trigger-loop grip
+    s(0.026, 0.03, 0.05, dark, 0, 0.062, -0.2);      // reflex sight block
+    s(0.012, 0.024, 0.016, dark, 0, 0.06, -0.32);
+    return 0.46;
+  },
+  rpd({ p, s, m, dark, mid, wood }) {
+    p(0.06, 0.09, 0.5, dark, 0, 0, -0.25);           // receiver
+    p(0.028, 0.028, 0.42, mid, 0, 0.008, -0.68);     // long barrel
+    m(0.11, 0.11, 0.1, mid, 0, -0.09, -0.22);        // belt drum
+    p(0.048, 0.08, 0.16, wood, 0, -0.005, 0.06);     // wood stock
+    p(0.03, 0.065, 0.04, wood, 0, -0.07, -0.06);     // wood grip
+    p(0.054, 0.055, 0.14, wood, 0, -0.015, -0.47);   // wood handguard
+    p(0.012, 0.012, 0.22, dark, 0.02, -0.035, -0.76);  // folded bipod legs
+    p(0.012, 0.012, 0.22, dark, -0.02, -0.035, -0.76);
+    s(0.014, 0.05, 0.02, dark, 0, 0.065, -0.84);     // tall front sight
+    s(0.016, 0.034, 0.02, dark, 0, 0.058, -0.1);
+    return 0.9;
+  },
+  // M240 — the heavy: all-steel black, long barrel, boxy hanging ammo box
+  // (not the RPD's round drum), folding carry handle on a top rail.
+  m240({ p, s, o, m, dark, mid }) {
+    p(0.066, 0.1, 0.56, dark, 0, 0, -0.26);          // heavy receiver
+    p(0.034, 0.034, 0.5, mid, 0, 0.006, -0.76);      // long heavy barrel
+    p(0.03, 0.05, 0.14, dark, 0, 0.022, -0.56);      // gas tube / bipod collar
+    m(0.1, 0.13, 0.15, dark, 0, -0.115, -0.15);      // rectangular ammo box
+    p(0.055, 0.02, 0.05, mid, 0, -0.045, -0.15);     // belt feed lip
+    o(0.022, 0.05, 0.3, dark, 0, 0.056, -0.28);      // top carry-handle rail
+    o(0.03, 0.05, 0.055, dark, 0, 0.084, -0.4);      // folding carry handle
+    p(0.05, 0.085, 0.16, dark, 0, -0.005, 0.08);     // solid stock
+    p(0.04, 0.06, 0.03, dark, 0, -0.005, 0.18);      // butt pad
+    p(0.03, 0.065, 0.04, dark, 0, -0.072, -0.05);    // grip
+    p(0.012, 0.012, 0.26, dark, 0.03, -0.04, -0.82); // folded bipod legs
+    p(0.012, 0.012, 0.26, dark, -0.03, -0.04, -0.82);
+    s(0.014, 0.05, 0.02, dark, 0, 0.066, -0.86);     // tall front sight
+    s(0.016, 0.034, 0.02, dark, 0, 0.058, -0.08);    // rear
+    return 0.98;
+  },
+  // MG4 — the fast light one: modern olive polymer, ventilated handguard,
+  // smaller plastic ammo box, full-length top rail, skeletal folding stock.
+  mg4({ p, s, m, dark, mid }) {
+    const poly = 0x4a4d42;
+    p(0.058, 0.092, 0.5, poly, 0, 0, -0.23);         // polymer receiver
+    p(0.028, 0.028, 0.44, mid, 0, 0.006, -0.7);      // barrel
+    p(0.05, 0.05, 0.2, dark, 0, -0.008, -0.5);       // ventilated handguard
+    m(0.085, 0.11, 0.12, poly, 0, -0.1, -0.16);      // plastic ammo box
+    p(0.02, 0.05, 0.32, dark, 0, 0.056, -0.25);      // full-length top rail
+    p(0.046, 0.075, 0.16, poly, 0, -0.005, 0.07);    // folding stock
+    p(0.024, 0.03, 0.1, dark, 0, 0.024, 0.1);        // stock strut
+    p(0.03, 0.065, 0.04, dark, 0, -0.072, -0.05);    // grip
+    p(0.012, 0.012, 0.22, dark, 0.025, -0.038, -0.78); // folded bipod legs
+    p(0.012, 0.012, 0.22, dark, -0.025, -0.038, -0.78);
+    s(0.014, 0.044, 0.02, dark, 0, 0.06, -0.8);      // front sight
+    s(0.016, 0.032, 0.02, dark, 0, 0.056, -0.06);    // rear
+    return 0.92;
+  },
+  // M14/M1A iron-sight silhouette: adjustable rear aperture with flanking
+  // windage/elevation knobs, then a narrow front blade protected by ears near
+  // the flash suppressor. The center rail clears whenever an optic mounts.
+  m14({ p, s, o, m, ring, dark, mid, wood, black }) {
+    p(0.052, 0.078, 0.52, dark, 0, 0, -0.25);          // receiver
+    p(0.055, 0.062, 0.34, wood, 0, -0.006, -0.62);     // fore stock
+    p(0.024, 0.024, 0.34, mid, 0, 0.008, -0.92);       // barrel
+    p(0.038, 0.038, 0.1, black, 0, 0.008, -1.13);      // flash suppressor
+    p(0.02, 0.018, 0.12, black, 0, 0.008, -1.19);      // suppressor cage
+    m(0.04, 0.135, 0.095, mid, 0, -0.105, -0.2);       // 15-round box mag
+    p(0.052, 0.082, 0.22, wood, 0, -0.008, 0.12);      // shoulder stock
+    p(0.032, 0.07, 0.045, dark, 0, -0.072, -0.02);     // grip
+    p(0.018, 0.022, 0.42, mid, 0.026, 0.024, -0.47);   // operating rod
+    o(0.046, 0.012, 0.38, black, 0, 0.052, -0.36);     // optic rail
+
+    s(0.054, 0.018, 0.035, black, 0, 0.052, -0.065);   // rear sight base
+    s(0.012, 0.028, 0.028, black, -0.027, 0.065, -0.065); // adjustment knobs
+    s(0.012, 0.028, 0.028, black, 0.027, 0.065, -0.065);
+    ring(0.015, 0.006, black, 0, 0.078, -0.066);        // rear aperture
+    s(0.01, 0.036, 0.014, black, 0, 0.071, -1.02);     // front blade
+    s(0.009, 0.043, 0.014, black, -0.019, 0.071, -1.02); // protective ears
+    s(0.009, 0.043, 0.014, black, 0.019, 0.071, -1.02);
+    return 1.2;
+  },
+  intervention({ p, m, k, dark, mid, black }) {
+    p(0.045, 0.07, 0.6, dark, 0, 0, -0.3);           // chassis
+    p(0.024, 0.024, 0.46, mid, 0, 0.006, -0.83);     // long fluted barrel
+    p(0.04, 0.04, 0.08, dark, 0, 0.006, -1.09);      // muzzle brake
+    k(0.055, 0.016, 0.016, mid, 0.048, 0.03, -0.07); // bolt handle arm, right side
+    k(0.02, 0.022, 0.022, dark, 0.082, 0.03, -0.07); // bolt knob
+    p(0.028, 0.024, 0.22, dark, 0, 0.028, 0.12);     // skeleton stock spine
+    p(0.024, 0.02, 0.18, dark, 0, -0.042, 0.13);     // skeleton lower rail
+    p(0.034, 0.1, 0.035, dark, 0, -0.005, 0.24);     // butt plate
+    p(0.03, 0.07, 0.04, mid, 0, -0.075, -0.1);       // grip
+    m(0.034, 0.055, 0.08, mid, 0, -0.06, -0.32);     // box mag
+    p(0.012, 0.012, 0.16, dark, 0.02, -0.03, -0.85); // folded bipod
+    p(0.012, 0.012, 0.16, dark, -0.02, -0.03, -0.85);
+    return 1.15;
+  },
+  barrett({ p, m, dark, mid, black }) {
+    p(0.058, 0.09, 0.72, dark, 0, 0, -0.28);         // thick receiver
+    p(0.03, 0.03, 0.3, mid, 0, 0.008, -0.78);        // barrel
+    p(0.062, 0.055, 0.14, dark, 0, 0.008, -0.99);    // huge arrow muzzle brake
+    p(0.095, 0.035, 0.07, mid, 0, 0.008, -0.97);     // brake side fins
+    m(0.042, 0.1, 0.15, mid, 0, -0.095, -0.3);       // long box mag
+    p(0.05, 0.09, 0.045, dark, 0, -0.005, 0.1);      // butt pad
+    p(0.03, 0.07, 0.04, dark, 0, -0.075, -0.04);     // grip
+    p(0.02, 0.05, 0.3, mid, 0, -0.062, -0.55);       // lower spring housing
+    return 1.06;
+  },
+  usp({ p, k, s, dark, mid }) {
+    k(0.04, 0.052, 0.25, dark, 0, 0.036, -0.105);    // squared slide
+    p(0.038, 0.028, 0.2, mid, 0, 0, -0.1);           // frame w/ rail
+    p(0.036, 0.115, 0.06, mid, 0, -0.055, -0.01);    // grip
+    p(0.012, 0.01, 0.05, dark, 0, -0.022, -0.16);    // trigger guard
+    s(0.012, 0.026, 0.015, dark, 0, 0.075, -0.21);
+    s(0.016, 0.024, 0.015, dark, 0, 0.073, -0.01);
+    return 0.24;
+  },
+  deagle({ p, k, s, dark }) {
+    const steel = 0x565b63;
+    k(0.05, 0.06, 0.31, steel, 0, 0.03, -0.135);     // huge slab slide
+    k(0.028, 0.018, 0.3, steel, 0, 0.066, -0.13);    // flat top rib
+    p(0.044, 0.03, 0.22, dark, 0, -0.005, -0.1);     // frame
+    p(0.04, 0.12, 0.065, dark, 0, -0.062, 0);        // big grip
+    p(0.014, 0.012, 0.05, dark, 0, -0.028, -0.17);   // trigger guard
+    s(0.012, 0.024, 0.015, dark, 0, 0.085, -0.26);   // sights on the rib
+    s(0.018, 0.022, 0.015, dark, 0, 0.083, -0.02);
+    return 0.29;
+  },
+  g18({ p, k, s, m, dark, mid }) {
+    const poly = 0x33363b;
+    k(0.038, 0.048, 0.22, dark, 0, 0.032, -0.095);   // compact slide
+    p(0.036, 0.026, 0.17, poly, 0, -0.002, -0.085);  // frame
+    p(0.034, 0.1, 0.055, poly, 0, -0.052, 0);        // grip
+    m(0.026, 0.1, 0.038, mid, 0, -0.15, 0.005);      // 33-rd extended mag
+    s(0.011, 0.024, 0.014, dark, 0, 0.068, -0.185);
+    s(0.014, 0.022, 0.014, dark, 0, 0.066, 0);
+    return 0.22;
+  },
+  spas12({ p, s, k, dark, mid }) {
+    const poly = 0x2c2f34;
+    p(0.05, 0.08, 0.34, dark, 0, 0, -0.11);          // receiver
+    p(0.038, 0.042, 0.42, mid, 0, 0.03, -0.44);      // barrel + heat shield
+    p(0.028, 0.028, 0.4, dark, 0, -0.028, -0.43);    // mag tube below
+    k(0.05, 0.052, 0.15, poly, 0, -0.028, -0.4);     // pump sleeve
+    p(0.026, 0.02, 0.16, mid, 0, 0.035, 0.1);        // folding-stock top bar
+    p(0.04, 0.062, 0.03, dark, 0, 0.01, 0.19);       // butt pad
+    p(0.03, 0.065, 0.04, dark, 0, -0.068, -0.03);    // grip
+    s(0.014, 0.036, 0.02, dark, 0, 0.062, -0.62);
+    s(0.016, 0.03, 0.02, dark, 0, 0.058, -0.04);
+    return 0.68;
+  },
+  r870({ p, s, k, dark, mid }) {
+    const poly = 0x2f3236;
+    p(0.048, 0.075, 0.36, dark, 0, 0, -0.1);         // steel receiver
+    p(0.026, 0.026, 0.48, mid, 0, 0.03, -0.5);       // barrel
+    p(0.024, 0.024, 0.42, dark, 0, -0.028, -0.47);   // mag tube below
+    k(0.05, 0.052, 0.16, poly, 0, -0.028, -0.42);    // pump sleeve
+    p(0.042, 0.068, 0.18, poly, 0, -0.002, 0.12);    // synthetic stock
+    p(0.04, 0.06, 0.03, dark, 0, 0.002, 0.22);       // butt pad
+    p(0.03, 0.065, 0.04, poly, 0, -0.068, -0.02);    // pistol grip
+    s(0.012, 0.034, 0.02, dark, 0, 0.06, -0.72);     // bead front post
+    s(0.016, 0.03, 0.02, dark, 0, 0.058, -0.03);     // rear notch
+    return 0.75;
+  },
+  aa12({ p, s, m, dark, mid }) {
+    const poly = 0x33363a;
+    p(0.056, 0.09, 0.6, poly, 0, 0.005, -0.16);      // slab receiver, integral stock line
+    p(0.05, 0.075, 0.16, poly, 0, -0.002, 0.2);      // thick butt
+    p(0.032, 0.032, 0.2, mid, 0, 0.022, -0.55);      // fat barrel
+    m(0.07, 0.1, 0.1, mid, 0, -0.092, -0.16);        // 8-rd drum mag
+    p(0.03, 0.065, 0.04, dark, 0, -0.072, 0.04);     // grip behind the drum
+    s(0.014, 0.034, 0.02, dark, 0, 0.065, -0.52);    // front sight tower
+    s(0.016, 0.03, 0.02, dark, 0, 0.06, -0.04);      // rear tower
+    return 0.66;
+  },
+};
+
+// Models own their geometry and materials, but share the flash and camo maps.
+let holstering = null;
+function disposeWeapon(model) {
+  vmRoot.remove(model);
+  model.traverse(part => {
+    part.geometry?.dispose();
+    if (part.material && part.material !== Graphics.flash) part.material.dispose();
+  });
+}
+
+function releaseViewModel() {
+  if (holstering) disposeWeapon(holstering.model);
+  if (vmGun) disposeWeapon(vmGun);
+  holstering = vmGun = null;
+}
+
+function buildViewModel(w, switching = false) {
+  if (switching && vmGun && !holstering) {
+    holstering = { model:vmGun, position:vmGun.position.clone(), rotation:vmGun.rotation.clone() };
+    vmGun.userData.flash.visible = false;
+    const laser = vmGun.userData.laser;
+    if (laser) laser.beam.visible = laser.dot.visible = false;
+  } else releaseViewModel();
+  // #16c: the tomahawk is its own held viewmodel (an axe + one fist), built
+  // apart from the gun machinery — no sights/mag/attachments. axeBody groups
+  // the hatchet so it can hide while the axe is out (thrown, mag 0).
+  if (w.model === 'tomahawk') { vmGun = buildAxeViewModel(); vmRoot.add(vmGun); return; }
+  const g = new THREE.Group();
+  // camo (#9e): while camoOn, every part color routes through the shade
+  // ramp (+ blotch map for pattern camos); cleared after the base gun so
+  // mounted attachments (optic, foregrip) keep their black furniture
+  const camoId = w.attachments && w.attachments.find(id => VM_CAMOS[id]);
+  let camoOn = camoId ? VM_CAMOS[camoId] : null;
+  const mat = (c, molded = false) => new THREE.MeshPhongMaterial({
+    color: camoOn ? camoShade(c, camoOn.shades) : c,
+    map: camoOn?.pattern ? camoTexture() : finishGrain(molded),
+    specular: molded ? (c === black ? 0x080809 : 0x1c1d19) : 0x42464c,
+    shininess: molded ? 15 : 48,
+    bumpMap: molded ? finishGrain(true) : null,
+    bumpScale: .0006,
+  });
+  const shell = (color, sections) => {
+    g.add(new THREE.Mesh(Graphics.shell(sections), mat(color, true)));
+  };
+  const part = (wd, h, d, c, x, y, z, molded = false) => {
+    const geometry = Graphics.bevel(wd,h,d);
+    const material = mat(c,molded);
+    if (!camoOn && (c===wood || c===0x7d351f || c===0x562416)) {
+      const {position,normal,uv}=geometry.attributes;
+      // Run the grain along the stock or down the grip, including bevels.
+      for(let i=0;i<position.count;i++) {
+        const a=position.getX(i)/wd, b=position.getY(i)/h, f=position.getZ(i)/d;
+        const face=Math.abs(normal.getX(i))>.5;
+        uv.setXY(i,.5+(d>h?f:b),.5+(face?(d>h?b:f):a));
+      }
+      material.map=stockGrain();
+      material.color.multiplyScalar(1.13);
+      material.specular.setHex(0x2e211a);
+      material.shininess=28;
+    }
+    // Rubbed edges catch light on blued and parkerized parts. Use the
+    // bevel normals so broad faces retain their original finish and camo.
+    const red=c>>16, blue=c&255;
+    if (!molded && red<105 && Math.abs(red-blue)<18 && Math.min(wd,h,d)>.005) {
+      const normal=geometry.attributes.normal;
+      const shades=new Float32Array(normal.count*3);
+      for(let i=0;i<normal.count;i++) {
+        const face=Math.max(Math.abs(normal.getX(i)),Math.abs(normal.getY(i)),Math.abs(normal.getZ(i)));
+        const wear=1+(1-face)*(.55+.32*Math.sin(i*13+x*97+y*71+z*52));
+        shades.fill(wear,3*i,3*i+3);
+      }
+      geometry.setAttribute('color',new THREE.BufferAttribute(shades,3));
+      material.vertexColors=true;
+    }
+    const m = new THREE.Mesh(geometry,material);
+    m.position.set(x, y, z);
+    g.add(m);
+    return m;
+  };
+  const cyl = (r, l, c, x, y, z) => {
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, l, 20), mat(c));
+    m.rotation.x = Math.PI / 2;
+    m.position.set(x, y, z);
+    g.add(m);
+    return m;
+  };
+  const vcyl = (r, l, c, x, y, z) => {
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, l, 20), mat(c));
+    m.position.set(x, y, z);
+    g.add(m);
+    return m;
+  };
+  const tube = (r, l, c, x, y, z) => {
+    const material = mat(c);
+    material.side = THREE.DoubleSide;
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, l, 14, 1, true), material);
+    m.rotation.x = Math.PI / 2;
+    m.position.set(x, y, z);
+    g.add(m);
+    return m;
+  };
+  const irons = [];
+  const sight = (...a) => { const m = part(...a); irons.push(m); return m; };
+  const sightRing = (outer, inner, c, x, y, z) => {
+    // Revolve the beveled aperture around the bore, retaining the clear radius.
+    const lip = (outer-inner)*.22;
+    const profile = [[outer,-.004],[outer,.002],[outer-lip,.003],
+      [inner+lip,.003],[inner,.002],[inner,-.004],[outer,-.004]];
+    const geo = new THREE.LatheGeometry(profile.map(([r,z])=>new THREE.Vector2(r,z)),40);
+    geo.rotateX(Math.PI/2);
+    const m = new THREE.Mesh(geo, mat(c));
+    m.position.set(x, y, z);
+    g.add(m);
+    irons.push(m);
+    return m;
+  };
+  const opticObstructions = [];
+  const opticClearance = (...a) => { const m = part(...a); opticObstructions.push(m); return m; };
+  const builtinGrips = [];
+  const ugrip = (...a) => { const m = part(...a); builtinGrips.push(m); return m; };
+  const magParts = [];
+  const magp = (...a) => { const m = part(...a); magParts.push(m); return m; };
+  const cycleParts = [];
+  const cyclep = (...a) => { const m = part(...a); cycleParts.push(m); return m; };
+  // crossbow: the loaded bolt + the bowstring re-parent into their own groups
+  // so updateCameraAndViewmodel can slide/hide them for the per-shot reload.
+  const arrowParts = [];
+  const arrowp = (...a) => { const m = part(...a); arrowParts.push(m); return m; };
+  const stringParts = [];
+  const stringp = (...a) => { const m = part(...a); stringParts.push(m); return m; };
+  const dark = 0x26282c, mid = 0x3a3d42, wood = 0x6e5637, black = 0x1a1c1f;
+  const type = w.model;
+  const flashSize = VM_FLASH[type] || 0.12;
+  let len = 0.62;
+  const recipe = VM_RECIPES[w.key];
+  if (recipe) {
+    len = recipe({ shell, p: part, s: sight, ring: sightRing, o: opticClearance, u: ugrip,
+      m: magp, k: cyclep, a: arrowp, str: stringp, cyl, dark, mid, wood, black,
+      weapon: w });
+  } else if (type === 'ar') {
+    part(0.055, 0.085, 0.62, dark, 0, 0, -0.31);
+    part(0.03, 0.03, 0.3, mid, 0, 0.005, -0.68);         // barrel
+    magp(0.04, 0.14, 0.1, mid, 0, -0.1, -0.2);           // mag
+    part(0.05, 0.08, 0.16, dark, 0, -0.01, 0.02);        // stock
+    sight(0.014, 0.045, 0.02, dark, 0, 0.062, -0.55);    // front sight
+    sight(0.014, 0.04, 0.02, dark, 0, 0.06, -0.12);      // rear sight
+    len = 0.83;
+  } else if (type === 'smg') {
+    part(0.055, 0.09, 0.42, dark, 0, 0, -0.21);
+    part(0.028, 0.028, 0.16, mid, 0, 0.008, -0.48);
+    magp(0.038, 0.16, 0.08, mid, 0, -0.11, -0.12);
+    sight(0.014, 0.04, 0.02, dark, 0, 0.062, -0.38);
+    sight(0.014, 0.036, 0.02, dark, 0, 0.058, -0.06);
+    len = 0.57;
+  } else if (type === 'lmg') {
+    part(0.065, 0.1, 0.7, dark, 0, 0, -0.35);
+    part(0.034, 0.034, 0.3, mid, 0, 0.005, -0.83);
+    magp(0.12, 0.12, 0.1, mid, 0, -0.1, -0.25);          // drum
+    part(0.05, 0.08, 0.14, wood, 0, -0.01, 0.04);
+    sight(0.014, 0.05, 0.02, dark, 0, 0.07, -0.62);
+    len = 0.99;
+  } else if (type === 'sniper') {
+    part(0.05, 0.075, 0.9, dark, 0, 0, -0.45);
+    part(0.026, 0.026, 0.32, mid, 0, 0.006, -1.0);
+    part(0.045, 0.09, 0.2, wood, 0, -0.015, 0.05);
+    len = 1.17;
+  } else if (type === 'shotgun') {
+    part(0.05, 0.08, 0.7, dark, 0, 0, -0.35);
+    part(0.03, 0.03, 0.24, mid, 0, -0.045, -0.5);        // tube
+    cyclep(0.045, 0.05, 0.14, wood, 0, -0.045, -0.42);   // pump
+    part(0.05, 0.075, 0.16, wood, 0, -0.005, 0.03);
+    sight(0.014, 0.04, 0.02, dark, 0, 0.056, -0.66);
+    len = 0.72;
+  } else { // pistol
+    part(0.04, 0.07, 0.24, dark, 0, 0.03, -0.1);
+    part(0.036, 0.13, 0.06, mid, 0, -0.05, -0.02);
+    sight(0.012, 0.03, 0.015, dark, 0, 0.078, -0.2);
+    len = 0.24;
+  }
+  camoOn = null; // base gun built — attachments below stay black
+  // Optics hide the default irons and move the ADS anchor to the mounted
+  // sight. Snipers without an optic get the shared fixed 6x tube; every
+  // attachment, including the longer variable scope, replaces that default.
+  g.userData.adsPos = VM_POS.ads.clone();
+  const opticId = w.attachments && w.attachments.find(id =>
+    id === 'reddot' || id === 'holo' || id === 'acog' || id === 'variableScope');
+  const mnt = VM_OPTIC[w.key] || VM_OPTIC[type] || { y: 0.045, z: -0.12 };
+  const scopeCross = (retY, z) => {
+    const material = new THREE.MeshBasicMaterial({ color: 0x090909, side: THREE.DoubleSide });
+    const hbar = new THREE.Mesh(new THREE.BoxGeometry(VM_RETICLE.scopeArm, VM_RETICLE.scopeHair, 0.003), material);
+    hbar.position.set(0, retY, z);
+    g.add(hbar);
+    const vbar = new THREE.Mesh(new THREE.BoxGeometry(VM_RETICLE.scopeHair, VM_RETICLE.scopeArm, 0.003), material.clone());
+    vbar.position.set(0, retY, z);
+    g.add(vbar);
+  };
+  const mountScope = variable => {
+    const retY = mnt.y + 0.052;
+    const length = variable ? 0.34 : 0.25;
+    const centerZ = mnt.z - (variable ? 0.025 : 0);
+    part(0.052, 0.012, 0.13, black, 0, mnt.y + 0.008, centerZ); // rail base
+    for (const z of [centerZ - length * 0.27, centerZ + length * 0.27]) {
+      part(0.01, 0.052, 0.014, black, -0.022, mnt.y + 0.034, z); // ring legs
+      part(0.01, 0.052, 0.014, black, 0.022, mnt.y + 0.034, z);
+      tube(0.032, 0.018, black, 0, retY, z);                       // mounting ring
+    }
+    tube(0.026, length, black, 0, retY, centerZ);                  // hollow main tube
+    tube(variable ? 0.04 : 0.036, 0.058, black, 0, retY, centerZ - length * 0.48); // objective bell
+    tube(variable ? 0.034 : 0.031, 0.05, black, 0, retY, centerZ + length * 0.48); // eyepiece
+    if (variable) {
+      vcyl(0.016, 0.05, black, 0, retY + 0.044, centerZ);          // elevation turret
+      vcyl(0.021, 0.009, mid, 0, retY + 0.071, centerZ);           // knurled cap
+      vcyl(0.013, 0.042, black, 0.045, retY, centerZ);             // windage turret
+    }
+    scopeCross(retY, centerZ + length * 0.51);
+    g.userData.adsPos.y = -retY;
+  };
+
+  if (!opticId && w.defaultSight === 'fixedScope') mountScope(false);
+  if (opticId) {
+    // The original Type 3 has no permanent top rail. Any optic gets a
+    // removable black bridge clamped over the receiver cover; bare irons keep
+    // the historically correct unmodified silhouette.
+    if (w.key === 'ak47') {
+      part(0.064, 0.016, 0.42, black, 0, mnt.y - 0.004, -0.21);
+      part(0.014, 0.075, 0.028, black, -0.045, mnt.y - 0.036, -0.08);
+      part(0.014, 0.075, 0.028, black, 0.045, mnt.y - 0.036, -0.08);
+    }
+    for (const m of irons) m.visible = false;
+    for (const m of opticObstructions) m.visible = false;
+    const glow = () => new THREE.MeshBasicMaterial({ color: w.reticleColor || 0xff2020, side: THREE.DoubleSide });
+    let retY;
+    if (opticId === 'reddot') {
+      part(0.04, 0.014, 0.08, black, 0, mnt.y + 0.007, mnt.z);        // rail base
+      retY = mnt.y + 0.039;
+      part(0.007, 0.05, 0.026, black, -0.0215, retY, mnt.z);          // tube walls
+      part(0.007, 0.05, 0.026, black, 0.0215, retY, mnt.z);
+      part(0.05, 0.007, 0.026, black, 0, mnt.y + 0.0675, mnt.z);      // tube top
+      const dot = new THREE.Mesh(new THREE.BoxGeometry(VM_RETICLE.reddot, VM_RETICLE.reddot, 0.004), glow());
+      dot.position.set(0, retY, mnt.z);
+      g.add(dot);
+    } else if (opticId === 'acog') {
+      // P54: ACOG — closed magnifier silhouette built as an open-eyeline
+      // frame (solid boxes would black out screen center at ADS): riser,
+      // four tube walls, a wider objective-bell collar up front. Crosshair
+      // reticle (two thin bars) sits on the eyepiece plane and tints with
+      // the same per-class reticle color as the dot/holo.
+      part(0.04, 0.014, 0.08, black, 0, mnt.y + 0.007, mnt.z);        // rail base
+      retY = mnt.y + 0.043;
+      part(0.03, 0.012, 0.03, black, 0, mnt.y + 0.017, mnt.z);        // riser
+      part(0.007, 0.042, 0.12, black, -0.0215, retY, mnt.z);          // tube walls
+      part(0.007, 0.042, 0.12, black, 0.0215, retY, mnt.z);
+      part(0.05, 0.007, 0.12, black, 0, retY + 0.0215, mnt.z);
+      part(0.05, 0.007, 0.12, black, 0, retY - 0.0215, mnt.z);
+      part(0.008, 0.056, 0.02, black, -0.028, retY, mnt.z - 0.068);   // objective bell collar
+      part(0.008, 0.056, 0.02, black, 0.028, retY, mnt.z - 0.068);
+      part(0.064, 0.008, 0.02, black, 0, retY + 0.028, mnt.z - 0.068);
+      part(0.064, 0.008, 0.02, black, 0, retY - 0.028, mnt.z - 0.068);
+      const hair = VM_RETICLE.acogHair;
+      const arm = VM_RETICLE.acogArm;
+      if (w.acogReticle === 'chevron') {
+        for (const sign of [-1, 1]) {
+          const ch = new THREE.Mesh(new THREE.BoxGeometry(VM_RETICLE.acogChevron, hair, 0.003), glow());
+          ch.position.set(sign * VM_RETICLE.acogChevron * 0.32, retY - 0.002, mnt.z);
+          // The inner ends meet above the outer ends: an upright ^ chevron.
+          ch.rotation.z = -sign * 0.72;
+          g.add(ch);
+        }
+      } else {
+        const hbar = new THREE.Mesh(new THREE.BoxGeometry(arm, hair, 0.003), glow());
+        hbar.position.set(0, retY, mnt.z);
+        g.add(hbar);
+        const vbar = new THREE.Mesh(new THREE.BoxGeometry(hair, arm, 0.003), glow());
+        vbar.position.set(0, retY, mnt.z);
+        g.add(vbar);
+      }
+    } else if (opticId === 'variableScope') {
+      mountScope(true);
+      retY = -g.userData.adsPos.y;
+    } else {
+      // holo: wide flat open window frame with a circle-dot reticle
+      part(0.04, 0.014, 0.08, black, 0, mnt.y + 0.007, mnt.z);        // rail base
+      retY = mnt.y + 0.046;
+      part(0.008, 0.056, 0.03, black, -0.034, retY, mnt.z);           // window side walls
+      part(0.008, 0.056, 0.03, black, 0.034, retY, mnt.z);
+      part(0.076, 0.008, 0.03, black, 0, retY + 0.032, mnt.z);        // frame top
+      part(0.076, 0.012, 0.04, black, 0, retY - 0.034, mnt.z);        // emitter shelf
+      const ring = new THREE.Mesh(new THREE.RingGeometry(VM_RETICLE.holoRingInner, VM_RETICLE.holoRingOuter, 20), glow());
+      ring.position.set(0, retY, mnt.z);
+      g.add(ring);
+      const dot = new THREE.Mesh(new THREE.BoxGeometry(VM_RETICLE.holoDot, VM_RETICLE.holoDot, 0.003), glow());
+      dot.position.set(0, retY, mnt.z);
+      g.add(dot);
+    }
+    g.userData.adsPos.y = -retY; // camera-space y=0 at full ADS -> reticle exactly on the aim point
+  }
+  // Exposed on the mesh for browser-level visual contract checks and replay
+  // diagnostics; gameplay still consumes the local arrays directly above.
+  g.userData.weaponKey = w.key;
+  g.userData.irons = irons;
+  g.userData.opticId = opticId || null;
+  // foregrip (#9d): vertical grip hung off the handguard underside — collar
+  // at the mount, raked shaft, bottom cap. A recipe's built-in grip (MP5K)
+  // hides so the mounted one replaces it.
+  if (w.attachments && w.attachments.includes('foregrip')) {
+    for (const m of builtinGrips) m.visible = false;
+    const mnt = VM_GRIP[w.key] || VM_GRIP[type] || { y: -0.045, z: -0.35 };
+    part(0.04, 0.014, 0.056, black, 0, mnt.y - 0.007, mnt.z);            // mount collar
+    const shaft = part(0.032, 0.1, 0.04, black, 0, mnt.y - 0.062, mnt.z - 0.006);
+    shaft.rotation.x = 0.12;                                             // slight forward rake
+    part(0.036, 0.014, 0.044, black, 0, mnt.y - 0.115, mnt.z - 0.012);   // flared bottom cap
+  }
+  // laser (#19c): a small emitter box on the handguard rail plus a bright
+  // beam that raycasts to the first wall each frame (updateCameraAndViewmodel
+  // sets the length + dot). Mount derives off the foregrip's handguard point
+  // — right side of the rail, near barrel height — so no per-gun table.
+  if (w.attachments && w.attachments.includes('laser')) {
+    const lm = VM_GRIP[w.key] || VM_GRIP[type] || { y: -0.045, z: -0.35 };
+    const ex = 0.05, ey = lm.y + 0.052, ez = lm.z + 0.02;      // emitter local pos
+    part(0.028, 0.026, 0.055, black, ex, ey, ez);              // rail-mounted housing
+    const beamCol = w.laserColor || 0x30ff44;
+    const lens = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.014, 0.006),
+      new THREE.MeshBasicMaterial({ color: beamCol }));
+    lens.position.set(ex, ey, ez - 0.03);                      // glowing front lens
+    g.add(lens);
+    // beam: unit-length cylinder along its Y axis, positioned/oriented/scaled
+    // per frame to span emitter → crosshair dot; additive so it reads as light
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.0035, 0.0035, 1, 6),
+      new THREE.MeshBasicMaterial({ color: beamCol, transparent: true, opacity: 0.5,
+        blending: THREE.AdditiveBlending, depthWrite: false }));
+    g.add(beam);
+    const dot = new THREE.Mesh(new THREE.SphereGeometry(0.02, 8, 8),
+      new THREE.MeshBasicMaterial({ color: beamCol, transparent: true, opacity: 0.9, depthWrite: false }));
+    g.add(dot);
+    g.userData.laser = { beam, dot, emit: new THREE.Vector3(ex, ey, ez - 0.03), maxLen: 60 };
+  }
+  // mag handle (#10b): tagged mag parts re-parent into one group so the
+  // reload anim moves them as a unit — rest pose is the zero transform,
+  // and the per-gun pull direction rides userData with them. Guns with
+  // no tagged mag (pistol-grip mags, tube-fed) get no handle and only
+  // play the tilt + hand motion.
+  g.userData.magPull = VM_MAG_PULL[w.key] || VM_MAG_PULL.default;
+  if (magParts.length) {
+    const mg = new THREE.Group();
+    g.add(mg);
+    for (const pm of magParts) mg.add(pm);
+    g.userData.magPart = mg;
+  }
+  // pump/bolt handle (#10c): tagged cycle parts (pump sleeve, bolt arm +
+  // knob) re-parent into one group at zero transform like the mag, so the
+  // cycle anim slides them as a unit and rest = identity.
+  if (cycleParts.length) {
+    const pg = new THREE.Group();
+    g.add(pg);
+    for (const pm of cycleParts) pg.add(pm);
+    if (type === 'pistol') {
+      pg.add(...irons);
+      g.userData.slide = pg;
+      g.userData.slideAge = Infinity;
+    } else g.userData.pumpPart = pg;
+  }
+  if (arrowParts.length) {
+    const ag = new THREE.Group();
+    g.add(ag);
+    for (const pm of arrowParts) ag.add(pm);
+    g.userData.arrow = ag;
+  }
+  if (stringParts.length) {
+    const sg = new THREE.Group();
+    g.add(sg);
+    for (const pm of stringParts) sg.add(pm);
+    g.userData.bowString = sg;
+  }
+  // hands (#10a): gloved arms as children of the gun group, so bob/
+  // kick/sprint pose carries them for free. Two hand styles: 'grip'
+  // wraps a vertical grip (fingers stacked down the front face), 'cup'
+  // cradles the handguard from below (fingers curling up the far side).
+  // The sleeve hangs off a wrist pivot GROUP behind the hand, so wrist +
+  // cuff + forearm rotate together like a joint — no hand/sleeve gap at
+  // any angle. Built after camoOn clears so skin/sleeve never remap;
+  // Glove and sleeve shapes use a broader radius than hard surfaces.
+  const cloth = color => new THREE.MeshLambertMaterial({ color, map:surfaceGrain });
+  const glove = 0x282c2d, fabric = 0x42443e;
+  const arm = (hy, hz, style, side, foreYaw, forePitch) => {
+    const a = new THREE.Group();
+    a.position.set(style === 'grip' ? side * 0.006 : 0, hy, hz);
+    const b = (wd, hh, dd, c, px, py, pz) => {
+      const m = new THREE.Mesh(Graphics.bevel(wd, hh, dd, 0.37), cloth(c));
+      m.position.set(px, py, pz);
+      a.add(m);
+      return m;
+    };
+    // Each digit follows a curled path from knuckle to finger pad.
+    function finger(r,points) {
+      const path = new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(...p)));
+      const geo = new THREE.TubeGeometry(path,8,r,8,false);
+      const {position,normal} = geo.attributes;
+      for (let i=0;i<position.count;i++) {
+        const u = Math.floor(i/9)/8;
+        const taper = u===1 ? 1 : u>.8 ? .23 : 0;
+        position.setXYZ(i,position.getX(i)-normal.getX(i)*r*taper,
+          position.getY(i)-normal.getY(i)*r*taper,position.getZ(i)-normal.getZ(i)*r*taper);
+      }
+      a.add(new THREE.Mesh(geo,cloth(fabric)));
+    }
+    if (style === 'grip') {
+      b(.053,.067,.061,glove,side*.003,-.003,.012);
+      for (let i=0;i<4;i++) {
+        const y = .022-i*.016, z = -.024+i*.001;
+        finger(.0086,[[side*.018,y,.002],[side*.027,y,z+.01],
+          [side*.017,y,z],[-side*.009,y,z],[-side*.023,y,z+.016]]);
+      }
+      finger(.011,[[-side*.008,-.008,.024],[-side*.033,.014,.006],
+        [-side*.029,.024,-.014],[-side*.015,.025,-.023]]);
+    } else {
+      b(.062,.043,.076,glove,0,-.009,.004);
+      for (let i=0;i<4;i++) {
+        const z = -.029+i*.017;
+        finger(.009,[[.009,-.014,z],[.031,-.005,z],[.035,.019,z],
+          [.031,.033-i*.003,z],[.019,.034-i*.003,z]]);
+      }
+      finger(.012,[[-.016,-.012,.031],[-.036,.006,.018],
+        [-.039,.024,-.007],[-.033,.028,-.032]]);
+      b(.014,.029,.045,0x181d1f,-.028,-.008,.013).rotation.x = -.24;
+    }
+    const wrist = new THREE.Group();                        // joint pivot at the hand's back edge
+    wrist.position.set(side * 0.004, -0.01, style === 'grip' ? 0.03 : 0.046);
+    wrist.rotation.set(forePitch, foreYaw, side * -0.12);
+    a.add(wrist);
+    // A single continuous sleeve from the closure band to the elbow. Vary
+    // fold depth around the arm instead of drawing rigid rings at the wrist.
+    const profile = [[.022,-.018],[.027,.014],[.034,.019],[.035,.052],
+      [.031,.062],[.042,.071],[.045,.087],[.038,.106],[.046,.119],
+      [.04,.139],[.044,.172],[.049,.201],[.043,.217],[.048,.255],
+      [.051,.302],[.05,.352],[.053,.55]];
+    const geo = new THREE.LatheGeometry(profile.map(([r,z]) => new THREE.Vector2(r,z)),18);
+    const {position,uv} = geo.attributes;
+    for (let i=0;i<position.count;i++) {
+      const a = uv.getX(i)*Math.PI*2;
+      const z = position.getY(i);
+      const fold = z>.065 ? Math.sin(a*2+z*37)*.009+Math.cos(a+z*52)*.007 : 0;
+      position.setXYZ(i,position.getX(i)*(1+fold*4),z+fold,position.getZ(i)*.93);
+      uv.setXY(i,.035+.82*uv.getX(i),.04+z*1.68);
+    }
+    geo.computeVertexNormals();
+    geo.rotateX(Math.PI/2);
+    const jacket = new THREE.Mesh(geo,new THREE.MeshLambertMaterial({
+      color:0x69785a,map:soldierMaterial.map,
+    }));
+    wrist.add(jacket);
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(.036,.036,.023,18),cloth(glove));
+    band.rotation.x = Math.PI/2;
+    band.position.z = .038;
+    wrist.add(band);
+    g.add(a);
+    return a;
+  };
+  const hnd = VM_HANDS[w.key] || VM_HANDS[type] || VM_HANDS.ar;
+  g.userData.armTrigger = arm(hnd.trig[0], hnd.trig[1], 'grip', 1, 0.18, 0.66);
+  // #10c moves the trigger hand to the bolt handle — rest saved like the
+  // support arm's below
+  g.userData.armTrigger.userData.rest = g.userData.armTrigger.position.clone();
+  const gm = VM_GRIP[w.key] || VM_GRIP[type];
+  const sup = (w.attachments && w.attachments.includes('foregrip') && gm)
+    ? [gm.y - 0.055, gm.z - 0.005, 'grip']                  // wrap the mounted grip shaft
+    : hnd.sup || (gm ? [gm.y - 0.024, gm.z] : [-0.05, -0.4]);
+  // #10b/#10c animate the support arm — rest pose saved so the animator
+  // can offset from it and snap back
+  g.userData.armSupport = arm(sup[0], sup[1], sup[2] || 'cup', -1, -0.58, 0.55);
+  g.userData.armSupport.userData.rest = g.userData.armSupport.position.clone();
+  // Match attachments, flash and tracer origin to the slide on each pistol.
+  const muzzleY = ({ m9:.042, usp:.036, deagle:.03, g18:.032 })[w.key] ?? .005;
+  if (w.key === 'usp' || w.key === 'g18' || w.key === 'deagle') {
+    cyl(.013,.074,0x31343a,0,muzzleY,-len+.036);
+    cyl(.008,.003,0x090a0b,0,muzzleY,-len);
+  }
+  let muzzleZ = -len, fSize = flashSize;
+  if (w.attachments && w.attachments.includes('suppressor')) {
+    cyl(0.027, 0.22, 0x17191c, 0, muzzleY, -len - 0.1);  // the can
+    cyl(0.017, 0.02, 0x0d0e10, 0, muzzleY, -len - 0.205); // dark bore cap
+    muzzleZ = -len - 0.21;
+    fSize = flashSize * 0.5;
+  } else if (w.attachments && w.attachments.includes('compensator')) {
+    // compensator — a stubby ported muzzle brake. Loud, so the flash stays
+    // full-size; the vents just push it forward off the ports.
+    cyl(0.033, 0.085, 0x26282d, 0, muzzleY, -len - 0.045);       // brake body
+    part(0.08, 0.02, 0.052, 0x0e1013, 0, muzzleY + .028, -len - 0.05);  // top vent slot
+    part(0.08, 0.02, 0.052, 0x0e1013, 0, muzzleY - .025, -len - 0.05);  // bottom vent slot
+    muzzleZ = -len - 0.09;
+  }
+  // muzzle flash quad
+  const flash = new THREE.Mesh(
+    new THREE.PlaneGeometry(fSize, fSize),
+    Graphics.flash);
+  flash.position.set(0, muzzleY, muzzleZ);
+  flash.visible = false;
+  g.add(flash);
+  g.userData.flash = flash;
+  g.userData.muzzleLocal = new THREE.Vector3(0, muzzleY, muzzleZ);
+  // lowest solid point of the gun relative to its anchor (arms excluded —
+  // sleeves lying in the ground read correctly when prone): drives the
+  // prone ground clamp in updateCameraAndViewmodel
+  {
+    const bb = new THREE.Box3();
+    const solid = new THREE.Box3().makeEmpty();
+    const laser = g.userData.laser;
+    let minY = 0;
+    for (const c of g.children) {
+      if (c === g.userData.armTrigger || c === g.userData.armSupport || c === flash) continue;
+      // laser beam/dot are pooled meshes parked at the origin until the
+      // per-frame update places them — the unit beam would read as -0.5
+      if (laser && (c === laser.beam || c === laser.dot)) continue;
+      bb.setFromObject(c);
+      solid.union(bb);
+      if (bb.min.y < minY) minY = bb.min.y;
+    }
+    g.userData.vmMinY = minY;
+    // Full solid AABB in the gun's local frame — the prone ground clamp
+    // transforms its corners to world space to find the muzzle-first low
+    // point once the camera pitch tilts the weapon toward the deck.
+    g.userData.vmSolidBox = solid;
+  }
+  g.position.copy(VM_POS.hip);
+  vmGun = g;
+  vmRoot.add(g);
+}
+
+// #16c: held tomahawk viewmodel — a tapered hatchet gripped in one fist.
+// The hatchet lives in a userData.axeBody group so updateCameraAndViewmodel
+// can hide it while the axe is airborne/on the ground (mag 0), leaving the
+// empty hand. Safe with the shared update loop: it carries adsPos +
+// muzzleLocal and no magPart/pumpPart/laser, all of which are guarded there.
+function buildAxeViewModel() {
+  const g = new THREE.Group();
+  const axe = buildTomahawkMesh(0);
+  axe.rotation.set(.15,.04,-.27);
+  g.add(axe);
+  g.userData.axeBody = axe;
+  const hand = new THREE.Group();
+  const glove = new THREE.MeshLambertMaterial({color:0x30332e,map:surfaceGrain});
+  function pad(w,h,d,x,y,z) {
+    const mesh=new THREE.Mesh(Graphics.bevel(w,h,d,.39),glove);
+    mesh.position.set(x,y,z);
+    hand.add(mesh);
+  }
+  pad(.058,.065,.086,.014,-.017,0);
+  for(let i=0;i<4;i++) pad(.033,.052,.02,-.015,-.006,-.032+.021*i);
+  pad(.054,.026,.034,.004,.019,-.026);
+  const sleeve=new THREE.Mesh(Graphics.shell([[.027,.067,.064,-.018],
+    [.065,.078,.075,-.018],[.082,.074,.072,-.02],[.10,.092,.09,-.026],
+    [.155,.088,.084,-.03],[.27,.107,.106,-.047]]),
+    new THREE.MeshLambertMaterial({color:0x69785a,map:soldierMaterial.map}));
+  hand.add(sleeve);
+  g.add(hand);
+  // shared-loop contract: an ADS anchor and a (never-shown) muzzle point
+  g.userData.adsPos = new THREE.Vector3(0.04, -0.12, -0.4);
+  g.userData.muzzleLocal = new THREE.Vector3(0, 0, -0.4);
+  g.position.copy(VM_POS.hip);
+  return g;
+}

@@ -4,8 +4,6 @@ Scope rules I'm using: single-file or tight edits to existing modules, testable 
 opening index.html or running checks/*.cjs, no new toolchains or assets beyond what's
 in the repo. Easiest first:
 
-1. Split js/main.js into modules. Careful refactor into e.g. lobby.js, combat.js, match-flow.js
-   while keeping index.html behavior identical. Highest-risk, highest-payoff item here.
 2. Bot difficulty tiers. Easy/normal/hard tuning in js/bots.js: reaction delay, accuracy
    jitter, aggression — exposed as a lobby option with sane defaults.
 3. Killstreak / score rewards feed. Small addition to aftermath + ui: on-screen callouts for
@@ -25,8 +23,11 @@ in the repo. Easiest first:
 10. Startup hitch. Profiling shows the only main-thread long task is a one-time ~70ms
     around deploy (map build/texture upload). Trace it and shave it; verify with
     PerformanceObserver longtask entries during startMatch + deploy.
+11. Physics module extraction. _boxOverlap/_fitsAt/moveEntity sit at the top of js/main.js
+    but are shared with bots.js; move them to a js/physics.js loaded before bots.js, and
+    update checks/arenas.cjs, which currently evals them back out of main.js by marker.
 
-Notes on my odds: items 1 (carefully), 3, 4, 7 are solid fits for me — mostly reading code,
+Notes on my odds: items 3, 4, 7 are solid fits for me — mostly reading code,
 small targeted edits, verifiable in place. Items 2, 6, 8, 9 need more taste but are doable.
 
 Done:

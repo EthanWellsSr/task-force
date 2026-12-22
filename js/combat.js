@@ -1,0 +1,325 @@
+// combat.js - extracted verbatim from js/main.js (lines 5305-5417, lines 6204-6255, lines 6802-6959).
+// Loaded before js/main.js in index.html; keep that script order.
+
+// #16d: log an enemy hit on the victim (assist source). Only enemy damage
+// is recorded — friendly fire and self-damage never earn an assist. One
+// entry per attacker, its time refreshed on each new hit.
+const ASSIST_WINDOW = 5; // seconds of "current engagement" (~the regen delay)
+function recordDamage(victim, attacker) {
+  if (!attacker || attacker === victim || attacker.team === victim.team) return;
+  if (!victim.recentDamagers) victim.recentDamagers = [];
+  const e = victim.recentDamagers.find(d => d.attacker === attacker);
+  if (e) e.t = G.time;
+  else victim.recentDamagers.push({ attacker, t: G.time });
+}
+
+function weaponDefForKillName(weaponName) {
+  for (const key in WEAPONS) if (WEAPONS[key].name === weaponName) return WEAPONS[key];
+  return null;
+}
+
+function addWeaponCategoryXpForKill(weaponName, headshot) {
+  const def = weaponDefForKillName(weaponName);
+  if (!def || !def.cat) return;
+  let xp = Profile.XP_EARN.directKill;
+  if (headshot) xp += Profile.XP_EARN.headshotBonus;
+  if (weaponName === 'TOMAHAWK') xp += Profile.XP_EARN.meleeBonus;
+  Profile.MatchWeaponXP.add(def.cat, Profile.scaledMatchXp(xp), def.key);
+}
+
+function registerKill(killer, victim, weaponName, headshot) {
+  const xpBefore = Profile.MatchXP.total;
+  if (killer && killer.team !== victim.team) {
+    // #16d: everyone who damaged the victim this engagement (within the
+    // window) other than the killer gets an assist; the player gets a ping
+    if (victim.recentDamagers) {
+      for (const d of victim.recentDamagers) {
+        if (d.attacker === killer || G.time - d.t > ASSIST_WINDOW) continue;
+        d.attacker.assists = (d.attacker.assists || 0) + 1;
+        if (d.attacker.isPlayer) {
+          UI.showKillMsg('+ASSIST', false);
+          Profile.onAssist();        // P5: immediate lifetime stat
+          Profile.MatchXP.onAssist(); // P4: +25 match XP
+        }
+      }
+      victim.recentDamagers.length = 0; // engagement's over
+    }
+    addModeKillScore(killer, victim, weaponName);
+    UI.killfeed(killer.name, killer.team, victim.name, victim.team, weaponName, headshot,
+      killer.isPlayer || victim.isPlayer);
+    if (killer.isPlayer) {
+      AudioSys.hit(true);
+      // P4/P5: XP + lifetime stats by kill source. Nuke kills award nothing
+      // (the +1000 nuke bonus lands at deployNuke); napalm is a killstreak
+      // kill (never a direct kill); melee/headshot bonuses stack on direct.
+      if (weaponName === 'TACTICAL NUKE') {
+        // no XP, no kill stats — by design
+      } else if (STREAK_WEAPON_NAMES.has(weaponName)) {
+        // P62: any streak-attributed kill (NAPALM, AIRSTRIKE, future) is
+        // a killstreak kill — the nuke was already peeled off above
+        Profile.onKillstreakKill();
+        Profile.MatchXP.onKillstreakKill();
+      } else {
+        Profile.onKill();
+        Profile.MatchXP.onDirectKill();
+        if (headshot) { Profile.onHeadshot(); Profile.MatchXP.onHeadshot(); }
+        if (weaponName === 'KNIFE' || weaponName === 'TOMAHAWK' || weaponName === 'THROWING KNIFE') {
+          Profile.onMeleeKill();  // P45: knife kills count as melee bonus
+          Profile.MatchXP.onMeleeKill();
+        }
+        addWeaponCategoryXpForKill(weaponName, headshot);
+      }
+      // kill streak tracking (resets if more than 4 s between kills)
+      const STREAK_WINDOW = 4.0;
+      if (G.time - killer._lastKillTime <= STREAK_WINDOW) {
+        killer._killStreakCount++;
+      } else {
+        killer._killStreakCount = 1;
+      }
+      killer._lastKillTime = G.time;
+      const streakLabels = [null, null, 'DOUBLE KILL!', 'TRIPLE KILL!', 'MULTI KILL!', 'RAMPAGE!', 'UNSTOPPABLE!'];
+      const streakMsg = streakLabels[Math.min(killer._killStreakCount, streakLabels.length - 1)];
+      const hsTag = headshot ? 'HEADSHOT! ' : '';
+      // killstreak rewards: kills-since-death (not the 4 s multi-kill
+      // window above) hitting a threshold banks that reward for manual
+      // deploy — announced on its own banner, not in the kill message.
+      // P60, per the locked rules: (1) killstreak kills (NAPALM today,
+      // AIRSTRIKE tomorrow — STREAK_WEAPON_NAMES) never feed progress,
+      // so a 10-streak napalm can't march its owner toward the nuke;
+      // (2) the trigger is >= with a per-life awarded set (hardline can
+      // drop two streaks onto the same effective number, and === would
+      // skip one); (3) a streak already sitting in the bank re-earns
+      // NOTHING — no duplicate copy, no substitute reward — but the
+      // award still burns for this life (no re-earn after deploying it).
+      if (!STREAK_WEAPON_NAMES.has(weaponName)) {
+        killer._streakKills++;
+        for (const id of killer.equippedStreakIds || []) {
+          const ks = KILLSTREAKS[id];
+          if (killer._streakAwarded.has(id) || killer._streakKills < effKills(ks)) continue;
+          killer._streakAwarded.add(id);
+          if (!killer._bankedStreaks.some(b => b.id === id)) earnKillstreak(ks);
+        }
+      }
+      if (streakMsg) {
+        UI.showKillMsg(hsTag + streakMsg, true);
+      } else {
+        UI.showKillMsg(hsTag + 'YOU KILLED ' + victim.name, false);
+      }
+    }
+  }
+  UI.showXp(Profile.MatchXP.total - xpBefore);
+  UI.updateScores(G.mode, G.scores, G.timeLeft, G.combatants);
+  // (endMatch is a no-op during the nuke cinematic, so the killstreak
+  // nuke's mass kill can't trip the score limit mid-scene)
+  if (modeScoreLimitReached()) endMatch();
+}
+
+function damagePlayer(dmg, attacker, weaponName, headshot, bypassProtect, shot) {
+  if (!player.alive || G.state !== 'playing') return;
+  if (player.spawnProtectT > 0 && !bypassProtect) return; // #18a spawn invuln
+  player.hp -= dmg;
+  player.sinceDamage = 0;
+  recordDamage(player, attacker); // #16d
+  AudioSys.hurt();
+  if (attacker) {
+    const worldAng = Math.atan2(attacker.pos.x - player.pos.x, attacker.pos.z - player.pos.z);
+    let rel = worldAng - (player.yaw + Math.PI);
+    UI.damageDirection(-rel);
+  }
+  if (player.hp <= 0) {
+    player.hp = 0;
+    player.alive = false;
+    player.deaths++;
+    if (player.cooking !== null) { // dying mid-cook drops the live grenade
+      const cdef = THROWABLES[player.cookKind];
+      const fuse = player.cooking;
+      player.cooking = null;
+      if (cdef.proximity) removePlayerProximityMines(); // P44 cap holds on death-drop too
+      spawnThrowable(cdef, fuse, 1.2, 1.2);
+    }
+    // P43: a dead owner's remote charges despawn — no orphaned C4. This
+    // also swallows a mid-cook C4 the drop above just spawned (a fuseless
+    // charge with no living trigger hand is a dud, not a hazard).
+    for (let i = _throwables.length - 1; i >= 0; i--) {
+      const t = _throwables[i];
+      if (t.def.remote && (t.owner || player) === player) {
+        G.scene.remove(t.mesh);
+        _throwables.splice(i, 1);
+      }
+    }
+    player._killStreakCount = 0; // reset streak on death
+    player._streakKills = 0;     // streak progress resets; banked rewards survive death
+    player._streakAwarded.clear(); // P60: a fresh life can earn everything again
+    Profile.onDeath();           // P5: immediate lifetime stat
+    if (attacker) attacker.kills++;
+    registerKill(attacker, player, weaponName, headshot);
+    // that kill may have ended the match (or started the Tsar Taverns
+    // end-of-match nuke) — don't clobber the state with 'dead'
+    if (G.state === 'end' || G.state === 'nukecine') return;
+    if (!startKillCam(attacker, weaponName, shot)) {
+      G.state = 'dead';
+      player.respawnT = (G.mode || MODES.tdm).respawn ? 3.5 : Infinity;
+      document.exitPointerLock && document.exitPointerLock();
+      UI.renderSpawnScreen(`KILLED BY ${attacker ? attacker.name : '?'}  [${weaponName}]`);
+      UI.show('spawnScreen');
+    }
+  }
+}
+function currentSpread() {
+  const w = curW().def;
+  let hip = w.spreadHip;
+  if (player.perks.has('steadyaim')) hip *= 0.65;
+  if (player.proneAmt > 0.5) hip *= 0.5;       // deck-steady: tightest hipfire
+  else if (player.crouchAmt > 0.5) hip *= 0.8;
+  hip *= 1 + Math.min(1, player.speedNow / 6) * 0.6;
+  if (!player.onGround) hip *= 2.2;
+  let spread = THREE.MathUtils.lerp(hip, w.spreadAds, player.adsAmt);
+  const hipBloomScale = THREE.MathUtils.lerp(1.75, 1, player.adsAmt);
+  spread += player.bloom * (1 - player.adsAmt * 0.65) * hipBloomScale;
+  return spread;
+}
+
+const _shotDir = new THREE.Vector3();
+const _muzzleWorld = new THREE.Vector3();
+const _up = new THREE.Vector3(0, 1, 0);
+const _right = new THREE.Vector3();
+const _realUp = new THREE.Vector3();
+const _shotOrigin = new THREE.Vector3();
+const _shotEnd = new THREE.Vector3();
+const _bodyBox = new THREE.Box3();
+const _headBox = new THREE.Box3();
+const _sparkPt = new THREE.Vector3();
+const _collatHits = []; // #18f: per-pellet list of enemies the shot passes through
+
+function firePlayerShot(w) {
+  const def = w.def;
+  const isCrossbow = def.model === 'crossbow';
+  player.spawnProtectT = 0; // #18a: firing ends spawn invuln immediately
+  // Daring David Easter egg: a bottomless magazine never spends a round, so the
+  // mag stays full — it never empties, so the auto/manual reload paths (which
+  // gate on mag <= 0 / mag < def.mag) never fire. Unlimited ammo, no reload.
+  if (!w.bottomless) w.mag--;
+  noteShot(player);
+  // Crossbow launch has its own report; its reload and world bolt continue
+  // independently after this frame.
+  if (isCrossbow) AudioSys.bow();
+  else AudioSys.shot(def.audio || def.model, 0, 0, def.suppressed); // P55: suppressed defs report the quiet voice
+
+  // muzzle flash — a crossbow has none; the arrow launch is the whole event
+  if (!isCrossbow) {
+    if (vmGun) {
+      if (def.mode === 'pump' || def.mode === 'bolt') vmGun.userData.spent = true;
+      else FX.casings.eject(vmGun,def);
+      if (vmGun.userData.slide) vmGun.userData.slideAge = 0;
+      const fl = vmGun.userData.flash;
+      fl.visible = true;
+      fl.rotation.z = Math.random() * 3;
+      fl.scale.setScalar(0.75 + Math.random() * 0.5);
+      vmGun.userData.flashTime = .045;
+    }
+  }
+  vmKick = Math.min(1, vmKick + (isCrossbow ? 0.3 : 0.6));
+
+  // Resolve this round with the spread shown before the trigger pull.
+  const spread = currentSpread();
+  player.pitch = Math.min(1.53, player.pitch + def.recoil * (.8 + Math.random() * .4));
+  player.yaw += def.recoil * 0.35 * (Math.random() - 0.5);
+  player.bloom = Math.min(0.05, player.bloom + def.bloom);
+
+  // muzzle world position
+  if (vmGun) {
+    _muzzleWorld.copy(vmGun.userData.muzzleLocal);
+    vmGun.localToWorld(_muzzleWorld);
+  } else {
+    _muzzleWorld.copy(G.camera.position);
+  }
+
+  if (isCrossbow) {
+    G.camera.getWorldDirection(_shotDir);
+    const s1 = (Math.random() - 0.5) * 2 * spread;
+    const s2 = (Math.random() - 0.5) * 2 * spread;
+    _right.crossVectors(_shotDir, _up).normalize();
+    _realUp.crossVectors(_right, _shotDir).normalize();
+    _shotDir.addScaledVector(_right, s1).addScaledVector(_realUp, s2).normalize();
+    spawnCrossbowBolt(_muzzleWorld, _shotDir, def);
+    return;
+  }
+  const pellets = def.pellets || 1;
+  let anyHit = false, anyHeadshot = false, anyKill = false, protectedHit = false, killCount = 0;
+  // Collateral is an explicit weapon capability, independent of optic choice
+  // and magnification. Sniper rifles carry it; marksman/other firearms do not.
+  const penetrates = !!def.collateral;
+  _shotOrigin.copy(G.camera.position);
+
+  for (let p = 0; p < pellets; p++) {
+    // direction with spread
+    G.camera.getWorldDirection(_shotDir);
+    const s1 = (Math.random() - 0.5) * 2 * spread;
+    const s2 = (Math.random() - 0.5) * 2 * spread;
+    _right.crossVectors(_shotDir, _up).normalize();
+    _realUp.crossVectors(_right, _shotDir).normalize();
+    _shotDir.addScaledVector(_right, s1).addScaledVector(_realUp, s2).normalize();
+
+    const wall = rayWorld(_shotOrigin, _shotDir, 150, G.colliders);
+    const wallDist = wall ? wall.dist : 150;
+
+    // #18f: gather EVERY enemy nearer than the wall, keeping the closer of
+    // each bot's head/body box (with its headshot flag), then sort front-to-back
+    _collatHits.length = 0;
+    for (const b of G.bots) {
+      if (!b.alive || b.team === player.team) continue;
+      const hitH = typeof b.hitHeight === 'function' ? b.hitHeight() : 1.85;
+      const headH = THREE.MathUtils.lerp(0.4, 0.22, b.proneAmt || 0);
+      const bodyTop = b.pos.y + Math.max(0.35, hitH - headH);
+      _bodyBox.min.set(b.pos.x - 0.36, b.pos.y, b.pos.z - 0.36);
+      _bodyBox.max.set(b.pos.x + 0.36, bodyTop, b.pos.z + 0.36);
+      _headBox.min.set(b.pos.x - 0.2, bodyTop, b.pos.z - 0.2);
+      _headBox.max.set(b.pos.x + 0.2, b.pos.y + hitH, b.pos.z + 0.2);
+      _ray.origin.copy(_shotOrigin); _ray.direction.copy(_shotDir);
+      let d = Infinity, head = false;
+      const hHit = _ray.intersectBox(_headBox, _hitVec);
+      if (hHit) { d = hHit.distanceTo(_shotOrigin); head = true; }
+      const bHit = _ray.intersectBox(_bodyBox, _hitVec);
+      if (bHit) { const bd = bHit.distanceTo(_shotOrigin); if (bd < d) { d = bd; head = false; } }
+      if (d < wallDist) _collatHits.push({ bot: b, dist: d, head });
+    }
+    _collatHits.sort((a, b) => a.dist - b.dist);
+    const victims = penetrates ? _collatHits : _collatHits.slice(0, 1);
+
+    // tracer runs to the true stop point: the wall for a through-and-through
+    // sniper shot, otherwise the first body (or the wall if the pellet whiffs)
+    const stopDist = (penetrates || _collatHits.length === 0) ? wallDist : _collatHits[0].dist;
+    const end = _shotEnd.copy(_shotOrigin).addScaledVector(_shotDir, stopDist);
+    if (pellets === 1 || p % 2 === 0) fxTracer(_muzzleWorld, end);
+
+    for (const v of victims) {
+      const fall = THREE.MathUtils.clamp((v.dist - def.range[0]) / (def.range[1] - def.range[0]), 0, 1);
+      let dmg = THREE.MathUtils.lerp(def.dmg, def.minDmg, fall);
+      if (v.head) dmg *= def.head;
+      if (player.perks.has('stopping')) dmg *= 1.25;
+      const wasAlive = v.bot.alive;
+      const damaged = v.bot.hurt(Math.round(dmg), player, def.name, v.head);
+      _sparkPt.copy(_shotOrigin).addScaledVector(_shotDir, v.dist);
+      fxSpark(_sparkPt, true);
+      if (damaged) {
+        anyHit = true;
+        if (v.head) anyHeadshot = true;
+        if (wasAlive && !v.bot.alive) { anyKill = true; killCount++; }
+      } else protectedHit = true;
+    }
+    if (victims.length === 0 && wall) {
+      fxSpark(end, false);
+      FX.mark(wall);
+    }
+  }
+
+  if (anyHit) {
+    UI.showHitmarker(anyKill, anyHeadshot);
+    if (!anyKill) AudioSys.hit(false);
+  } else if (protectedHit) {
+    UI.showInvulnerableHit();
+  }
+  // #18f: a single penetrating shot that drops two or more enemies is a
+  // collateral — a cheap flourish over the normal killfeed/streak callouts
+  if (penetrates && killCount >= 2) UI.showKillMsg('COLLATERAL!', true);
+}
