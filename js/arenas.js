@@ -627,11 +627,20 @@ function buildFreightlock(scene, colliders) {
   const ns = { solid: false }, nsf = { solid: false, shadow: false };
   scene.background = new THREE.Color(0x8f9aa6);
   scene.fog = new THREE.Fog(0x8f9aa6, 55, 120);
-  k.finish('concrete', 0x7c766a);
+  k.finish('deck', 0x777879);
   k.box(0, -.55, 0, 1200, 1, 1200, 0x6f6a60, nsf);
-  k.box(0, -.5, 0, W * 2 + 6, 1, D * 2 + 6, 0x7c766a);
-  for (const [u, v, w, d] of [[430, 205, 3, 2.2], [500, 300, 2.4, 3], [380, 300, 2.2, 2], [470, 340, 3.2, 1.8]])
-    k.box(p.x(u), .015, p.z(v), w, .02, d, 0x5f5a52, nsf);
+  k.box(0, -.5, 0, W * 2 + 6, 1, D * 2 + 6, 0x777879);
+  // Thin paint sits below the open containers' timber floors.
+  k.trim(scene,add=>{
+    for(const side of [-1,1]) for (const end of [-1,1]) {
+      for (const x of [.98,6.38])
+        add(side*x,.004,end*4.3,.081,.006,6.54,0xcd9b46);
+      for (const z of [1.04,7.56])
+        add(side*3.68,.004,end*z,5.4,.006,.081,0xcd9b46);
+      for(let i=0;i<8;i++)
+        add(side*7.95,.004,end*(.74+i*1.42),.1,.006,.82,0xcac1a8);
+    }
+  });
 
   // ---- perimeter: double-stacked, no way out
   const colors = [BLUE, OXIDE, GREEN, YELL, GREY, TEAL, MAROON];

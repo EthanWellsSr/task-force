@@ -266,6 +266,24 @@ function finishTexture(kind) {
           if (y%128 < 2) value *= .65;
           if (x%32 === 4 && y%64 < 2) value *= .32;
           break;
+        case 'deck': {
+          // Stagger welded plates and wear down the coating around sockets.
+          const col=x%128, row=(y+128*Math.floor(x/128))%256;
+          const seam=Math.min(col,row,128-col,256-row);
+          const socket=Math.hypot(col-16,row-16);
+          const wear=weather(x,y,16,32)+grain*.7;
+          value=213+grain*.48+weather(x,y,64,64)*.68;
+          if (seam===0) value=87;
+          else if (seam===1) value=243;
+          else if (socket<8) value=socket<5?54:165+grain;
+          else if (wear < -34+Math.max(0,12-Math.min(seam,socket-7))) {
+            pixels[i]=value;
+            pixels[i+1]=value*.57;
+            pixels[i+2]=value*.36;
+            continue;
+          }
+          break;
+        }
         case 'concrete':
           if (x % 128 < 2 || y % 128 < 2) value *= .72;
           else if (x % 128 === 2 || y % 128 === 2) value += 19;
@@ -339,7 +357,7 @@ class MapKit {
     this._mats = {};
   }
   finish(kind, ...colors) {
-    const metal = kind === 'corrugated' || kind === 'enamel';
+    const metal = kind === 'corrugated' || kind === 'enamel' || kind === 'deck';
     const gloss = metal ? 0x383a3c : kind === 'siding' ? 0x161616 : 0x070706;
     for (const color of colors) {
       if (this._mats[color]?.map === finishTexture(kind)) continue;
