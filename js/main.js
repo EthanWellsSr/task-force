@@ -3733,6 +3733,13 @@ function nukeImpact(x, z) {
   c.vehicles=Aftermath.vehicles(G.map.structures,cloud.group.position,c.cloudHeight);
   const structures=G.map.structures.filter(o=>!o.userData.vehicleHeight);
   if (c.diorama.name.endsWith('-district')) structures.push(c.diorama);
+  for(const pump of c.diorama.userData.oilPumpBeams || []) {
+    const base=pump.group.parent;
+    const distance=base.position.distanceTo(cloud.group.position)/c.cloudHeight;
+    if(distance>.79) continue;
+    structures.push(base);
+    pump.arrival=distance;
+  }
   if (c.freightlockOcean) {
     structures.push(c.diorama.getObjectByName('freightlock-freighter-superstructure'));
     c.updateCargo=Aftermath.cargo(c.diorama.getObjectByName('freightlock-fore-aft-cargo'),
@@ -3794,8 +3801,18 @@ function updateNukeCine(dt) {
   // Derrick Dunes' walking beams nod slowly and out of phase, like an active
   // field rather than a grid of static props.
   if (c.diorama && c.diorama.userData.oilPumpBeams) {
-    for (const pump of c.diorama.userData.oilPumpBeams)
-      pump.group.rotation.z = pump.baseRotation + Math.sin(c.t * pump.speed + pump.phase) * 0.14;
+    for (const pump of c.diorama.userData.oilPumpBeams) {
+      if (pump.arrival !== undefined && c.surface.material.uniforms.front.value>=pump.arrival) {
+        if (pump.stopT===undefined) {
+          pump.stopT=c.t;
+          pump.stopAngle=pump.group.rotation.z;
+        }
+        const t=c.t-pump.stopT;
+        pump.group.rotation.z=pump.stopAngle-.51*(1-Math.exp(-4*t)*Math.cos(11*t));
+      } else {
+        pump.group.rotation.z=pump.baseRotation+Math.sin(c.t*pump.speed+pump.phase)*.14;
+      }
+    }
   }
 
   // camera: smoothstep glide out to the drop vantage, then after impact a
