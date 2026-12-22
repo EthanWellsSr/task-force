@@ -349,6 +349,10 @@ const UI = {
       'LEAVE MATCH', () => MAIN.quitMatch());
     };
     this.$('btnRematch').onclick = () => { AudioSys.uiClick(); MAIN.rematch(); };
+    this.$('btnNextMap').onclick = () => {
+      AudioSys.uiClick();
+      MAIN.startMatch(this.nextMap(MAIN.matchInfo().mapId), MAIN.matchInfo().modeId);
+    };
     this.$('btnEndMenu').onclick = () => { AudioSys.uiClick(); MAIN.quitMatch(); };
 
     // settings inputs
@@ -572,11 +576,12 @@ const UI = {
     };
     show('menuControlHint', [[move, 'Move'], [['MOUSE'], 'Aim'], [['LMB'], 'Fire'],
       [['RMB', k('adsToggle')], 'Aim down sights'], [['TAB'], 'Scoreboard']]);
+    const ladder = MAIN.inMatch() && !!MAIN.matchInfo().ladder; // Gun Game has no swaps, gear or streaks
     show('spawnControlHint', [
       [move, 'Move'], [[k('sprint')], 'Sprint'], [[k('jump')], 'Jump'], [[k('crouch')], 'Crouch'], [[k('prone')], 'Prone'],
-      [['RMB', k('adsToggle')], 'Aim'], [[k('reload')], 'Reload'], [[k('swapWeapon')], 'Swap'], [[k('melee')], 'Knife'],
-      [[k('lethal')], 'Lethal'], [[k('tactical')], 'Tactical'], [[k('deployStreak')], 'Use streak'],
-      [[k('cycleStreak')], 'Next streak'], [['TAB'], 'Scores'], [['ESC'], 'Pause'],
+      [['RMB', k('adsToggle')], 'Aim'], [[k('reload')], 'Reload'], [[k('melee')], 'Knife'],
+      ...(ladder ? [] : [[[k('swapWeapon')], 'Swap'], [[k('lethal')], 'Lethal'], [[k('tactical')], 'Tactical'], [[k('deployStreak')], 'Use streak'],
+      [[k('cycleStreak')], 'Next streak']]), [['TAB'], 'Scores'], [['ESC'], 'Pause'],
     ]);
     const lethal = this.$('lethalLabel');
     if (lethal) lethal.textContent = 'LETHAL [' + this.bindLabel('lethal') + ']';
@@ -1232,10 +1237,6 @@ const UI = {
       const spName = document.querySelector('#scorebar .team-score.sp .tname');
       if (tfName) tfName.textContent = 'YOU';
       if (spName) spName.textContent = 'LEADER';
-      const wrap = this.$('scoreboard').querySelector('.sb-wrap');
-      if (wrap) wrap.innerHTML = `
-        <div class="sb-team ffa"><div class="sb-head ffa">${mode.name}</div>
-          <table id="sbTableFFA"><thead><tr><th>RANK</th><th>NAME</th><th>SCORE</th><th>A</th><th>D</th><th>K/D</th></tr></thead><tbody></tbody></table></div>`;
       const obj = this.$('objText');
       if (obj) obj.textContent = mode.goalText || `${mode.name} — ${mode.hudGoal || 'FIRST TO'} ${scoreLimit}`;
       return;
@@ -1249,16 +1250,6 @@ const UI = {
     const spName = document.querySelector('#scorebar .team-score.sp .tname');
     if (tfName) tfName.textContent = leftName;
     if (spName) spName.textContent = rightName;
-    const wrap = this.$('scoreboard').querySelector('.sb-wrap');
-    if (wrap) wrap.innerHTML = `
-      <div class="sb-team">
-        <div class="sb-head tf">${leftName} &mdash; <span id="sbScoreTF"></span></div>
-        <table id="sbTableTF"><thead><tr><th>NAME</th><th>K</th><th>A</th><th>D</th><th>K/D</th></tr></thead><tbody></tbody></table>
-      </div>
-      <div class="sb-team">
-        <div class="sb-head sp">${rightName} &mdash; <span id="sbScoreSP"></span></div>
-        <table id="sbTableSP"><thead><tr><th>NAME</th><th>K</th><th>A</th><th>D</th><th>K/D</th></tr></thead><tbody></tbody></table>
-      </div>`;
     const obj = this.$('objText');
     if (obj) obj.textContent = mode.goalText || `${mode.name} — ${mode.hudGoal || 'FIRST TO'} ${scoreLimit}`;
   },
@@ -1413,43 +1404,35 @@ const UI = {
     this.$('crosshair').style.opacity = visible ? 1 : 0;
   },
 
+  // Standings best-first, the same order the match result uses.
+  ranked(mode, combatants, scores) {
+    const ffa = mode && mode.structure === 'ffa';
+    return combatants.slice().sort((a, b) =>
+      (ffa ? (scores[b.team] || 0) - (scores[a.team] || 0) : 0) ||
+      (b.kills - a.kills) || ((a.deaths || 0) - (b.deaths || 0)) || a.name.localeCompare(b.name));
+  },
+
+  // One table per side, shared by the live scoreboard and the match recap.
+  renderBoards(wrap, mode, combatants, scores) {
+    const ffa = mode.structure === 'ffa';
+    const ladder = mode.scoreSource === 'gunLadder';
+    const all = this.ranked(mode, combatants, scores);
+    const best = all[0] && all[0].kills > 0 ? all[0] : null;
+    const sides = ffa ? [[mode.name, 'ffa', '', all]] : mode.teams.map(team =>
+      [mode.teamLabels?.[team] || team.toUpperCase(), team, scores[team] || 0, all.filter(c => c.team === team)]);
+    wrap.innerHTML = sides.map(([name, cls, score, list]) => `
+      <div class="sb-team${ffa ? ' ffa' : ''}"><div class="sb-head ${cls}"><span>${name}</span><span>${score}</span></div>
+        <table><thead><tr><th>#</th><th>NAME</th>${ladder ? '<th>TIER</th>' : ''}<th>K</th><th>D</th><th>A</th><th>K/D</th></tr></thead>
+        <tbody>${list.map((c, i) => `<tr${c.isPlayer ? ' class="me"' : ''}><td>${i + 1}</td>
+          <td>${c.name}${c === best ? '<b class="mvp">TOP</b>' : ''}</td>
+          ${ladder ? `<td>${scores[c.team] || 0}</td>` : ''}
+          <td>${c.kills}</td><td>${c.deaths || 0}</td><td>${c.assists || 0}</td>
+          <td>${(c.kills / Math.max(1, c.deaths || 0)).toFixed(2)}</td></tr>`).join('')}</tbody></table></div>`).join('');
+  },
+
   buildScoreboard(mode, combatants, scores) {
-    if (mode && mode.structure === 'ffa') {
-      const table = this.$('sbTableFFA');
-      const scoreHead = mode.scoreSource === 'gunLadder' ? 'TIER' : 'K';
-      table.querySelector('thead tr').innerHTML = `<th>RANK</th><th>NAME</th><th>${scoreHead}</th><th>A</th><th>D</th><th>K/D</th>`;
-      const tbody = table.querySelector('tbody');
-      tbody.innerHTML = '';
-      combatants.slice()
-        .sort((a, b) => ((scores[b.team] || 0) - (scores[a.team] || 0)) ||
-          (b.kills - a.kills) || ((a.deaths || 0) - (b.deaths || 0)) || a.name.localeCompare(b.name))
-        .forEach((c, i) => {
-          const kd = c.deaths > 0 ? (c.kills / c.deaths).toFixed(2) : c.kills.toFixed(2);
-          const tr = document.createElement('tr');
-          if (c.isPlayer) tr.className = 'me';
-          tr.innerHTML = `<td>${i + 1}</td><td>${c.name}</td><td>${scores[c.team] || c.kills}</td><td>${c.assists || 0}</td><td>${c.deaths}</td><td>${kd}</td>`;
-          tbody.appendChild(tr);
-        });
-      return;
-    }
-    const teams = (mode && mode.teams) || ['tf', 'sp'];
-    this.$('sbScoreTF').textContent = scores[teams[0]] || 0;
-    this.$('sbScoreSP').textContent = scores[teams[1]] || 0;
-    for (const team of teams) {
-      const table = this.$(team === 'tf' ? 'sbTableTF' : 'sbTableSP');
-      table.querySelector('thead tr').innerHTML = '<th>NAME</th><th>K</th><th>A</th><th>D</th><th>K/D</th>';
-      const tbody = table.querySelector('tbody');
-      tbody.innerHTML = '';
-      combatants.filter(c => c.team === team)
-        .sort((a, b) => b.kills - a.kills)
-        .forEach(c => {
-          const kd = c.deaths > 0 ? (c.kills / c.deaths).toFixed(2) : c.kills.toFixed(2);
-          const tr = document.createElement('tr');
-          if (c.isPlayer) tr.className = 'me';
-          tr.innerHTML = `<td>${c.name}</td><td>${c.kills}</td><td>${c.assists || 0}</td><td>${c.deaths}</td><td>${kd}</td>`;
-          tbody.appendChild(tr);
-        });
-    }
+    this.$('sbTitle').textContent = MAP_NAMES[MAIN.matchInfo().mapId] + ' / ' + mode.name;
+    this.renderBoards(this.$('sbBoards'), mode, combatants, scores);
   },
 
   // P7: compact XP recap panel on the end screen. commit is the object
@@ -1481,17 +1464,22 @@ const UI = {
     const unlocked = unlocksFromCommit(commit);
     if (unlocked.length) this.sanitizeClassesForProfile();
     const unlockRows = unlocked.map(n =>
-      `<div class="xp-unlock">UNLOCKED — ${n}</div>`).join('');
+      `<div class="xp-unlock"><span>UNLOCKED</span>${n}</div>`).join('');
     const pr = commit.progress;
     const pct = pr.needed > 0 ? Math.round(100 * pr.current / pr.needed) : 100;
     el.innerHTML = `
       <div class="xp-lines">${rows}
         <div class="xp-line total"><span>TOTAL XP</span><span>+${x.total}</span></div></div>
       <div class="xp-level${commit.leveledUp ? ' up' : ''}">${lvl}</div>${unlockRows}
-      <div class="xp-bar"><div class="xp-fill" style="width:${pct}%"></div></div>
+      <div class="xp-bar"><div class="xp-fill" style="--to:${pct}%;--from:${commit.leveledUp ? 0 : Math.max(0, pct - (pr.needed ? 100 * x.total / pr.needed : 0))}%"></div></div>
       <div class="xp-progress">${pr.needed > 0 ? pr.current + ' / ' + pr.needed + ' XP' : 'MAX LEVEL'}</div>
-      <div class="xp-deltas">K ${s.kills}&nbsp;&nbsp;D ${s.deaths}&nbsp;&nbsp;A ${s.assists}&nbsp;&nbsp;HS ${s.headshots}</div>`;
+`;
     el.classList.remove('hidden');
+  },
+
+  nextMap(mapId) {
+    const ids = Object.keys(MAP_NAMES);
+    return ids[(ids.indexOf(mapId) + 1) % ids.length];
   },
 
   showEnd(mode, win, scores, combatants, commit, daringUnlocked) {
@@ -1507,65 +1495,24 @@ const UI = {
     } else {
       dd.classList.add('hidden');
     }
-    if (mode && mode.structure === 'ffa') {
-      const res = this.$('endResult');
-      res.textContent = win === null ? 'DRAW' : win ? 'VICTORY' : 'DEFEAT';
-      res.className = win === null ? 'draw' : win ? 'win' : 'lose';
-      const ranked = combatants.slice()
-        .sort((a, b) => ((scores[b.team] || 0) - (scores[a.team] || 0)) ||
-          (b.kills - a.kills) || ((a.deaths || 0) - (b.deaths || 0)) || a.name.localeCompare(b.name));
-      const meRank = ranked.findIndex(c => c.isPlayer) + 1;
-      const leader = ranked[0];
-      const me = combatants.find(c => c.isPlayer);
-      this.$('endScore').textContent = leader && me
-        ? `#${meRank}  YOU ${scores[me.team] || 0}  —  LEADER ${scores[leader.team] || leader.kills}`
-        : '';
-      const boards = this.$('endBoards');
-      const scoreHead = mode.scoreSource === 'gunLadder' ? 'TIER' : 'K';
-      boards.innerHTML = `
-        <div class="sb-team ffa"><div class="sb-head ffa">${mode.name}</div>
-          <table><thead><tr><th>RANK</th><th>NAME</th><th>${scoreHead}</th><th>A</th><th>D</th><th>K/D</th></tr></thead><tbody id="endFFA"></tbody></table></div>`;
-      const tbody = this.$('endFFA');
-      ranked.forEach((c, i) => {
-        const kd = c.deaths > 0 ? (c.kills / c.deaths).toFixed(2) : c.kills.toFixed(2);
-        const tr = document.createElement('tr');
-        if (c.isPlayer) tr.className = 'me';
-        tr.innerHTML = `<td>${i + 1}</td><td>${c.name}</td><td>${scores[c.team] || c.kills}</td><td>${c.assists || 0}</td><td>${c.deaths}</td><td>${kd}</td>`;
-        tbody.appendChild(tr);
-      });
-      this.show('endScreen');
-      return;
-    }
-    const teams = (mode && mode.teams) || ['tf', 'sp'];
-    const labels = (mode && mode.teamLabels) || {};
-    const left = teams[0], right = teams[1];
-    const leftName = labels[left] || left.toUpperCase();
-    const rightName = labels[right] || right.toUpperCase();
-    const leftScore = scores[left] || 0;
-    const rightScore = scores[right] || 0;
     const res = this.$('endResult');
     res.textContent = win === null ? 'DRAW' : win ? 'VICTORY' : 'DEFEAT';
     res.className = win === null ? 'draw' : win ? 'win' : 'lose';
-    this.$('endScore').textContent = `${leftName}  ${leftScore}  —  ${rightScore}  ${rightName}`;
-    // reuse scoreboard tables inside end screen
-    const boards = this.$('endBoards');
-    boards.innerHTML = `
-      <div class="sb-team"><div class="sb-head tf">${leftName}</div>
-        <table><thead><tr><th>NAME</th><th>K</th><th>A</th><th>D</th><th>K/D</th></tr></thead><tbody id="endTF"></tbody></table></div>
-      <div class="sb-team"><div class="sb-head sp">${rightName}</div>
-        <table><thead><tr><th>NAME</th><th>K</th><th>A</th><th>D</th><th>K/D</th></tr></thead><tbody id="endSP"></tbody></table></div>`;
-    for (const team of teams) {
-      const tbody = this.$(team === 'tf' ? 'endTF' : 'endSP');
-      combatants.filter(c => c.team === team)
-        .sort((a, b) => b.kills - a.kills)
-        .forEach(c => {
-          const kd = c.deaths > 0 ? (c.kills / c.deaths).toFixed(2) : c.kills.toFixed(2);
-          const tr = document.createElement('tr');
-          if (c.isPlayer) tr.className = 'me';
-          tr.innerHTML = `<td>${c.name}</td><td>${c.kills}</td><td>${c.assists || 0}</td><td>${c.deaths}</td><td>${kd}</td>`;
-          tbody.appendChild(tr);
-        });
+    const me = combatants.find(c => c.isPlayer);
+    const all = this.ranked(mode, combatants, scores);
+    const place = all.indexOf(me) + 1;
+    if (mode.structure === 'ffa') {
+      const unit = mode.scoreSource === 'gunLadder' ? 'TIER ' : '';
+      this.$('endScore').textContent = 'YOU ' + unit + (scores[me.team] || 0) + '  —  LEADER ' + unit + (scores[all[0].team] || 0);
+    } else {
+      const [left, right] = mode.teams;
+      this.$('endScore').textContent = `${mode.teamLabels?.[left] || left}  ${scores[left] || 0}  —  ${scores[right] || 0}  ${mode.teamLabels?.[right] || right}`;
     }
+    const cells = [['Place', '#' + place], ['Kills', me.kills], ['Deaths', me.deaths], ['Assists', me.assists || 0],
+      ['K/D', (me.kills / Math.max(1, me.deaths)).toFixed(2)], ['Headshots', commit ? commit.stats.headshots : 0]];
+    this.$('endStats').innerHTML = cells.map(([label, value]) => `<div><dt>${label}</dt><dd>${value}</dd></div>`).join('');
+    this.renderBoards(this.$('endBoards'), mode, combatants, scores);
+    this.$('btnNextMap').textContent = 'NEXT: ' + MAP_NAMES[this.nextMap(mapId)];
     this.show('endScreen');
   },
 };

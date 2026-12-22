@@ -7273,7 +7273,7 @@ function loop() {
 window.MAIN = {
   startMatch, deploy, quitMatch, returnToMapSelect, rematch,
   matchInfo: () => ({
-    mapId: G.mapId, mode: G.mode,
+    mapId: G.mapId, mode: G.mode, modeId: G.modeId,
     ladder: isGunGameMode() ? GUN_LADDER.map(key => WEAPONS[key].name) : null,
     tier: player.tier || 0,
     kills: player.kills, deaths: player.deaths, streak: player._streakKills || 0,

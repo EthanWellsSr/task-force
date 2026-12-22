@@ -334,15 +334,9 @@
 
   <!-- ============ SCOREBOARD ============ -->
   <div id="scoreboard" class="screen hidden">
-    <div class="sb-wrap">
-      <div class="sb-team">
-        <div class="sb-head tf">TASK FORCE &mdash; <span id="sbScoreTF"></span></div>
-        <table id="sbTableTF"><thead><tr><th>NAME</th><th>KILLS</th><th>DEATHS</th></tr></thead><tbody></tbody></table>
-      </div>
-      <div class="sb-team">
-        <div class="sb-head sp">SPETSNAZ &mdash; <span id="sbScoreSP"></span></div>
-        <table id="sbTableSP"><thead><tr><th>NAME</th><th>KILLS</th><th>DEATHS</th></tr></thead><tbody></tbody></table>
-      </div>
+    <div class="sb-panel">
+      <div id="sbTitle" class="eyebrow"></div>
+      <div id="sbBoards" class="sb-wrap"></div>
     </div>
   </div>
 
@@ -353,12 +347,14 @@
       <h1 id="endResult">VICTORY</h1>
       <div id="endDaringBanner" class="hidden"></div>
       <div id="endScore"></div>
+      <dl id="endStats"></dl>
       <div class="recap">
         <div id="endXp" class="hidden"></div>
         <div class="sb-wrap" id="endBoards"></div>
       </div>
       <div class="panel-buttons">
         <button id="btnRematch" class="menu-btn deploy">REMATCH</button>
+        <button id="btnNextMap" class="menu-btn"></button>
         <button id="btnEndMenu" class="menu-btn">MAIN MENU</button>
       </div>
     </div>
