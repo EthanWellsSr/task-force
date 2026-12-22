@@ -17,6 +17,7 @@ const G = {
   uavUntil: 0,
   firstBloodKiller: null, // first enemy kill of the match; reset in match setup
   hostilePings: [], // #13: enemies who cooked a teammate — last-known-position blips
+  scoreMilestones: {}, // #14: per-team pressure milestones announced this match
   // P61: counter-UAV comms jam. jamTeam = the team the jam LANDED ON
   // ('*' in FFA = everyone but the deployer, resolved via jamFrom since
   // FFA teams are per-combatant). Read through commsJammed(ent).
@@ -174,6 +175,28 @@ function addModeKillScore(killer, victim, weaponName) {
     advanceGunGame(killer, victim, weaponName || '');
   } else if (mode.scoreSource === 'teamKills' || mode.scoreSource === 'playerKills') {
     G.scores[killer.team] = (G.scores[killer.team] || 0) + 1;
+  }
+  checkScoreMilestones();
+}
+
+// #14 score pressure milestones — team play only. Once per team per match:
+// crossing half the score limit, then closing within 10 of it (the same goal
+// the HUD bar fills against). A team that jumps both tiers in one stroke gets
+// the closer call alone; startMatch re-arms the whole ledger.
+function checkScoreMilestones() {
+  const mode = G.mode || MODES.tdm;
+  if (mode.structure !== 'teams') return;
+  const goal = UI.settings.scoreLimit;
+  if (!goal) return;
+  for (const team of mode.teams) {
+    const score = G.scores[team] || 0;
+    const tier = score >= goal - 10 ? 2 : score >= goal / 2 ? 1 : 0;
+    if (tier <= (G.scoreMilestones[team] || 0)) continue;
+    G.scoreMilestones[team] = tier;
+    const label = (mode.teamLabels && mode.teamLabels[team]) || String(team).toUpperCase();
+    const text = tier === 2 ? label + ' — WITHIN 10 OF THE LIMIT' : label + ' — AT THE HALF MARK';
+    UI.showStreakBanner(text);
+    UI.rewardFeed(text);
   }
 }
 

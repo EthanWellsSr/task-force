@@ -97,6 +97,7 @@ function startMatch(mapId, modeId = 'tdm') {
   killCamCleanupVictim();
   _carePackages.length = 0;
   G.hostilePings.length = 0; // #13: teammate-loss blips die with the match
+  G.scoreMilestones = {}; // #14: pressure milestones re-arm each match
   UI.hideKillCam();
   player.kills = 0; player.deaths = 0; player.assists = 0;
   player.recentDamagers.length = 0; // #16d

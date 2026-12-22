@@ -4,9 +4,6 @@ Scope rules I'm using: single-file or tight edits to existing modules, testable 
 opening index.html or running checks/*.cjs, no new toolchains or assets beyond what's
 in the repo. Easiest first:
 
-14. Score pressure milestones. When a team crosses half the score limit, and again when any
-    team sits within 10 of it, announce once per milestone via streakBanner + reward feed;
-    wire the checks into updateScores/matchflow.js so rematches re-arm them.
 15. Killcam intel line. When you die to someone mid-multi-kill or with a banked streak, show
     one extra line on the KILLED BY card ("on a RAMPAGE" / "had CARE PACKAGE banked"); feed
     killer state from combat.js into killcam.js and clear it per match.
@@ -42,6 +39,9 @@ in the repo. Easiest first:
     top fragger (most kills, K/D tie-break) and add one "TOP FRAG — <name>" line to the
     results header; verify in FFA and Gun Game the right combatant wins the badge and
     that it re-picks correctly on rematches.
+24. Critical health warning. Below 25% HP, pulse the screen-edge vignette red and loop a
+    slow heartbeat thump until healed or killed; re-arm per life, go quiet under reduced
+    motion, and verify with a Playwright run that both stop once health regens back up.
 
 Notes on my odds: items 3, 4, 7 are solid fits for me — mostly reading code,
 small targeted edits, verifiable in place. Items 2, 6, 8, 9 need more taste but are doable.
