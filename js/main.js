@@ -12,6 +12,9 @@ function _boxOverlap(c, pos, halfW, height) {
 }
 // Can the entity stand with its feet at y without intersecting anything?
 function _fitsAt(pos, y, halfW, height, colliders) {
+  const bounds = colliders.playBounds;
+  if (bounds && (Math.abs(pos.x) > bounds.x-halfW || Math.abs(pos.z) > bounds.z-halfW))
+    return false;
   const test = { x: pos.x, y, z: pos.z };
   for (const c of colliders) {
     if (c.max.y <= 0.02) continue;
@@ -23,9 +26,14 @@ function _fitsAt(pos, y, halfW, height, colliders) {
 function moveEntity(pos, halfW, height, dx, dy, dz, colliders, stepUp = 0) {
   const eps = 0.001;
   let grounded = false;
+  const bounds = colliders.playBounds;
+  const limitX = bounds ? bounds.x-halfW : Infinity;
+  const limitZ = bounds ? bounds.z-halfW : Infinity;
+  pos.x = THREE.MathUtils.clamp(pos.x,-limitX,limitX);
+  pos.z = THREE.MathUtils.clamp(pos.z,-limitZ,limitZ);
   const from = { x: pos.x, y: pos.y, z: pos.z };
   if (dx !== 0) {
-    pos.x += dx;
+    pos.x = THREE.MathUtils.clamp(pos.x+dx,-limitX,limitX);
     for (const c of colliders) {
       if (c.max.y <= 0.02 || c.turn) continue;
       if (_boxOverlap(c, pos, halfW, height)) {
@@ -39,7 +47,7 @@ function moveEntity(pos, halfW, height, dx, dy, dz, colliders, stepUp = 0) {
     }
   }
   if (dz !== 0) {
-    pos.z += dz;
+    pos.z = THREE.MathUtils.clamp(pos.z+dz,-limitZ,limitZ);
     for (const c of colliders) {
       if (c.max.y <= 0.02 || c.turn) continue;
       if (_boxOverlap(c, pos, halfW, height)) {
@@ -70,7 +78,10 @@ function moveEntity(pos, halfW, height, dx, dy, dz, colliders, stepUp = 0) {
     }
     if (clear) break;
   }
-  if (pushed && !_fitsAt(pos, pos.y, halfW, height, colliders)) { pos.x = from.x; pos.y = from.y; pos.z = from.z; }
+  if (Math.abs(pos.x)>limitX || Math.abs(pos.z)>limitZ ||
+      (pushed && !_fitsAt(pos, pos.y, halfW, height, colliders))) {
+    pos.x = from.x; pos.y = from.y; pos.z = from.z;
+  }
   if (dy !== 0) {
     pos.y += dy;
     for (const c of colliders) {

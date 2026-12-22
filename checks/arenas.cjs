@@ -7,11 +7,28 @@ const source = ['graphics', 'maps', 'arenas', 'bots'].map(file =>
   fs.readFileSync(path.join(__dirname, '../js', file + '.js'), 'utf8')).join('\n');
 const { MAPS, losClear, rayWorld, Bot } = new Function('THREE',
   source + '\nreturn { MAPS, losClear, rayWorld, Bot };')(THREE);
+const movement = fs.readFileSync(path.join(__dirname,'../js/main.js'),'utf8')
+  .split('// ---------- global state')[0];
+const {moveEntity,_fitsAt} = new Function('THREE',movement+'\nreturn {moveEntity,_fitsAt};')(THREE);
 const at = ([x, z], y) => new THREE.Vector3(x, y, z);
 
 for (const [id, build] of Object.entries(MAPS)) {
   const boxes = [];
-  const { spawns, graph } = build(new THREE.Scene(), boxes);
+  const { spawns, graph, bounds } = build(new THREE.Scene(), boxes);
+  const inside = p => Math.abs(p.x)<=bounds.x-.38 && Math.abs(p.z)<=bounds.z-.38;
+  assert(graph.points.every(inside),id+' navigation crosses boundary');
+  for(const x of [-1,0,1]) for(const z of [-1,0,1]) {
+    if(!x&&!z) continue;
+    for(const height of [.6,1.25,1.75]) {
+      // Bypass all finite fences at altitude and attempt a very long frame.
+      const pos = new THREE.Vector3(0,40,0);
+      moveEntity(pos,.38,height,x*200,0,z*200,boxes,.6);
+      assert(inside(pos),id+' escaped at altitude');
+      assert(!_fitsAt({x:x*bounds.x,z:z*bounds.z},40,.38,height,boxes),id+' vault outside');
+      for(let i=0;i<30;i++) moveEntity(pos,.38,height,x*.25,-1.5,z*.25,boxes,.55);
+      assert(inside(pos),id+' escaped on descent');
+    }
+  }
   for (const p of Object.values(spawns).flat()) {
     const hull = new THREE.Box3().setFromCenterAndSize(at(p, .95), new THREE.Vector3(.8, 1.7, .8));
     assert(!boxes.some(box => box.intersectsBox(hull)), id + ' blocked spawn ' + p);

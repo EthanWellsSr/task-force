@@ -366,6 +366,9 @@ class Blueprint {
   // Cover the floor with a grid, link it, then drop every node a bot could
   // not both reach from a spawn and return from.
   graph(bounds, spacing, spawns) {
+    // The scenery floor extends beyond combat space for cinematic flyovers.
+    // Movement limits belong to this arena, separate from raycast geometry.
+    this.k.colliders.playBounds = bounds;
     const grid = [];
     const nx = Math.floor(bounds.x * 2 / spacing), nz = Math.floor(bounds.z * 2 / spacing);
     for (let i = 0; i <= nx; i++) for (let j = 0; j <= nz; j++)
