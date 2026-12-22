@@ -77,7 +77,7 @@ function soldierWeaponDef(ref) {
   return null;
 }
 
-// Third-person weapons share silhouettes by model, with a dedicated AK.
+// Third-person weapons share silhouettes by model, with dedicated AK and F2000 models.
 function buildSoldierWeaponMesh(ref) {
   const def = soldierWeaponDef(ref);
   const key = def ? def.key : '';
@@ -113,6 +113,32 @@ function buildSoldierWeaponMesh(ref) {
     part(0.02, 0.08, 0.025, steel, -0.035, 0.105, 0.77);
     part(0.02, 0.08, 0.025, steel, 0.035, 0.105, 0.77);
     part(0.012, 0.07, 0.018, 0x111315, 0, 0.105, 0.77);
+  } else if (key === 'f2000') {
+    const polymer=0x535743, trim=0x32372f, steel=0x202328;
+    g.userData.muzzle=g.position.z+.38;
+    g.add(soldierSection('weapon/f2000',(pad,oval,strip,profile,add)=>{
+      // Shoulder-space grip and support targets lie at local z=-.14 and +.095.
+      add(Graphics.shell([[-.36,.086,.128,0],[-.33,.098,.14,0],
+        [-.245,.095,.132,.004],[-.17,.091,.127,0],[-.094,.085,.103,.01],
+        [.16,.08,.09,.015],[.23,.067,.065,.017]]),polymer,0,0,0);
+      pad(.097,.139,.034,steel,0,0,-.355);
+      pad(.082,.038,.222,trim,0,.058,-.225);
+      pad(.046,.122,.058,trim,0,-.077,-.14,.16);
+      pad(.039,.029,.146,polymer,0,-.124,-.076);
+      pad(.043,.096,.038,polymer,0,-.078,-.016,-.24);
+      pad(.055,.136,.084,steel,0,-.089,-.264);
+      pad(.088,.083,.179,trim,0,-.019,.123);
+      pad(.048,.019,.369,steel,0,.067,.021);
+      for(let i=0;i<16;i++) strip(.05,.008,.013,trim,0,.08,-.15+i*.022);
+      for(const side of [-1,1]) {
+        for(let i=0;i<6;i++) strip(.004,.02,.01,steel,side*.044,.002,.056+i*.025);
+        strip(.009,.036,.014,steel,side*.016,.097,.176);
+        pad(.006,.038,.118,trim,side*.046,0,-.243);
+      }
+      pad(.046,.035,.029,steel,0,.095,-.136);
+      add(new THREE.CylinderGeometry(.017,.017,.16,12),steel,0,.024,.294,Math.PI/2);
+      add(new THREE.CylinderGeometry(.023,.023,.055,12),trim,0,.024,.352,Math.PI/2);
+    }));
   } else {
     const model = def?.model || 'ar';
     const length = { pistol:.126, smg:.343, lmg:.622, shotgun:.565, sniper:.76, marksman:.68 }[model] || .5;
@@ -248,7 +274,7 @@ function soldierSection(key, build, fabric) {
       geo.computeVertexNormals();
       add(geo,color,0,0,0);
     }
-    build(pad, oval, strip, profile);
+    build(pad, oval, strip, profile, add);
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
     geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
