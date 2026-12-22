@@ -1607,6 +1607,7 @@ window.MAIN = {
     lockPointer();
   },
   applyFov() {
+    if (!G.camera) return; // menu screens: settings persist, camera comes with the match
     G.camera.fov = UI.settings.fov;
     G.camera.updateProjectionMatrix();
   },

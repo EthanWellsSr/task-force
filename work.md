@@ -4,8 +4,6 @@ Scope rules I'm using: single-file or tight edits to existing modules, testable 
 opening index.html or running checks/*.cjs, no new toolchains or assets beyond what's
 in the repo. Easiest first:
 
-4. Settings persistence. Save sensitivity, FOV, volume to localStorage in js/profile.js and
-   restore them at boot with a reset-to-defaults control.
 5. Offline hardening check. Audit offline.cjs coverage: make sure the game boots fully from
    file:// with every asset local (no CDN refs), fix stragglers.
 6. Map sanity sweep. Walk each map's geometry in js/maps.js for edge cases — spots where
@@ -28,6 +26,9 @@ in the repo. Easiest first:
 13. Teammate loss ping. When a teammate dies (TDM), mark the killer's last-known position on
     the minimap and drop one line into the reward feed ("COOKED down by <name>"); verify it
     clears at match reset and never fires in FFA/Gun Game.
+14. Score pressure milestones. When a team crosses half the score limit, and again when any
+    team sits within 10 of it, announce once per milestone via streakBanner + reward feed;
+    wire the checks into updateScores/matchflow.js so rematches re-arm them.
 
 Notes on my odds: items 3, 4, 7 are solid fits for me — mostly reading code,
 small targeted edits, verifiable in place. Items 2, 6, 8, 9 need more taste but are doable.

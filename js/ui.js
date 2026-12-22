@@ -86,13 +86,16 @@ const GEAR_NOTES = {
 
 const CROSSHAIR_COLORS = { white: '#ffffff', green: '#5dff8a', cyan: '#4fe3ff', yellow: '#ffe45c', magenta: '#ff6cf0' };
 
+// Display & audio defaults — single source of truth for both the initial
+// UI.settings values and the options-screen restore-defaults control.
+const DEFAULT_DISPLAY = { sens: 1.0, adsSens: 1.0, fov: 80, volume: 0.7, hudScale: 1.0, crossColor: 'white', crossDot: true };
+
 const UI = {
   settings: {
-    sens: 1.0, fov: 80, volume: 0.7,
+    ...DEFAULT_DISPLAY,
     friendlyDifficulty: 'regular', enemyDifficulty: 'regular',
     difficulty: 'regular',
     teamSize: 6, scoreLimit: 75, timeLimit: 600,
-    adsSens: 1.0, hudScale: 1.0, crossColor: 'white', crossDot: true,
   },
   classes: [],
   editIdx: 0,        // class being edited
@@ -413,6 +416,18 @@ const UI = {
       this.renderControlHints();
       this._hudCache.lethalKey = this._hudCache.tacKey = this._hudCache.reload = null;
       this.$('keybindStatus').textContent = 'Default keys restored.';
+    };
+    // display & audio twin of the keybind reset — match rules and binds
+    // are deliberately left alone, everything else snaps back to defaults
+    this.$('btnResetDisplay').onclick = () => {
+      AudioSys.uiClick();
+      Object.assign(this.settings, DEFAULT_DISPLAY);
+      this.saveSettings();
+      this.renderSettings();
+      this.applyCrosshair();
+      this.applyHudScale();
+      AudioSys.setVolume(this.settings.volume);
+      MAIN.applyFov();
     };
     // same settings, reachable mid-match from the pause menu
     bindRange('pauseSens', 'sens', 'pauseSensVal', v => v.toFixed(1));
