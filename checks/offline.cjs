@@ -1,13 +1,29 @@
 // Run with Node and Playwright. No web server is required.
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { chromium } = require(process.env.PLAYWRIGHT_REQUIRE || 'playwright');
+
+// Static audit: nothing in our own source may reference a remote URL — the
+// game must launch from file:// with zero network. Vendored three.min.js is
+// exempt (its XHTML namespace strings are identifiers, not fetches).
+function assertNoExternalRefs(root) {
+  const files = ['index.html', 'css/style.css'].concat(
+    fs.readdirSync(path.join(root, 'js')).filter(f => f !== 'three.min.js').map(f => 'js/' + f));
+  for (const rel of files) {
+    const hit = /https?:\/\/[^\s'"<>)]+/.exec(fs.readFileSync(path.join(root, rel), 'utf8'));
+    assert.ok(!hit, rel + ' references a remote URL: ' + (hit && hit[0]));
+  }
+}
 
 async function checkFileLaunch(browser, root) {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
+  // every http(s) request is a regression — the whole point of file:// play
+  const remoteRequests = [];
+  page.on('request', request => { if (/^https?:/.test(request.url())) remoteRequests.push(request.url()); });
   await page.context().setOffline(true);
   await page.goto(pathToFileURL(path.join(root, 'index.html')).href);
   const cards = page.locator('.map-card');
@@ -80,6 +96,7 @@ async function checkFileLaunch(browser, root) {
   await checkSoldierRig(page);
   await checkInterface(page);
   assert.deepStrictEqual(errors, []);
+  assert.deepStrictEqual(remoteRequests, [], 'Remote request attempted while offline');
   await page.close();
 }
 
@@ -235,9 +252,11 @@ async function checkCombatGraphics(page) {
 }
 
 async function run() {
+  const root = path.resolve(__dirname, '..');
+  assertNoExternalRefs(root);
   const browser = await chromium.launch({ executablePath: process.env.CHROME_EXECUTABLE });
   try {
-    await checkFileLaunch(browser, path.resolve(__dirname, '..'));
+    await checkFileLaunch(browser, root);
     console.log('Offline launch and deployment passed.');
   } finally {
     await browser.close();
