@@ -4,8 +4,6 @@ Scope rules I'm using: single-file or tight edits to existing modules, testable 
 opening index.html or running checks/*.cjs, no new toolchains or assets beyond what's
 in the repo. Easiest first:
 
-6. Map sanity sweep. Walk each map's geometry in js/maps.js for edge cases — spots where
-   bots can't path, unreachable corners, one-sided cover. Fix or flag each found case.
 7. Match stats screen upgrade. Per-match scoreboard polish in ui.js/aftermath.js: accuracy
    %, damage dealt/taken, best weapon per player, plus a post-match "rematch" flow.
 8. Accessibility pass. Colorblind-safe team colors, a reduced-motion mode for camera shake
@@ -30,6 +28,10 @@ in the repo. Easiest first:
 15. Killcam intel line. When you die to someone mid-multi-kill or with a banked streak, show
     one extra line on the KILLED BY card ("on a RAMPAGE" / "had CARE PACKAGE banked"); feed
     killer state from combat.js into killcam.js and clear it per match.
+16. Bot stuck watchdog. Track per-bot no-progress time while a path is assigned; past a
+   few seconds, re-resolve to the nearest visible waypoint and jitter yaw so snags on
+   geometry self-heal instead of jittering forever. Verify by counting watchdog re-snaps
+   during an offline.cjs match run (expect near zero on all six maps).
 
 Notes on my odds: items 3, 4, 7 are solid fits for me — mostly reading code,
 small targeted edits, verifiable in place. Items 2, 6, 8, 9 need more taste but are doable.

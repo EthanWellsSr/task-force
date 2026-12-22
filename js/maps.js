@@ -792,6 +792,12 @@ function buildNavGraph(seeds, colliders, square = false) {
     let blocked = false;
     for (const c of colliders) {
       if (c.intersectsBox(testBox)) { blocked = true; break; }
+      // A seed strictly inside an axis-aligned solid can never host a body —
+      // e.g. a stair landing that overshoots into the face of the block it
+      // climbs. Turned boxes are skipped: their AABB overstates the shape.
+      if (!c.turn && x > c.min.x + 1e-3 && x < c.max.x - 1e-3 &&
+          z > c.min.z + 1e-3 && z < c.max.z - 1e-3 &&
+          y > c.min.y + 1e-3 && y < c.max.y - 1e-3) { blocked = true; break; }
     }
     if (!blocked) pts.push(new THREE.Vector3(x, y, z));
   }
