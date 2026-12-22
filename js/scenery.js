@@ -70,7 +70,7 @@ const Scenery = (() => {
     return new THREE.CanvasTexture(canvas);
   }
 
-  function kitchenGardens(group) {
+  function kitchenGardens(group, beds) {
     // Fold each broad leaf around a central vein, curving the tip back down.
     const leaf = new THREE.PlaneGeometry(1,1,2,5);
     const { position } = leaf.attributes;
@@ -86,12 +86,13 @@ const Scenery = (() => {
     leaf.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
     const plants = new THREE.InstancedMesh(leaf,new THREE.MeshLambertMaterial({
       side:THREE.DoubleSide,vertexColors:true,
-    }),2*3*8*8);
+    }),beds.length*3*8*8);
     const pose = new THREE.Object3D(), random = randomSequence(125);
     let index = 0;
-    for (const side of [-1,1]) for (let row=0;row<3;row++) {
+    for (const {at,yaw} of beds) for (let row=0;row<3;row++) {
       for (let i=0;i<8;i++) {
-        pose.position.set(side*(-27+i*.4),.103,side*(-9+row*1.2)+random()*.05);
+        const u = -1.4+i*.4, v = (row-1)*1.2+random()*.05;
+        pose.position.set(at[0]+u*Math.cos(yaw)+v*Math.sin(yaw),.103,at[1]-u*Math.sin(yaw)+v*Math.cos(yaw));
         for (let j=0;j<8;j++) {
           pose.rotation.set(.28-j*.1,2.4*j+i,0,'YXZ');
           pose.scale.setScalar(.9+random()*.25-j*.038);
@@ -168,10 +169,11 @@ const Scenery = (() => {
     return repaint;
   }
 
-  function framedPrints(group) {
-    for (const side of [-1,1]) {
+  function framedPrints(group, prints) {
+    for (const [n,{at,y,yaw}] of prints.entries()) {
+      const side = n%2 ? 1 : -1;
       const random = randomSequence(side>0 ? 49 : 12);
-      placard(group,-13.326*side,1.635,-5.93*side,1.55,.88,side*Math.PI/2,(ctx,w,h) => {
+      placard(group,at[0],y,at[1],1.55,.88,yaw,(ctx,w,h) => {
         ctx.fillStyle = '#432e20';
         ctx.fillRect(0,0,w,h);
         ctx.fillStyle = '#b69d71';
@@ -211,9 +213,13 @@ const Scenery = (() => {
     }
   }
 
-  function tavernSigns(group) {
+  function tavernSigns(parent, {x:signX,z:signZ,yaw:signYaw}) {
+    const group = new THREE.Group();
+    group.position.set(signX,0,signZ);
+    group.rotation.y = signYaw;
+    parent.add(group);
     for (const side of [-1,1]) {
-      placard(group,-7.6+side*.12,2.5,-13.6,3.95,1.46,side*Math.PI/2,(ctx,w,h) => {
+      placard(group,side*.12,2.5,0,3.95,1.46,side*Math.PI/2,(ctx,w,h) => {
         ctx.fillStyle = '#eee5c8';
         ctx.fillRect(0,0,w,h);
         ctx.strokeStyle = '#305163';
@@ -229,7 +235,7 @@ const Scenery = (() => {
         ctx.fillText('★    TEST SITE  01    ★',w/2,h-30);
       });
     }
-    placard(group,-7.52,1.35,-13.6,1.47,.86,Math.PI/2,(ctx,w,h) => {
+    placard(group,.08,1.35,0,1.47,.86,Math.PI/2,(ctx,w,h) => {
       ctx.fillStyle = '#303537';
       ctx.fillRect(0,0,w,h);
       ctx.fillStyle = '#edc04e';
@@ -240,8 +246,8 @@ const Scenery = (() => {
       ctx.fillText('LIVE RANGE',w/2,158);
       ctx.fillText('BEYOND GATE',w/2,225);
     });
-    const clock = placard(group,-17,15.6,-25.88,4.32,2.12,0);
-    const population = placard(group,-7.72,1.35,-13.6,1.47,.86,-Math.PI/2);
+    const clock = placard(parent,-20,15.6,-51.8,4.32,2.12,0);
+    const population = placard(group,-.08,1.35,0,1.47,.86,-Math.PI/2);
     let lastTime, lastCount;
     return (time, combatants) => {
       const seconds = Math.floor(Math.max(0,time));
@@ -478,14 +484,9 @@ const Scenery = (() => {
       ridges(group, mapId, scene.fog.color);
     }
     if (mapId === 'tsartaverns') {
-      framedPrints(group);
-      kitchenGardens(group);
-      grove(group, [
-        [-35,-20,12],[-36,-14,10],[-39,2,14],[-34,14,11],[-32,23,9],
-        [36,-15,13],[34,-3,10],[36,7,12],[34,19,8],[41,23,13],
-        [-25,28,11],[-19,31,14],[-9,28,8],[11,28,12],[17,27,9],[24,29,13],
-        [-24,-31,9],[-13,-32,12],[-8,-30,9],[9,-30,11],[18,-28,10],[24,-33,14],
-      ]);
+      framedPrints(group, map.prints);
+      kitchenGardens(group, map.beds);
+      grove(group, map.trees);
     }
     if (mapId === 'breachworks') {
       rangeTargets(group, map.targets);
@@ -493,7 +494,7 @@ const Scenery = (() => {
     }
     if (mapId === 'deadlease') officeSigns(group, map);
     scene.add(group);
-    if (mapId === 'tsartaverns') return tavernSigns(group);
+    if (mapId === 'tsartaverns') return tavernSigns(group, map.sign);
   }
 
   return { build };

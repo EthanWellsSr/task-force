@@ -58,33 +58,49 @@ class Blueprint {
   }
   deck(points, y) { for (const [u, v] of points) this.seeds.push([this.x(u), this.z(v), y]); }
 
-  // Collision for a box yawed about y: thin strips across z, each exactly as
-  // wide as the rotated footprint inside it, so cover matches what is drawn.
-  turned(cx, cz, w, d, yaw, h, y = 0, strip = .3) {
-    const c = Math.cos(yaw), s = Math.sin(yaw);
-    const corners = [[-w/2,-d/2],[w/2,-d/2],[w/2,d/2],[-w/2,d/2]]
-      .map(([a, b]) => [cx + a * c + b * s, cz - a * s + b * c]);
-    const low = Math.min(...corners.map(p => p[1])), high = Math.max(...corners.map(p => p[1]));
-    const count = Math.max(1, Math.ceil((high - low) / strip)), step = (high - low) / count;
-    for (let i = 0; i < count; i++) {
-      const a = low + i * step, b = a + step, xs = [];
-      corners.forEach((p, j) => {
-        const q = corners[(j + 1) % 4];
-        if (p[1] >= a && p[1] <= b) xs.push(p[0]);
-        for (const z of [a, b])
-          if ((p[1] - z) * (q[1] - z) < 0) xs.push(p[0] + (q[0] - p[0]) * (z - p[1]) / (q[1] - p[1]));
-      });
-      const left = Math.min(...xs), right = Math.max(...xs);
-      this.k.blocker((left + right) / 2, y + h / 2, (a + b) / 2, right - left, h, step);
-    }
+  // Collision for a box yawed about y.
+  turned(cx, cz, w, d, yaw, h, y = 0) {
+    this.k.colliders.push(new TurnedBox(cx, cz, w, d, yaw, y, y + h));
   }
-  turnedBox(cx, cz, w, h, d, yaw, color, y = 0, strip = .3) {
+  // Lay out a structure square to the axes in its own metre frame, then set it
+  // down on plan point (u, v) at an angle: meshes, collision, windows, bot
+  // seeds and lamps all follow.
+  plot(u, v, yaw, build) {
+    const cx = this.x(u), cz = this.z(v), c = Math.cos(yaw), s = Math.sin(yaw), world = this.k;
+    const kit = Object.create(world, { scene: { value: new THREE.Group() }, colliders: { value: [] }, windows: { value: [] } });
+    const plan = new Blueprint(kit, 0, 0, 1);
+    const out = (x, z) => [cx + x * c + z * s, cz - x * s + z * c];
+    build(kit, plan, out);
+    const place = new THREE.Matrix4().makeRotationY(yaw).setPosition(cx, 0, cz), m = new THREE.Matrix4();
+    for (const mesh of [...kit.scene.children]) {
+      if (mesh.isInstancedMesh) {
+        mesh.updateMatrix();
+        const base = place.clone().multiply(mesh.matrix);
+        for (let i = 0; i < mesh.count; i++) { mesh.getMatrixAt(i, m); mesh.setMatrixAt(i, m.premultiply(base)); }
+        mesh.position.set(0, 0, 0); mesh.rotation.set(0, 0, 0); mesh.scale.set(1, 1, 1);
+        mesh.frustumCulled = false;
+      } else mesh.applyMatrix4(place);
+      world.scene.add(mesh);
+    }
+    for (const box of kit.colliders) {
+      const own = box.turn, [x, z] = own ? [own.cx, own.cz] : [(box.min.x + box.max.x) / 2, (box.min.z + box.max.z) / 2];
+      const w = own ? own.hw * 2 : box.max.x - box.min.x, d = own ? own.hd * 2 : box.max.z - box.min.z;
+      world.colliders.push(new TurnedBox(...out(x, z), w, d, yaw + (own ? Math.atan2(own.s, own.c) : 0), box.min.y, box.max.y));
+    }
+    const turn = { cx, cz, c, s };
+    for (const w of kit.windows) world.windows.push({ ...w, turn });
+    for (const [x, z, y] of plan.seeds) this.seeds.push([...out(x, z), y]);
+    for (const [x, y, z] of plan.lamps) { const [a, b] = out(x, z); this.lamps.push([a, y, b]); }
+    for (const room of plan.rooms) this.rooms.push([...room.slice(0, 5), turn]);
+    return out;
+  }
+  turnedBox(cx, cz, w, h, d, yaw, color, y = 0) {
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), this.k.mat(color));
     mesh.position.set(cx, y + h / 2, cz);
     mesh.rotation.y = yaw;
     mesh.castShadow = mesh.receiveShadow = true;
     this.k.scene.add(mesh);
-    this.turned(cx, cz, w, d, yaw, h, y, strip);
+    this.turned(cx, cz, w, d, yaw, h, y);
     return mesh;
   }
 
@@ -1131,7 +1147,7 @@ function buildChinooksRest(scene, colliders) {
     [640, 164, 1.3], [646, 170, 1], [263, 256, 1.2], [291, 252, 1], [312, 375, 1.2], [320, 383, 1], [401, 360, 1.2], [396, 352, .9], [538, 218, 1.1],
     [562, 240, 1.1], [540, 258, 1.2], [574, 250, 1], [523, 195, 1.1], [306, 222, .9], [444, 170, 1], [466, 212, 1], [507, 230, .9],
     [656, 220, 1.2], [600, 320, 1.1], [620, 220, 1], [308, 252, .8], [386, 116, 1.1], [398, 112, 1], [562, 275, 1.1], [360, 302, 1]]) k.crate(p.x(u), p.z(v), s, CRATE);
-  for (const [u, v] of [[329, 185], [331, 188], [382, 270], [430, 236], [474, 192], [604, 182], [642, 224], [220, 340], [404, 262], [346, 334], [486, 300], [525, 214]]) k.barrel(p.x(u), p.z(v));
+  for (const [u, v] of [[329, 185], [331, 188], [382, 270], [430, 236], [474, 224], [604, 182], [642, 224], [220, 340], [404, 262], [346, 334], [486, 300], [525, 214]]) k.barrel(p.x(u), p.z(v));
   k.box(p.x(415), .45, p.z(228), 2, .9, 1.4, 0x9a8a70); k.box(p.x(372), .4, p.z(204), 1.6, .8, 1.3, 0x9a8a70);
   k.sandbags(p.x(610), .5, p.z(300), 3, 1, .8, 0x9a8a62); k.sandbags(p.x(330), .5, p.z(304), 2.6, 1, .8, 0x9a8a62);
   for (const [u, v, h] of [[611, 227.5, 7], [633.5, 282, 7.6], [618, 303, 6.6], [638, 313, 7.2], [610.6, 260.5, 6.8], [643, 244, 7.4]]) p.palm(p.x(u), p.z(v), h);
@@ -1326,10 +1342,11 @@ function buildDerrickDunes(scene, colliders) {
     const a = p.x(522), b = p.x(463), z = p.z(267.7), n = 24, run = (a - b) / n, r = .68;
     const tilt = Math.atan2(L1, a - b), off = r / Math.cos(tilt);
     pipe([[a + .6, -off - .13, z], [b - .1, L1 - off + .02, z]], r, 0xa8835c);
-    for (let i = 0; i < n; i++) {
+    // highest first: stepping on from the side then lands on the right rung
+    for (let i = n - 1; i >= 0; i--) {
       const top = L1 * (i + 1) / n;
       k.blocker(a - run * (i + .5), top - Math.min(top, .9) / 2, z, run + .01, Math.min(top, .9), 1.25);
-      if (i % 3 === 1) p.seeds.push([a - run * (i + .4), z, top]);
+      if (i % 3 === 1 && (top < .3 || top > 1.25)) p.seeds.push([a - run * (i + .4), z, top]);
     }
     p.seeds.push([a + .8, z, 0], [b - .5, z, L1]);
     for (const u of [476, 494]) { const h = L1 * (522 - u) / 59 - 1.36; if (h > .3) k.box(p.x(u), h / 2, z, .4, h, .5, OXIDE); }
@@ -1385,6 +1402,399 @@ function buildDerrickDunes(scene, colliders) {
     name: 'DERRICK DUNES', bounds, spawns, graph: p.graph(bounds, 2.2, spawns), rooms: p.rooms, lamps: p.lamps, glow: .45,
     sun: { color: 0xffe0b0, intensity: 1.05, pos: [-25, 38, 15] },
     hemi: { sky: 0xe8cfa8, ground: 0x9a7a50, intensity: .75 },
+    windows: k.windows,
+  };
+}
+
+// ============================================================
+// TSAR TAVERNS — 36 x 84 m test-town cul-de-sac. Two homes face each other
+// across a round turnaround, each set at its own angle, with an attached
+// garage, a rear balcony and a long back yard where its team spawns. A
+// moving van and a school bus split the circle; the road leaves east.
+// ============================================================
+function buildTsarTaverns(scene, colliders) {
+  const k = new MapKit(scene, colliders);
+  const p = new Blueprint(k, 430.6, 251.9, .25);
+  const W = 18.5, D = 42.5;
+  const DESERT = 0xc9a97c, LAWN = 0x567f3c, ASPHALT = 0x5b5e63, SIDEWALK = 0x8f8d86, CONCRETE = 0x9b9890, CURB = 0xb0aca2,
+        TEAL = 0x4fb3a5, YELLOW = 0xeacb52, PINK = 0xd8a8b8, TRIM = 0xf0eee6, GLASS = 0x262a30, POLE = 0x6a5138,
+        BOARD = 0x8a6d4a, HEDGE = 0x4a6a3a, DIRT = 0x6b4b2e, OAK = 0xba8757, STEP = 0x7a6248, DECKING = 0x9a7a55, INNER = 0xcfc7b2, STEEL = 0x8a8d90;
+  const ns = { solid: false }, nsf = { solid: false, shadow: false };
+  scene.background = new THREE.Color(0x9fc4e0);
+  scene.fog = new THREE.Fog(0x9fc4e0, 80, 180);
+  k.finish('siding', YELLOW, TEAL, PINK); k.finish('grass', LAWN, HEDGE); k.finish('asphalt', ASPHALT);
+  k.finish('boards', BOARD); k.finish('oak', OAK, STEP, DECKING); k.finish('tile', 0xc4b69e); k.finish('concrete', SIDEWALK, CONCRETE);
+  for (const color of [GLASS, 0x273640]) k.mat(color).userData.glazing = true;
+  k.mat(0xffefcf).emissive.setHex(0xc7ab83);
+
+  // ---- ground, turnaround and the road out
+  k.box(0, -.55, 0, 1200, 1, 1200, DESERT, nsf);
+  k.box(0, -.5, 0, W * 2 + 10, 1, D * 2 + 10, LAWN);
+  const cx = p.x(444), cz = p.z(248.5);
+  const disc = (r, y, color) => {
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, .02, 56), k.mat(color)), { position, uv, normal } = m.geometry.attributes;
+    for (let i = 0; i < position.count; i++) if (normal.getY(i) > 0) uv.setXY(i, (cx + position.getX(i)) / 6, (cz + position.getZ(i)) / 6);
+    m.position.set(cx, y, cz); m.receiveShadow = true; scene.add(m);
+  };
+  const strip = (u1, v1, u2, v2, y, color) => p.block(u1, v1, u2, v2, .02, color, { y: y - .01, ...nsf });
+  disc(8, .012, SIDEWALK); strip(462, 224, 506, 273, .012, SIDEWALK);
+  disc(6.5, .026, CURB); strip(464, 233.6, 506, 260.4, .026, CURB);
+  disc(6.25, .04, ASPHALT); strip(462, 234.6, 506, 259.4, .04, ASPHALT);
+  for (const u of [476, 484, 492, 500]) strip(u - 2, 246.6, u + 2, 247.4, .056, 0xd8c860);
+
+  // ---- board fence around every yard, following the plan's outline
+  const outline = [[442.5, 84.4], [454.3, 129], [446.2, 131.4], [446.7, 133.4], [454.9, 131.2], [474.5, 202.4], [466.3, 204], [470.5, 223], [502.5, 223],
+    [501.5, 275], [473.7, 275], [467.5, 298.2], [476.3, 302.8], [455.9, 365], [443.9, 361.8], [439.9, 373.4], [452.7, 378.2], [438.3, 419.4],
+    [397.5, 405.6], [403.7, 388.8], [409.1, 389.6], [411.7, 382.2], [408.5, 380], [406.1, 384.2], [395.3, 380.8], [388.5, 394.4], [358.7, 381.8],
+    [366.1, 362.6], [372.5, 364.2], [375.9, 355.4], [369.5, 350], [387.4, 305.6], [375, 281.6], [366.6, 251.2], [379.8, 216.4], [374.6, 213.8],
+    [381, 197.4], [371.4, 163], [383.4, 158.2], [382.3, 148.4], [369.4, 150.4], [361.4, 126], [402, 114], [400.1, 99.4]];
+  outline.forEach(([u1, v1], i) => {
+    const [u2, v2] = outline[(i + 1) % outline.length], x1 = p.x(u1), z1 = p.z(v1), x2 = p.x(u2), z2 = p.z(v2);
+    const len = Math.hypot(x2 - x1, z2 - z1), yaw = -Math.atan2(z2 - z1, x2 - x1), road = u1 > 500 && u2 > 500;
+    const g = new THREE.Group();
+    g.position.set((x1 + x2) / 2, 0, (z1 + z2) / 2); g.rotation.y = yaw; scene.add(g);
+    p.turned(g.position.x, g.position.z, len + .12, .2, yaw, 12, road ? 1.1 : 0);
+    if (road) return;
+    const face = new THREE.Mesh(mapBoxGeometry(0, 1.2, 0, len + .12, 2.4, .16), k.mat(BOARD));
+    face.position.y = 1.2; face.castShadow = face.receiveShadow = true; g.add(face);
+    k.trim(g, add => {
+      const posts = Math.max(1, Math.ceil(len / 2.8));
+      for (const y of [.39, 2.01]) add(0, y, 0, len, .115, .24, 0x6b5036);
+      add(0, 2.4, 0, len + .16, .07, .26, 0xa07f52);
+      for (let j = 0; j <= posts; j++) { const x = (j / posts - .5) * len; add(x, 1.22, 0, .15, 2.5, .3, 0x65482e); add(x, 2.49, 0, .2, .06, .34, 0x97754b); }
+    });
+  });
+
+  // ---- shared house parts
+  const gable = (kit, x, y, z, half, depth, rise, roof, wall) => {
+    const pitch = Math.atan2(rise, half), run = Math.hypot(half, rise), shape = new THREE.Shape();
+    shape.moveTo(-half, 0); shape.lineTo(half, 0); shape.lineTo(0, rise); shape.closePath();
+    const geo = new THREE.ExtrudeGeometry(shape, { depth: depth - .32, bevelEnabled: false }), { position, normal, uv } = geo.attributes;
+    for (let i = 0; i < position.count; i++) uv.setXY(i, (normal.getZ(i) ? position.getX(i) : position.getZ(i)) / 6, position.getY(i) / 6);
+    const end = new THREE.Mesh(geo, kit.mat(wall));
+    end.position.set(x, y, z - depth / 2 + .16); end.castShadow = end.receiveShadow = true; kit.scene.add(end);
+    for (const side of [-1, 1]) {
+      const mid = x + side * half / 2;
+      kit.box(mid, y + rise / 2, z, run + .12, .105, depth, roof, ns).rotation.z = -side * pitch;
+      for (const edge of [-1, 1]) kit.box(mid, y + rise / 2 - .05, z + edge * depth / 2, run + .16, .158, .105, TRIM, ns).rotation.z = -side * pitch;
+      kit.box(x + side * half, y - .056, z, .17, .155, depth + .11, TRIM, ns);
+    }
+    kit.box(x, y + rise + .04, z, .23, .085, depth + .12, roof, ns);
+    kit.trim(kit.scene, add => {
+      for (const edge of [-1, 1]) {
+        const face = z + edge * (depth / 2 - .13);
+        add(x, y + rise * .38, face, 1.04, rise * .46, .1, TRIM);
+        for (let i = 0; i < 4; i++) add(x, y + rise * (.23 + i * .093), face + edge * .056, .89, rise * .048, .025, 0x4d5351);
+      }
+    });
+  };
+
+  // A home in its own frame: street front at +z, garage on -x, balcony at -z.
+  const HX = 4.15, HZ = 6.1, F = 2.8, H2 = 2.6, TOP = F + H2, prints = [];
+  const home = (u, v, yaw, { wall, roof, plaster, couch, shutter, garage: [gx, gz1, gz2], chimney, porch }) => p.plot(u, v, yaw, (kit, plan, out) => {
+    const T = .24, box = (...a) => kit.box(...a);
+    const w = (x1, z1, x2, z2, gaps, { y = 0, h = F, color = wall, t = T } = {}) => plan.wall(x1, z1, x2, z2, h, color, { gaps, y, t });
+    const door = (c, width = 1.3) => [c, width, 0, 2.2], pane = (c, width, lo = .95, hi = 2.45) => [c, width, lo, hi];
+    // shell, both floors
+    w(-HX, HZ, HX, HZ, [door(-2.3), pane(1.5, 2.4)]);
+    w(-HX, -HZ, HX, -HZ, [door(-1.4), pane(2.1, 1.7)]);
+    w(-HX, -HZ, -HX, HZ, [door(Math.max(gz1 + 1.4, -3.9)), pane(4.1, 1.6)]);
+    w(HX, -HZ, HX, HZ, chimney > -2 ? [pane(4.3, 1.7), pane(-4, 1.7)] : [pane(4.3, 1.7)]);
+    const up = { y: F, h: H2 };
+    w(-HX, HZ, HX, HZ, [pane(-2, 2, .85, 2.2), pane(2, 2, .85, 2.2)], up);
+    w(-HX, -HZ, HX, -HZ, [door(-1.4), pane(2.1, 1.7, .85, 2.2)], up);
+    w(-HX, -HZ, -HX, HZ, [pane(Math.max((gz1 + gz2) / 2, -1.4), 1.7, .45, 2.35)], up);
+    w(HX, -HZ, HX, HZ, [pane(4.3, 1.6, .85, 2.2)], up);
+    // plaster skins inside each exterior wall, cut to the same openings
+    for (const m of [...kit.scene.children]) {
+      if (m.material !== kit.mat(wall)) continue;
+      const { width, height, depth } = m.geometry.parameters, { x, y, z } = m.position, alongX = width > depth || Math.abs(Math.abs(z) - HZ) < .01;
+      const nx = alongX ? 0 : -Math.sign(x), nz = alongX ? -Math.sign(z) : 0;
+      const skin = (cy, h, off, t, c) => box(x + nx * off, cy, z + nz * off, alongX ? width : t, h, alongX ? t : depth, c, nsf);
+      skin(y, height, .125, .014, plaster);
+      if (Math.abs(y - height / 2) < .01 || Math.abs(y - height / 2 - F) < .01) skin(y - height / 2 + .08, .15, .14, .04, 0x7e5d41);
+    }
+    // rooms: living room at the front, kitchen behind; landing and two bedrooms above
+    const inner = { color: INNER, t: .16 };
+    w(-HX, -1.9, HX, -1.9, [door(-.6, 1.6)], inner);
+    w(-HX, 2.6, HX, 2.6, [door(-.6, 1.4)], { ...inner, ...up }); w(-HX, -2.6, HX, -2.6, [door(-.2, 1.4)], { ...inner, ...up });
+    box(0, .012, 2.1, HX * 2 - .2, .024, 7.9, OAK, nsf); box(0, .012, -4, HX * 2 - .2, .024, 4, 0xc4b69e, nsf);
+    const hole = [2.55, -1.55, HX - .12, 2.25];
+    plan.slab(-HX, -HZ, HX, HZ, F, OAK, hole, .15);
+    plan.slab(-HX + .1, -HZ + .1, HX - .1, HZ - .1, F - .15, TRIM, hole, .02);
+    box(0, TOP - .02, 0, HX * 2, .04, HZ * 2, TRIM, nsf);
+    plan.stairs(3.3, 2.2, '-z', 7, F / 7, 1.45, STEP, 0, .53);
+    for (let i = 0; i < 7; i++) box(2.5, F / 7 * (i + 1) + .45, 2.2 - (i + .5) * .53, .1, .9, .53, 0x5a4632);
+    box(2.5, F + .45, .35, .1, .9, 3.8, INNER); box(3.3, F + .45, 2.25, 1.6, .9, .1, INNER);
+    kit.trim(kit.scene, add => {
+      add(2.5, F + .92, .35, .18, .06, 3.9, 0x67452d);
+      for (let i = 0; i < 7; i++) add(3.3, F / 7 * (i + 1) - .02, 2.2 - (i + .5) * .53 + .02, 1.5, .05, .57, 0xaf8252);
+    });
+    const lamp = (x, y, z) => { box(x, y - .06, z, .51, .07, .51, 0x534f47, nsf); box(x, y - .12, z, .44, .08, .44, 0xffefcf, nsf); plan.lamps.push([x, y - .2, z]); };
+    for (const y of [F - .17, TOP - .04]) { lamp(-1, y, 4.4); lamp(-1, y, y > F ? 0 : .8); lamp(0, y, -4.3); }
+    plan.rooms.push([-HX, -HZ, HX, HZ, TOP - .05]);
+    plan.deck([[-1.5, 4.4], [1.5, 4.4], [-3, 4.4], [-.6, 3.4], [-.6, 1.8], [-2.4, 0], [.8, 0], [-.2, -1.7], [1.6, -2.1], [3.3, -2], [-.2, -3.4], [-1.4, -4.6], [2, -4.4], [-3, Math.max((gz1 + gz2) / 2, -1.4)]], F);
+    // roof with a stepped collision envelope
+    gable(kit, 0, TOP, 0, HX + .5, HZ * 2 + 1, 1.15, roof, wall);
+    for (let i = 0; i < 4; i++) kit.blocker(0, TOP + .15 + i * .29, 0, (HX + .5) * 2 * (1 - i * .25), .29, HZ * 2 + 1);
+    // chimney breast on the open side
+    box(HX + .5, 3.4, chimney, .8, 6.8, 2.2, 0x8a5a4a);
+    box(HX + .5, 7, chimney, .95, .18, 2.35, 0x6d4a3e, ns);
+    // garage: door to the drive, door to the house, walkable roof
+    w(gx, gz1, -HX, gz1, []); w(gx, gz1, gx, gz2, [pane((gz1 + gz2) / 2, 1.6)]);
+    w(gx, gz2, -HX, gz2, [[(gx - HX) / 2, 3.2, 0, 2.35]]);
+    const gw = -HX - gx, gc = (gx - HX) / 2, gm = (gz1 + gz2) / 2, gd = gz2 - gz1;
+    box(gc, .012, gm, gw, .024, gd, CONCRETE, nsf);
+    plan.slab(gx - .2, gz1 - .12, -HX - .12, gz2 + .35, F + .05, roof, null, .2);
+    box(gc, F - .06, gz2 + .36, gw + .3, .2, .06, TRIM, ns); box(gx - .2, F - .06, gm + .1, .06, .2, gd + .5, TRIM, ns);
+    plan.rooms.push([gx, gz1, -HX, gz2, F - .1]); lamp(gc, F - .15, gm);
+    plan.deck([[gc, gm], [-HX - .8, gm]], F + .05);
+    box(gx + .55, .5, gz1 + 1.6, .8, 1, 2.2, 0x6e5b45); kit.crate(-HX - .8, gz1 + .9, .9);
+    // crates up the back of the garage, then in through the side window
+    for (let i = 0; i < 5; i++) {
+      const x = -HX - .9 - (4 - i) * .95, top = (i + 1) * .5;
+      box(x, top / 2, gz1 - .65, .95, top, 1, i % 2 ? 0x6e5e40 : 0x7a6a4a); plan.seeds.push([x, gz1 - .75, top]);
+    }
+    plan.seeds.push([-HX - 5.7, gz1 - .75, 0], [-HX - .9, gz1 + .5, F + .05]);
+    // rear balcony over the patio, with an outside stair
+    const [b1, b2] = porch, bz = -HZ - 3;
+    box((b1 + b2) / 2, .03, bz - .6, b2 - b1 + 1.2, .06, 7, CONCRETE, nsf);
+    plan.slab(b1, bz, b2, -HZ - .12, F, DECKING, null, .18);
+    for (const x of [b1 + .1, b2 - .1]) box(x, F / 2 - .1, bz + .1, .16, F - .2, .16, DECKING);
+    plan.stairs(b1 + .7, bz - 3.85, '+z', 7, F / 7, 1.3, STEP, 0, .55);
+    const rail = (x, z, a, b) => {
+      kit.blocker(x, F + .45, z, a, .9, b);
+      kit.trim(kit.scene, add => {
+        const long = Math.max(a, b), n = Math.round(long / .3);
+        add(x, F + .88, z, a + .03, .07, b + .03, TRIM); add(x, F + .1, z, a, .06, b, TRIM);
+        for (let i = 0; i <= n; i++) { const q = (i / n - .5) * (long - .06); add(x + (a > b ? q : 0), F + .48, z + (a > b ? 0 : q), .045, .8, .045, TRIM); }
+      });
+    };
+    rail((b1 + 1.45 + b2) / 2, bz, b2 - b1 - 1.45, .08); rail(b2, bz + 1.45, .08, 2.9); rail(b1, bz + 1.45, .08, 2.9);
+    plan.deck([[b1 + .8, bz + .7], [-1.4, bz + 1.6], [b2 - .8, bz + 1.4], [-1.4, -HZ - .8]], F);
+    // front step and canopy
+    box(-2.3, .06, HZ + .9, 2.4, .12, 1.7, CONCRETE, ns); box(-2.3, 2.62, HZ + .8, 2.6, .14, 1.7, roof, ns);
+    for (const x of [-3.4, -1.2]) box(x, 1.28, HZ + 1.5, .14, 2.56, .14, TRIM);
+    // furniture
+    box(1.6, .4, 3.4, 2.2, .8, .95, couch); box(1.6, .32, 4.75, 1.2, .5, .6, 0x5f4531); box(-3.6, .5, 1.5, .8, 1, 1.9, 0x6b4c34);
+    box(HX - .5, .5, -4.4, .75, 1, 2.6, 0xe4e0d4); box(1, .5, -HZ + .5, 1.3, 1, .7, 0xe4e0d4); box(-3.6, .95, -5.5, .8, 1.9, .8, 0xe9e7df); box(.9, .4, -3.6, 1.3, .8, .9, 0x7a5a3c);
+    box(-3.1, F + .28, 4.9, 1.6, .56, 1.9, 0x53463a); box(3.4, F + .5, 3.3, .9, 1, .9, 0x84765a); box(3.1, F + .28, -4.9, 1.6, .56, 1.9, 0x53463a); box(-3.6, F + .5, -3.5, .8, 1, 1.2, 0x84765a);
+    kit.trim(kit.scene, add => {
+      add(1.6, .84, 3.08, 2.3, .34, .3, couch); for (const x of [.55, 2.65]) add(x, .72, 3.4, .28, .34, .98, couch);
+      for (const x of [1.1, 2.1]) add(x, .83, 3.55, .94, .1, .62, new THREE.Color(couch).multiplyScalar(1.25).getHex());
+      add(HX - .5, 1.02, -4.4, .8, .05, 2.65, 0x5d5a52); add(1, 1.02, -HZ + .5, 1.34, .05, .74, 0x5d5a52); add(1, 1.05, -HZ + .5, .6, .03, .4, 0x272b2c);
+      for (const [x, z] of [[-3.1, 4.9], [3.1, -4.9]]) { add(x, F + .6, z, 1.64, .12, 1.94, 0xe5dcca); add(x, F + .64, z * .93, 1.66, .1, 1.4, couch); add(x, F + .7, z + Math.sign(z) * .72, 1.2, .14, .4, 0xf4efe2); }
+      // shutters, corner boards, floor band, garage door track
+      const flap = (x, y, z, size, sides) => sides ? add(x, y, z, .06, size, .42, shutter) : add(x, y, z, .42, size, .06, shutter);
+      const pair = (c, width, y, size, at, sides) => { for (const s of [-1, 1]) { const q = c + s * (width / 2 + .33); flap(sides ? at : q, y, sides ? q : at, size, sides);
+        for (let i = 0; i < 9; i++) sides ? add(at, y + (i - 4) * size / 9.5, q, .1, .03, .34, 0x2f3b39) : add(q, y + (i - 4) * size / 9.5, at, .34, .03, .1, 0x2f3b39); } };
+      pair(1.5, 2.4, 1.7, 1.6, HZ + .15); for (const x of [-2, 2]) pair(x, 2, F + 1.52, 1.45, HZ + .15); for (const y of [1.7, F + 1.52]) pair(2.1, 1.7, y, 1.5, -HZ - .15);
+      pair(4.3, 1.7, 1.7, 1.6, HX + .15, true); pair(4.3, 1.6, F + 1.52, 1.45, HX + .15, true);
+      for (const x of [-HX - .04, HX + .04]) for (const z of [-HZ - .04, HZ + .04]) add(x, TOP / 2, z, .2, TOP, .2, TRIM);
+      for (const z of [-HZ - .13, HZ + .13]) add(0, F, z, HX * 2, .22, .06, TRIM); add(HX + .13, F, 0, .06, .22, HZ * 2, TRIM);
+      add(HX + .32, TOP / 2, HZ - .3, .1, TOP, .1, TRIM);
+      for (const x of [gc - 1.7, gc + 1.7]) add(x, 1.18, gz2 + .14, .16, 2.36, .06, TRIM); add(gc, 2.45, gz2 + .14, 3.56, .18, .06, TRIM);
+      for (const x of [gc - 1.5, gc + 1.5]) add(x, 2.5, gz2 - 1.6, .055, .055, 3, 0x4f5456);
+    });
+    prints.push({ at: out(1.2, -1.8), y: 1.65, yaw }, { at: out(-2.6, -1.8), y: 1.65, yaw });
+    // drive and front walk
+    box(gc, .02, gz2 + 2.6, Math.min(gw, 5.4), .03, 5.2, SIDEWALK, nsf); box(-2.3, .02, HZ + 3, 1.4, .03, 3, CONCRETE, nsf);
+  });
+  const N = .268, SO = 2.798;
+  home(437.2, 185.5, N, { wall: TEAL, roof: 0x55504a, plaster: 0xc3d4cf, couch: 0x476676, shutter: 0x455467, garage: [-11.6, -5.9, .7], chimney: 0, porch: [-3.1, 2.7] });
+  home(416.75, 311.6, SO, { wall: YELLOW, roof: 0x4e4a44, plaster: 0xe0d5bf, couch: 0x8a4736, shutter: 0x4c605a, garage: [-9.9, -2.5, 2.7], chimney: -4.1, porch: [-3.4, 2] });
+
+  // ---- school bus and moving van, nose to tail across the turnaround
+  const chrome = 0x888e91, gasket = 0x1d232a, headlight = 0xffebae;
+  p.plot(458.9, 258.4, -1.31, k => {
+  const busG = new THREE.Group();
+  function bpart(x, y, z, w, h, d, color) {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), k.mat(color));
+    m.position.set(x, y, z);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    busG.add(m);
+  }
+  bpart(0, 1.7, 0, 2.5, 2.4, 8.4, 0xe8b820);        // body
+  bpart(0, 3.02, 0, 2.55, 0.2, 8.5, 0xf0eee4);      // white roof
+  bpart(0, 1.05, 4.9, 2.3, 1.1, 1.5, 0xe8b820);     // hood
+  bpart(0, 0.62, 5.75, 2.3, 0.5, 0.2, 0x3a3d42);    // bumper
+  bpart(0, 0.26, 0, 2.3, 0.48, 8.2, 0x22242a);      // undercarriage skirt: closes the
+  // ground gap so a prone camera (eye 0.35) can't see under/into the bus
+  bpart(0, 0.26, 4.9, 2.2, 0.48, 1.6, 0x22242a);    // ...and under the hood
+  bpart(0, 2.32, 4.24, 2.2, 1.0, 0.1, GLASS);       // windshield
+  for (const sx of [-1, 1]) {
+    bpart(sx * 1.28, 2.35, -0.4, 0.06, 0.85, 6.8, GLASS);
+    bpart(sx * 1.28, 0.95, -0.4, 0.06, 0.35, 6.8, 0x1c1e22);
+    for (const zw of [-2.9, 2.9]) {
+      const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.3, 12), k.mat(0x1c1e22));
+      wheel.rotation.z = Math.PI / 2;
+      wheel.position.set(sx * 1.15, 0.5, zw);
+      wheel.castShadow = true;
+      busG.add(wheel);
+    }
+  }
+  k.trim(busG, add => {
+    add(0, 1.21, 5.67, 1.18, .69, .045, gasket);
+    for (let j = 0; j < 7; j++) add(0, .949 + j*.09, 5.7, 1.1, .026, .025, chrome);
+    add(0, 2.32, 4.31, .06, 1, .04, gasket);
+    add(0, 2.71, 4.3, 2.2, .14, .025, 0x485462);
+    add(0, 2.24, -4.22, 2.23, .93, .05, GLASS);
+    add(0, 1.59, -4.25, .973, 2.16, .06, 0xe8b820);
+    add(0, 2.24, -4.3, .81, .86, .05, GLASS);
+    add(0, .59, -4.24, 2.54, .24, .1, gasket);
+    for (const side of [-1,1]) {
+      add(side*.88,1.23,5.675,.42,.31,.06,gasket);
+      add(side*.88,1.23,5.713,.34,.21,.03,headlight);
+      add(side*.92,1.48,5.668,.23,.09,.05,0xdd651a);
+      add(side*1.1,2.9,4.24,.205,.14,.1,0xaa2720);
+      add(side*.99,1.14,-4.245,.22,.27,.06,0xbb241b);
+      add(side*1.32,2.36,-.4,.025,.034,6.83,chrome);
+      for (let i=0; i<=8; i++) add(side*1.32,2.35,-3.8+i*.85,.05,.9,.081,0xd3a321);
+      for (const y of [1.25,1.35,1.82]) add(side*1.26,y,0,.045,.061,8.39,gasket);
+      add(side*1.26,1.68,3.6,.041,2.16,.9,gasket);
+      for (const dz of [-.19,.19]) add(side*1.286,2.23,3.6+dz,.025,.935,.32,0x44505c);
+      for (const z of [-2.9,2.9]) add(side*1.31,.5,z,.04,.36,.36,chrome);
+    }
+  });
+    busG.scale.set(.95, .95, .88); busG.position.z = -.6;
+    k.scene.add(busG);
+    k.blocker(0, 1.48, -.6, 2.38, 2.96, 7.4); k.blocker(0, 1, 3.25, 2.2, 2, .36); k.blocker(0, .59, 4, 2.2, 1.18, 1.2);
+  });
+  p.plot(432.4, 241.2, 1.83, k => {
+    const TRUCKX = 0, scene = k.scene;
+  k.box(TRUCKX, 1.85, -1.5, 2.2, 3.0, 6.6, 0xd8d5cc);                   // trailer
+  k.box(TRUCKX, 0.185, -1.5, 2.0, 0.33, 6.5, 0x2a2c30);                 // skirt: trailer
+  // floor is at 0.35 == prone eye height — close the see-under gap. Solid
+  // (footprint strictly inside the trailer's) so sight and fire agree.
+  k.box(TRUCKX, 0.11, 3.1, 1.9, 0.18, 2.4, 0x2a2c30);                   // cab skirt
+  k.box(TRUCKX, 3.42, -1.5, 2.3, 0.14, 6.7, 0xe8e6df, ns);              // roof cap
+  k.box(TRUCKX, 1.85, -4.82, 2.1, 2.8, 0.08, 0xb9b6ad, ns);             // rear doors
+  k.box(TRUCKX, 1.15, 3.1, 2.1, 1.9, 2.6, 0xb03028);                    // cab
+  k.box(TRUCKX, 2.2, 3.2, 1.9, 0.22, 2.2, 0x8a231e, ns);
+  k.box(TRUCKX, 1.75, 4.42, 1.8, 0.7, 0.06, GLASS, ns);
+  k.trim(scene, add => {
+    add(TRUCKX,.43,4.44,2.16,.22,.14,chrome);
+    add(TRUCKX,.95,4.42,1.1,.67,.072,gasket);
+    for (let i=0; i<5; i++) add(TRUCKX,.72+i*.11,4.47,1.05,.04,.05,chrome);
+    add(TRUCKX,1.75,4.465,.044,.69,.04,gasket);
+    add(TRUCKX,1.84,-4.89,.05,2.79,.04,gasket);
+    for (const side of [-1,1]) {
+      add(TRUCKX+side*.819,.89,4.42,.336,.21,.085,headlight);
+      add(TRUCKX+side*1.057,1.76,3.58,.05,.616,1.337,GLASS);
+      add(TRUCKX+side*1.107,2.14,-1.5,.046,.31,6.597,0xa02b23);
+      add(TRUCKX+side*1.107,1.91,-1.5,.046,.067,6.597,gasket);
+      add(TRUCKX+side*.4,1.84,-4.9,.046,2.58,.05,chrome);
+      for (let i=0; i<12; i++) add(TRUCKX+side*1.1,1.89,-4.6+i*.56,.033,2.86,.043,chrome);
+      for (const z of [-3.9,-.5,3.8]) add(TRUCKX+side*1.16,.45,z,.04,.36,.36,chrome);
+    }
+  });
+  for (const sx of [-1, 1])
+    for (const zw of [-3.9, -0.5, 3.8]) {
+      const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.3, 12), k.mat(0x1c1e22));
+      wheel.rotation.z = Math.PI / 2;
+      wheel.position.set(TRUCKX + sx * 1.0, 0.45, zw);
+      wheel.castShadow = true;
+      scene.add(wheel);
+    }
+
+  });
+  p.car(p.x(490.9), p.z(244), 0, 0x9a4a3a); p.car(p.x(391.9), p.z(255.8), -1.1, 0xd8d5c8);
+
+  // ---- yards
+  const low = (u1, v1, u2, v2, h, t, color) => p.slant(u1, v1, u2, v2, h, t, color);
+  low(413.9, 110.8, 437.7, 103.4, 1.5, .5, HEDGE); low(443.5, 101.4, 447, 101.9, 2, .16, BOARD);
+  low(377.9, 207.4, 389.5, 212.4, 1.1, .12, TRIM); low(384.5, 297.4, 391.5, 293.4, 1.1, .12, TRIM); low(411.5, 264.4, 417.9, 274.2, 1.1, .14, TRIM);
+  p.turnedBox(p.x(407.1), p.z(118.4), 1.1, 2.1, 2.6, .24, 0xdad7cc); p.turnedBox(p.x(407.1), p.z(118.4), 1.3, .14, 2.8, .24, BOARD, 2.1);
+  p.turnedBox(p.x(455.2), p.z(303.4), 1.15, 1.15, 3.2, -.35, HEDGE);
+  // open shelter across the foot of the south yard
+  p.plot(420.8, 404.4, -.33, (kit, plan) => {
+    plan.wall(-5.3, -2.1, 5.3, -2.1, 2.6, BOARD, { gaps: [[-3.4, 1.9, 0, 2.25], [3.4, 1.9, 0, 2.25]], t: .16 });
+    plan.slab(-5.4, -2.5, 5.4, 2.1, 2.75, 0x6a6660, null, .14);
+    plan.rooms.push([-5.4, -2.1, 5.4, 2.1, 2.6]); plan.lamps.push([0, 2.4, 0]); kit.box(0, 2.5, 0, .8, .08, .2, 0xffefcf, nsf);
+    kit.box(0, .012, 0, 10.6, .024, 4.2, CONCRETE, nsf); kit.box(0, .5, 1.4, 2.6, 1, .7, 0x7a5a3c); kit.crate(-4.6, 1.3, 1); kit.barrel(4.6, 1.3);
+  });
+  // vegetable bed and swings
+  const beds = [];
+  p.plot(377, 137, N, (kit, plan, out) => {
+    beds.push({ at: out(0, 0), yaw: N }); kit.box(0, .03, 0, 3.6, .06, 3.6, DIRT, nsf);
+    for (let i = -1; i < 2; i++) kit.box(0, .084, i * 1.2, 3.2, .055, .4, 0x483224, ns);
+  });
+  p.plot(424, 376, -.34, kit => {
+    const red = 0x9a3a30, chain = 0x3a3a38;
+    for (const z of [-1.55, 1.55]) { for (const s of [-1, 1]) kit.beam(s * .95, .05, z, 0, 2.05, z, .1, red, ns); kit.beam(-.72, .62, z, .72, .62, z, .08, red, ns); }
+    kit.box(0, 2.05, 0, .14, .14, 3.35, red, ns);
+    for (const z of [-.62, .62]) { for (const x of [-.16, .16]) kit.beam(x, 1.95, z, x, .52, z, .035, chain, ns); kit.box(0, .44, z, .52, .07, .26, 0x2f5f8f, ns); }
+    for (const z of [-1.55, 1.55]) kit.blocker(0, 1, z, 1.6, 2, .16);
+  });
+  for (const [u, v, s] of [[448, 112, 1.2], [394, 128, 1.1], [464, 190, 1], [390, 372, 1.2], [446, 384, 1.1], [462, 330, 1], [383, 330, 1], [452, 148, 1]]) k.crate(p.x(u), p.z(v), s);
+  for (const [u, v] of [[377, 195], [464, 212], [472, 268], [380, 285], [444, 354], [376, 171], [446, 97]]) k.barrel(p.x(u), p.z(v));
+  for (const [u, v, len, yaw] of [[462, 160, 3, N + Math.PI / 2], [384, 348, 3, .35 - Math.PI / 2 + Math.PI], [398, 222, 2.6, -.5], [456, 286, 0, 0]])
+    if (len) p.turnedBox(p.x(u), p.z(v), len, 1.3, .8, yaw, HEDGE);
+
+  // ---- street furniture and the welcome sign
+  const lampPost = (u, v, dir) => {
+    const x = p.x(u), z = p.z(v);
+    k.box(x, 1.9, z, .18, 3.8, .18, STEEL); k.blocker(x, 1.9, z, .34, 3.8, .34); k.box(x + dir * .55, 3.75, z, 1.1, .1, .12, STEEL, ns); k.box(x + dir * 1.05, 3.62, z, .45, .16, .3, 0xf0e8c0, ns);
+  };
+  lampPost(474, 229.5, -1); lampPost(474, 266, -1); lampPost(410, 236, 1);
+  for (const [u, v] of [[423, 218], [430, 279]]) { k.box(p.x(u), .5, p.z(v), .12, 1, .12, 0x50524f); k.box(p.x(u), 1.12, p.z(v), .34, .26, .55, 0x9a3a30); }
+  const wires = [], poles = [[500.5, 226], [470, 218], [470, 281], [500.5, 272]].map(([u, v]) => [p.x(u), p.z(v)]);
+  for (const [x, z] of poles) { k.box(x, 3.1, z, .24, 6.2, .24, POLE); k.blocker(x, 3.1, z, .34, 6.2, .34); k.box(x, 5.75, z, .16, .16, 2.2, POLE, ns); }
+  for (const [[x1, z1], [x2, z2]] of [[poles[0], poles[1]], [poles[1], poles[2]], [poles[2], poles[3]]]) for (const o of [-.9, .9])
+    for (let i = 0; i < 16; i++) for (const j of [i, i + 1]) { const t = j / 16; wires.push(x1 + (x2 - x1) * t, 5.86 - 2 * t * (1 - t), z1 + (z2 - z1) * t + o); }
+  const cables = new THREE.BufferGeometry();
+  cables.setAttribute('position', new THREE.Float32BufferAttribute(wires, 3));
+  scene.add(new THREE.LineSegments(cables, new THREE.LineBasicMaterial({ color: 0x303335 })));
+  const sign = { u: 385, v: 233, yaw: -.36 };
+  p.plot(sign.u, sign.v, sign.yaw, kit => {
+    for (const z of [-1.7, 1.7]) kit.box(0, 1.35, z, .16, 2.7, .16, BOARD);
+    kit.box(0, 2.5, 0, .14, 1.5, 4, 0xe8e2cc); kit.box(0, 1.35, 0, .12, .9, 1.5, 0x2e2f33);
+  });
+
+  // ---- barricade where the road leaves town
+  k.sandbags(p.x(499), .55, p.z(247), 1, 1.1, 8.6, 0x8f8060);
+  for (const v of [228, 238, 248, 258, 270]) k.box(p.x(502), .9, p.z(v), .1, 1.8, .1, 0x4a4a48);
+  for (const y of [1.35, 1.7]) k.box(p.x(502), y, p.z(249), .04, .04, 12.6, 0x3a3a38);
+  p.truck(p.x(518), p.z(248), Math.PI / 2, 0x4a5240);
+
+  // ---- the rest of the test town, all out of bounds
+  const dummy = (x, z, yaw, w, d, color, stories = 2) => {
+    const g = p.plot(x / .25 + p.u0, z / .25 + p.v0, yaw, kit => {
+      const h = stories * 2.7;
+      kit.box(0, h / 2, 0, w, h, d, color, ns); gable(kit, 0, h, 0, w / 2 + .4, d + .8, 1.1, 0x5a554e, color);
+      kit.trim(kit.scene, add => {
+        for (const s of [-1, 1]) for (let f = 0; f < stories; f++) for (const x of [-w / 4, w / 4]) {
+          add(x, 1.6 + f * 2.7, s * (d / 2 + .02), 1.8, 1.4, .06, TRIM); add(x, 1.6 + f * 2.7, s * (d / 2 + .05), 1.6, 1.2, .05, 0x27303a); add(x, 1.6 + f * 2.7, s * (d / 2 + .08), .06, 1.2, .04, TRIM);
+          for (const e of [-1, 1]) { add(s * (w / 2 + .02), 1.6 + f * 2.7, e * d / 4, .06, 1.4, 1.6, TRIM); add(s * (w / 2 + .05), 1.6 + f * 2.7, e * d / 4, .05, 1.2, 1.4, 0x27303a); }
+        }
+        for (const s of [-1, 1]) for (const e of [-1, 1]) add(s * w / 2, h / 2, e * d / 2, .22, h, .22, TRIM);
+        add(0, 1.1, d / 2 + .06, 1.2, 2.2, .1, 0x8a3a30);
+      });
+    });
+    return g;
+  };
+  dummy(-24, 1, 1.35, 11, 8, PINK); dummy(25, -26, -1.2, 9, 8, YELLOW, 1); dummy(27, 25, -1.9, 10, 8, TEAL); dummy(-27, 24, 1.6, 9, 8, TEAL, 1);
+  dummy(-29, -24, 1.2, 10, 8, YELLOW); dummy(-6, -55, .2, 11, 8, PINK, 1); dummy(12, 54, 3, 11, 8, PINK);
+  k.trim(scene, add => {
+    const x = -20, z = -52;
+    for (const a of [-1, 1]) for (const b of [-1, 1]) add(x + a, 7, z + b, .18, 14, .18, 0x9096a0);
+    for (const y of [2.5, 6.5, 10.5, 13.8]) for (const s of [-1, 1]) { add(x, y, z + s, 2.2, .14, .14, 0x9096a0); add(x + s, y, z, .14, .14, 2.2, 0x9096a0); }
+    add(x, 15.6, z, 4.6, 2.4, .3, 0x2e2f33); add(x, 15.6, z + .18, 3.6, 1.3, .06, 0xd83a30);
+  });
+
+  const spawns = {
+    tf: p.points([[425, 97], [433, 97], [410, 107], [447, 122], [426, 118], [388, 124], [370, 128], [398, 134]]),
+    sp: p.points([[366, 379], [378, 385], [372, 371], [386, 378], [445, 379], [440, 392], [432, 385], [400, 372]]),
+  };
+  const bounds = { x: W, z: D };
+  return {
+    name: 'TSAR TAVERNS', bounds, spawns, graph: p.graph(bounds, 2.1, spawns), rooms: p.rooms, lamps: p.lamps, glow: .6,
+    prints, beds, sign: { x: p.x(sign.u), z: p.z(sign.v), yaw: sign.yaw }, glassPoint: [cx, 3.6, cz],
+    trees: [[466, 98], [484, 150], [490, 190], [508, 205], [512, 295], [490, 325], [478, 372], [466, 410], [380, 418], [345, 400], [348, 345], [356, 300], [350, 200], [352, 165], [342, 118], [378, 92], [420, 66], [452, 70]]
+      .map(([u, v], i) => [p.x(u), p.z(v), 8 + i * 5 % 7]),
+    sun: { color: 0xfff2d8, intensity: 1, pos: [30, 45, 20] },
+    hemi: { sky: 0xbcd8ec, ground: 0x4e6a3a, intensity: .75 },
     windows: k.windows,
   };
 }

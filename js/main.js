@@ -7,7 +7,8 @@
 function _boxOverlap(c, pos, halfW, height) {
   return pos.x - halfW < c.max.x - 1e-4 && pos.x + halfW > c.min.x + 1e-4 &&
          pos.y < c.max.y - 1e-4 && pos.y + height > c.min.y + 1e-4 &&
-         pos.z - halfW < c.max.z - 1e-4 && pos.z + halfW > c.min.z + 1e-4;
+         pos.z - halfW < c.max.z - 1e-4 && pos.z + halfW > c.min.z + 1e-4 &&
+         (!c.turn || c.touches(pos.x, pos.z, halfW));
 }
 // Can the entity stand with its feet at y without intersecting anything?
 function _fitsAt(pos, y, halfW, height, colliders) {
@@ -22,10 +23,11 @@ function _fitsAt(pos, y, halfW, height, colliders) {
 function moveEntity(pos, halfW, height, dx, dy, dz, colliders, stepUp = 0) {
   const eps = 0.001;
   let grounded = false;
+  const from = { x: pos.x, y: pos.y, z: pos.z };
   if (dx !== 0) {
     pos.x += dx;
     for (const c of colliders) {
-      if (c.max.y <= 0.02) continue;
+      if (c.max.y <= 0.02 || c.turn) continue;
       if (_boxOverlap(c, pos, halfW, height)) {
         const rise = c.max.y - pos.y;
         if (stepUp > 0 && rise > 0 && rise <= stepUp && _fitsAt(pos, c.max.y + eps, halfW, height, colliders)) {
@@ -39,7 +41,7 @@ function moveEntity(pos, halfW, height, dx, dy, dz, colliders, stepUp = 0) {
   if (dz !== 0) {
     pos.z += dz;
     for (const c of colliders) {
-      if (c.max.y <= 0.02) continue;
+      if (c.max.y <= 0.02 || c.turn) continue;
       if (_boxOverlap(c, pos, halfW, height)) {
         const rise = c.max.y - pos.y;
         if (stepUp > 0 && rise > 0 && rise <= stepUp && _fitsAt(pos, c.max.y + eps, halfW, height, colliders)) {
@@ -50,6 +52,25 @@ function moveEntity(pos, halfW, height, dx, dy, dz, colliders, stepUp = 0) {
       }
     }
   }
+  // Angled walls push straight out along their face, so a body slides along
+  // them. If no spot fits (a tight corner), the body stays where it was.
+  let pushed = false;
+  if (dx !== 0 || dz !== 0) for (let pass = 0; pass < 4; pass++) {
+    let clear = true;
+    for (const c of colliders) {
+      if (!c.turn || c.max.y <= 0.02 || !_boxOverlap(c, pos, halfW, height)) continue;
+      const rise = c.max.y - pos.y;
+      if (stepUp > 0 && rise > 0 && rise <= stepUp && _fitsAt(pos, c.max.y + eps, halfW, height, colliders)) {
+        pos.y = c.max.y + eps;
+        continue;
+      }
+      const { nx, nz, depth } = c.wayOut(pos.x, pos.z, halfW, from);
+      pos.x += nx * (depth + eps); pos.z += nz * (depth + eps);
+      clear = false; pushed = true;
+    }
+    if (clear) break;
+  }
+  if (pushed && !_fitsAt(pos, pos.y, halfW, height, colliders)) { pos.x = from.x; pos.y = from.y; pos.z = from.z; }
   if (dy !== 0) {
     pos.y += dy;
     for (const c of colliders) {
@@ -2099,6 +2120,13 @@ function buildMinimapBg() {
   for (const b of G.colliders) {
     const h = b.max.y - b.min.y;
     if (h < 1.2 || b.max.y < 1.2 || b.min.y > 1.8) continue;
+    if (b.turn) {
+      const { cx, cz, hw, hd, c: cos, s: sin } = b.turn;
+      [[-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd]].forEach(([u, v], i) =>
+        c[i ? 'lineTo' : 'moveTo']((cx + u * cos + v * sin + half) * mmScale, (cz - u * sin + v * cos + half) * mmScale));
+      c.closePath();
+      continue;
+    }
     const x = (b.min.x + half) * mmScale, y = (b.min.z + half) * mmScale;
     c.rect(x, y, (b.max.x - b.min.x) * mmScale, (b.max.z - b.min.z) * mmScale);
   }
@@ -4357,6 +4385,12 @@ function applyThrowableGroundFriction(v, dt) {
   v.x *= f; v.z *= f;
 }
 
+function bounceOffTurned(box, p, v) {
+  const { nx, nz, depth } = box.wayOut(p.x, p.z, GREN_R), into = v.x * nx + v.z * nz;
+  p.x += nx * (depth + 0.001); p.z += nz * (depth + 0.001);
+  if (into < 0) { v.x -= (1 + GREN_BOUNCE) * into * nx; v.z -= (1 + GREN_BOUNCE) * into * nz; }
+}
+
 function stepThrowableMotion(p, v, dt, colliders) {
   let result = 0;
   v.y -= GREN_GRAVITY * dt;
@@ -4368,6 +4402,7 @@ function stepThrowableMotion(p, v, dt, colliders) {
   for (const c of colliders) {
     if (c.max.y <= 0.02) continue;
     if (_boxOverlap(c, p, GREN_R, GREN_H)) {
+      if (c.turn) { bounceOffTurned(c, p, v); result |= GREN_STEP_BOUNCED; continue; }
       const lo = c.min.x - GREN_R - 0.001, hi = c.max.x + GREN_R + 0.001;
       if (p.x - lo <= hi - p.x) { p.x = lo; v.x = -Math.abs(v.x) * GREN_BOUNCE; }
       else { p.x = hi; v.x = Math.abs(v.x) * GREN_BOUNCE; }
@@ -4378,6 +4413,7 @@ function stepThrowableMotion(p, v, dt, colliders) {
   for (const c of colliders) {
     if (c.max.y <= 0.02) continue;
     if (_boxOverlap(c, p, GREN_R, GREN_H)) {
+      if (c.turn) { bounceOffTurned(c, p, v); result |= GREN_STEP_BOUNCED; continue; }
       const lo = c.min.z - GREN_R - 0.001, hi = c.max.z + GREN_R + 0.001;
       if (p.z - lo <= hi - p.z) { p.z = lo; v.z = -Math.abs(v.z) * GREN_BOUNCE; }
       else { p.z = hi; v.z = Math.abs(v.z) * GREN_BOUNCE; }
@@ -4788,12 +4824,16 @@ function updateTomahawks(dt) {
     p.x += v.x * dt;
     for (const c of G.colliders) {
       if (c.max.y <= 0.02) continue;
-      if (_boxOverlap(c, p, TOMA_R, TOMA_H)) { p.x = v.x > 0 ? c.min.x - TOMA_R - 0.001 : c.max.x + TOMA_R + 0.001; stuck = true; }
+      if (!_boxOverlap(c, p, TOMA_R, TOMA_H)) continue;
+      if (c.turn) { const o = c.wayOut(p.x, p.z, TOMA_R); p.x += o.nx * (o.depth + 0.001); p.z += o.nz * (o.depth + 0.001); stuck = true; }
+      else { p.x = v.x > 0 ? c.min.x - TOMA_R - 0.001 : c.max.x + TOMA_R + 0.001; stuck = true; }
     }
     p.z += v.z * dt;
     for (const c of G.colliders) {
       if (c.max.y <= 0.02) continue;
-      if (_boxOverlap(c, p, TOMA_R, TOMA_H)) { p.z = v.z > 0 ? c.min.z - TOMA_R - 0.001 : c.max.z + TOMA_R + 0.001; stuck = true; }
+      if (!_boxOverlap(c, p, TOMA_R, TOMA_H)) continue;
+      if (c.turn) { const o = c.wayOut(p.x, p.z, TOMA_R); p.x += o.nx * (o.depth + 0.001); p.z += o.nz * (o.depth + 0.001); stuck = true; }
+      else { p.z = v.z > 0 ? c.min.z - TOMA_R - 0.001 : c.max.z + TOMA_R + 0.001; stuck = true; }
     }
     p.y += v.y * dt;
     for (const c of G.colliders) {
@@ -5335,7 +5375,6 @@ function startMatch(mapId, modeId = 'tdm') {
   G.map = MAPS[mapId](G.scene, G.colliders);
   Graphics.groundShadows(G.scene, G.map.bounds);
   Graphics.batchScenery(G.scene, Math.max(G.map.bounds.x, G.map.bounds.z) > 30 ? 26 : 12);
-  if (mapId === 'tsartaverns') Graphics.lightHomes(G.scene);
   if (G.map.rooms) G.map.roomLight = Graphics.lightRooms(G.scene, G.map);
   const sun = new THREE.DirectionalLight(G.map.sun.color, G.map.sun.intensity * .78);
   sun.shadow.normalBias = .028;
@@ -5355,7 +5394,7 @@ function startMatch(mapId, modeId = 'tdm') {
   G.scene.fog.far = Math.max(95, G.scene.fog.far * .8);
   G.scene.add(new THREE.HemisphereLight(G.map.hemi.sky, G.map.hemi.ground, G.map.hemi.intensity * .92));
 
-  if (mapId === 'tsartaverns') G.map.glassProbe = Graphics.streetGlass(G.scene,G.renderer);
+  if (mapId === 'tsartaverns') G.map.glassProbe = Graphics.streetGlass(G.scene,G.renderer,G.map.glassPoint);
   G.scene.add(G.camera);
   G.graph = G.map.graph || buildNavGraph(G.map.waypointSeeds, G.colliders);
   initFxPools(G.scene);
@@ -6367,12 +6406,16 @@ function eyeHeight() {
 function tryStartVault(vx, vz) {
   const wins = G.map && G.map.windows;
   if (!wins || !wins.length) return;
-  const p = player.pos;
+  const at = player.pos;
   for (const wz of wins) {
+    // Windows in an angled building are described in that building's frame.
+    const { cx, cz, c, s } = wz.turn || { cx: 0, cz: 0, c: 1, s: 0 };
+    const p = { x: (at.x - cx) * c - (at.z - cz) * s, y: at.y, z: (at.x - cx) * s + (at.z - cz) * c };
+    const mx = vx * c - vz * s, mz = vx * s + vz * c;
     const alongX = wz.axis === 'x'; // wall spans x, crossing moves along z
     const span = alongX ? p.x : p.z;
     const perp = alongX ? p.z : p.x;
-    const vperp = alongX ? vz : vx;
+    const vperp = alongX ? mz : mx;
     if (span < wz.a + 0.35 || span > wz.b - 0.35) continue;
     if (Math.abs(perp - wz.at) > 0.85) continue;
     if (p.y < wz.sill - 0.95 || p.y > wz.sill + 0.6) continue;
@@ -6381,12 +6424,15 @@ function tryStartVault(vx, vz) {
     // steer the crossing onto a lane clear of the frame, exit past the wall
     const lane = THREE.MathUtils.clamp(span, wz.a + 0.45, wz.b - 0.45);
     const exit = wz.at - side * 0.8;
+    const ex = alongX ? lane : exit, ez = alongX ? exit : lane;
+    const landX = cx + ex * c + ez * s, landZ = cz - ex * s + ez * c;
+    if (!_fitsAt({ x: landX, z: landZ }, wz.sill + 0.12, 0.38, 1.25, G.colliders)) continue; // no room to land
     player.vault = {
       t: 0, dur: 0.42,
-      sx: p.x, sy: p.y, sz: p.z,
-      ex: alongX ? lane : exit,
+      sx: at.x, sy: at.y, sz: at.z,
+      ex: landX,
       ey: wz.sill + 0.12,
-      ez: alongX ? exit : lane,
+      ez: landZ,
     };
     player.vel.y = 0;
     player.onGround = false;

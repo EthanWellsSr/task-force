@@ -172,9 +172,15 @@ const CombatEffects = (() => {
         let travel = p.velocity.length()*dt;
         let axis = null, sign = 0;
         for (const box of p.nearby) {
-          if (!path.intersectBox(box,hit)) continue;
+          if (!rayBox(path,box,hit)) continue;
           const distance = hit.distanceTo(p.position);
           if (distance>travel) continue;
+          if (box.turn && hit.y<box.max.y-1e-5 && hit.y>box.min.y+1e-5) {
+            travel = distance;
+            axis = Math.abs(p.velocity.x)>Math.abs(p.velocity.z) ? 'x' : 'z';
+            sign = Math.sign(p.velocity[axis]);
+            continue;
+          }
           for (const key of ['x','y','z']) {
             const side = Math.sign(p.velocity[key]);
             if (!side) continue;
