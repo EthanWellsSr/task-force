@@ -3,10 +3,10 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const THREE = require('../js/three.min.js');
-const source = ['graphics', 'maps', 'arenas'].map(file =>
+const source = ['graphics', 'maps', 'arenas', 'bots'].map(file =>
   fs.readFileSync(path.join(__dirname, '../js', file + '.js'), 'utf8')).join('\n');
-const { MAPS, losClear, rayWorld } = new Function('THREE',
-  source + '\nreturn { MAPS, losClear, rayWorld };')(THREE);
+const { MAPS, losClear, rayWorld, Bot } = new Function('THREE',
+  source + '\nreturn { MAPS, losClear, rayWorld, Bot };')(THREE);
 const at = ([x, z], y) => new THREE.Vector3(x, y, z);
 
 for (const [id, build] of Object.entries(MAPS)) {
@@ -31,3 +31,29 @@ for (const [id, build] of Object.entries(MAPS)) {
   }
   console.log(id, graph.points.length, 'waypoints');
 }
+
+// A bot cannot see over a low wall while prone. Once the opponent moves
+// out of sight, a flank must still be planned around the last sighting.
+const pos = (x, z) => new THREE.Vector3(x, 0, z);
+const foe = { alive: true, pos: pos(0, 10) };
+const graph = { points: [pos(0,0), pos(1,0), pos(7,0)], edges: [[1], [2], []] };
+const wall = new THREE.Box3(pos(-1, 4), new THREE.Vector3(1, 1, 6));
+const bot = Object.assign(Object.create(Bot.prototype), {
+  pos: pos(0,0), proneAmt: 1, crouchAmt: 0, yaw: 0, reactT: 0,
+  skill: { tactics: true, view: 40, react: 150 },
+  world: { graph, colliders: [wall], api: { getEnemies: () => [foe], smokeBlocked: () => false } },
+});
+bot._scanForTarget();
+assert.equal(bot.canSee, false);
+bot.proneAmt = 0;
+bot._scanForTarget();
+assert.equal(bot.canSee, true);
+foe.pos.set(100, 0, 100);
+bot._scanForTarget();
+assert.equal(bot.canSee, false);
+assert(bot._pickVeteranTactic('flank'));
+assert.deepEqual(bot.combatPath, [0, 1, 2]);
+assert(!bot._pickVeteranTactic('cover'));
+wall.max.set(4, 2, 6);
+assert(bot._pickVeteranTactic('cover'));
+assert.deepEqual(bot.combatPath, [0, 1, 2]);

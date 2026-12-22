@@ -790,7 +790,7 @@ class Bot {
     const d = this.pos.distanceTo(shooter.pos);
     if (d > radius) return;
     if (d > radius * 0.5) {
-      const ear = new THREE.Vector3(this.pos.x, this.pos.y + 1.6, this.pos.z);
+      const ear = new THREE.Vector3(this.pos.x, this.pos.y + this.bodyHeight() - .1, this.pos.z);
       const src = new THREE.Vector3(shooter.pos.x, entityChestY(shooter), shooter.pos.z);
       if (!losClear(ear, src, this.world.colliders)) return;
     }
@@ -880,20 +880,9 @@ class Bot {
     this.pathIdx = (path && path.length > 1 && this.pos.distanceTo(g.points[from]) < 1.1) ? 1 : 0;
   }
 
-  _setCombatPath(to, kind) {
-    const g = this.world.graph;
-    const from = nearestWaypoint(g, this.pos, this.world.colliders);
-    const path = navPath(g, from, to);
-    if (!path || path.length < 2) return false;
-    this.combatPath = path;
-    this.combatPathIdx = this.pos.distanceTo(g.points[from]) < 1.1 ? 1 : 0;
-    this.tacticKind = kind;
-    return true;
-  }
-
   _pickVeteranTactic(kind) {
     const g = this.world.graph;
-    const targetPos = this.target && this.target.alive ? this.target.pos : this.lastKnown;
+    const targetPos = this.canSee && this.target && this.target.alive ? this.target.pos : this.lastKnown;
     if (!this.skill.tactics || !targetPos || !g.points.length) return false;
 
     const from = nearestWaypoint(g, this.pos, this.world.colliders);
@@ -902,36 +891,49 @@ class Bot {
     if (botFromTarget.lengthSq() < 0.001) botFromTarget.set(0, 1);
     botFromTarget.normalize();
 
-    let best = -1, bestScore = -Infinity;
-    for (let i = 0; i < g.points.length; i++) {
-      if (i === from) continue;
-      const p = g.points[i];
-      if (p.y > 0.75) continue; // keep combat tactics grounded and predictable
-      const selfD = this.pos.distanceTo(p);
-      if (selfD < 2.5 || selfD > 18) continue;
-      const targetD = targetChest.distanceTo(new THREE.Vector3(p.x, p.y + 1.2, p.z));
-      if (targetD < 4 || targetD > this.skill.view) continue;
-
-      const eye = new THREE.Vector3(p.x, p.y + 1.6, p.z);
-      const targetSees = losClear(targetChest, eye, this.world.colliders) &&
-        !this.world.api.smokeBlocked(targetChest, eye);
-      const seesTarget = losClear(eye, targetChest, this.world.colliders) &&
-        !this.world.api.smokeBlocked(eye, targetChest);
-
-      const rel = new THREE.Vector2(p.x - targetPos.x, p.z - targetPos.z).normalize();
-      const lateral = Math.abs(botFromTarget.x * rel.y - botFromTarget.y * rel.x);
-      const path = navPath(g, from, i);
-      if (!path || path.length < 2 || path.length > 8) continue;
-
-      let score = -Infinity;
-      if (kind === 'cover') {
-        if (!targetSees) score = 9 - selfD * 0.25 + Math.min(targetD, 18) * 0.08 + Math.random();
-      } else {
-        if (seesTarget && lateral > 0.42) score = lateral * 8 - selfD * 0.22 - path.length * 0.2 + Math.random();
+    // Search the directed graph once. Limit routes to seven hops, as before.
+    const parent = new Int32Array(g.points.length).fill(-1);
+    const hops = new Uint8Array(g.points.length);
+    const queue = [from];
+    parent[from] = from;
+    for (let i = 0; i < queue.length; i++) {
+      const node = queue[i];
+      if (hops[node] === 7) break;
+      for (const next of g.edges[node]) {
+        if (parent[next] !== -1) continue;
+        parent[next] = node;
+        hops[next] = hops[node] + 1;
+        queue.push(next);
       }
+    }
+
+    let best = -1, bestScore = -Infinity;
+    const eye = new THREE.Vector3(), rel = new THREE.Vector2();
+    for (const i of queue) {
+      const p = g.points[i];
+      if (i === from || p.y > .75) continue;
+      const selfD = this.pos.distanceTo(p), targetD = targetPos.distanceTo(p);
+      if (selfD < 2.5 || selfD > 18 || targetD < 4 || targetD > this.skill.view) continue;
+      rel.set(p.x - targetPos.x, p.z - targetPos.z).normalize();
+      const lateral = Math.abs(botFromTarget.cross(rel));
+      if (kind === 'flank' && lateral <= .42) continue;
+
+      eye.set(p.x, p.y + 1.6, p.z);
+      const clear = losClear(eye, targetChest, this.world.colliders);
+      // Smoke can dissipate during a reload. Require solid cover for a retreat.
+      if (kind === 'cover' ? clear : !clear || this.world.api.smokeBlocked(eye, targetChest)) continue;
+      const score = (kind === 'cover'
+        ? 9 - selfD * .25 + Math.min(targetD, 18) * .08
+        : lateral * 8 - selfD * .22) - hops[i] * .2 + Math.random();
       if (score > bestScore) { bestScore = score; best = i; }
     }
-    return best >= 0 && this._setCombatPath(best, kind);
+    if (best < 0) return false;
+    const route = [best];
+    while (best !== from) { best = parent[best]; route.push(best); }
+    this.combatPath = route.reverse();
+    this.combatPathIdx = this.pos.distanceTo(g.points[from]) < 1.1 ? 1 : 0;
+    this.tacticKind = kind;
+    return true;
   }
 
   _updateVeteranTactic(dt, dist) {
@@ -988,7 +990,7 @@ class Bot {
     if (this.blindT > 0) { this.canSee = false; return; }
     const enemies = this.world.api.getEnemies(this.team);
     let best = null, bestD = Infinity;
-    const eye = new THREE.Vector3(this.pos.x, this.pos.y + 1.6, this.pos.z);
+    const eye = new THREE.Vector3(this.pos.x, this.pos.y + this.bodyHeight() - .1, this.pos.z);
     const chest = new THREE.Vector3();
     for (const e of enemies) {
       if (!e.alive) continue;
@@ -1014,6 +1016,8 @@ class Bot {
         let react = this.skill.react;
         if (best.isPlayer && best.perks && best.perks.has('ninja')) react *= 1.4;
         this.reactT = Math.max(this.reactT, react / 1000 * (0.75 + Math.random() * 0.5));
+        this.combatPath = null;
+        this.tacticKind = null;
         this.target = best;
       }
       this.lastKnown = best.pos.clone();
@@ -1038,7 +1042,7 @@ class Bot {
     const blindAim = this.blindT > 0 && this.lastKnown ? this.lastKnown : null;
     const tp = blindAim || t.pos;
     const dist = this.pos.distanceTo(tp);
-    const muzzle = new THREE.Vector3(this.pos.x, this.pos.y + 1.45, this.pos.z);
+    const muzzle = new THREE.Vector3(this.pos.x, this.pos.y + this.bodyHeight() - .25, this.pos.z);
 
     // hard wall check per shot — a blocked line of fire can never damage;
     // smoke counts (a target lost in smoke gets sprayed at, never hit)
@@ -1182,11 +1186,10 @@ class Bot {
     let moveX = 0, moveZ = 0, wantYaw = this.yaw;
     let targetDist = Infinity;
 
-    if (this.target && this.target.alive) {
+    if (this.target && this.target.alive && (this.canSee || this.lastKnown)) {
       // ---- combat: face target, strafe, fire bursts
-      // P48: blinded, the bot can't track — it faces (and sprays at) the
-      // target's LAST KNOWN spot instead of its live position
-      const anchor = this.blindT > 0 && this.lastKnown ? this.lastKnown : this.target.pos;
+      // Keep facing the last sighting when the target breaks line of sight.
+      const anchor = this.canSee ? this.target.pos : this.lastKnown;
       const dx = anchor.x - this.pos.x, dz = anchor.z - this.pos.z;
       const dist = Math.sqrt(dx * dx + dz * dz);
       targetDist = dist;
