@@ -259,10 +259,11 @@ function soldierSection(key, build, fabric) {
     function profile(rings, color) {
       const xyz = [], triangles = [];
       const sides = 12;
-      rings.forEach(([y,rx,rz,z=0],row) => {
+      rings.forEach(([y,rx,rz,z=0,power=1],row) => {
         for (let i=0;i<sides;i++) {
           const angle = i*2*Math.PI/sides;
-          xyz.push(rx*Math.sin(angle),y,z+rz*Math.cos(angle));
+          const curve=v=>Math.sign(v)*Math.pow(Math.abs(v),power);
+          xyz.push(rx*curve(Math.sin(angle)),y,z+rz*curve(Math.cos(angle)));
           if (!row) continue;
           const a = (row-1)*sides+i, b = (row-1)*sides+(i+1)%sides;
           triangles.push(a,b,a+sides,b,b+sides,a+sides);
@@ -427,13 +428,29 @@ function buildSoldierMesh(team, name, showTag, weaponRef = null) {
     return joint;
   }
   const legL = leg(-1), legR = leg(1);
-  const chest = soldierSection('body/' + c.uniform + '/' + helmet, (pad, oval, strip) => {
-    pad(.49,.59,.323,c.uniform,0,1.06,0);
-    pad(.453,.185,.302,c.uniform,0,.758,0);
-    pad(.47,.436,.386,c.vest,0,1.137,0);
-    pad(.492,.089,.362,webbing,0,.862,0);
-    pad(.32,.39,.145,c.vest,0,1.138,-.218);
+  const chest = soldierSection('body/' + c.uniform + '/' + helmet, (pad, oval, strip, profile) => {
+    // Pelvis, compressed waist, rib cage and sloping trapezius.
+    profile([
+      [.66,0,0],[.703,.207,.14,-.018],[.76,.236,.163,-.012],
+      [.817,.223,.151],[.887,.205,.14],[.925,.228,.154],
+      [.974,.211,.15],[1.17,.246,.173],[1.294,.264,.157],
+      [1.339,.238,.132],[1.383,.149,.119,.011],[1.414,.086,.088,.019],[1.44,0,0],
+    ],c.uniform);
+    profile([
+      [.914,0,0],[.927,.21,.177,0,.64],[.965,.232,.19,0,.6],
+      [1.172,.247,.196,0,.68],[1.237,.22,.198,0,.64],
+      [1.319,.153,.17,0,.7],[1.348,.105,.137],[1.35,0,0],
+    ],c.vest);
+    profile([[.818,.216,.163],[.824,.24,.18,0,.72],
+      [.895,.24,.18,0,.72],[.902,.218,.163]],webbing);
+    profile([[.933,0,0,-.197],[.964,.134,.072,-.215,.57],
+      [1.036,.163,.082,-.215,.54],[1.236,.157,.081,-.212,.56],
+      [1.304,.124,.069,-.207,.69],[1.33,0,0,-.196]],c.vest);
     pad(.28,.22,.069,webbing,0,1.087,-.295);
+    for(let i=0;i<4;i++) {
+      strip(.156,.015,.012,c.vest,0,1.016+i*.043,-.332);
+      strip(.244,.018,.012,webbing,0,1.119+i*.039,.196);
+    }
     pad(.155,.058,.014,helmet,0,1.222,-.291);
     for (let i = -1; i <= 1; i++) {
       pad(.106,.166,.075,webbing,i*.119,1.017,.209);
