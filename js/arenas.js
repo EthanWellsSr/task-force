@@ -78,13 +78,13 @@ class Blueprint {
       this.k.blocker((left + right) / 2, y + h / 2, (a + b) / 2, right - left, h, step);
     }
   }
-  turnedBox(cx, cz, w, h, d, yaw, color, y = 0) {
+  turnedBox(cx, cz, w, h, d, yaw, color, y = 0, strip = .3) {
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), this.k.mat(color));
     mesh.position.set(cx, y + h / 2, cz);
     mesh.rotation.y = yaw;
     mesh.castShadow = mesh.receiveShadow = true;
     this.k.scene.add(mesh);
-    this.turned(cx, cz, w, d, yaw, h, y);
+    this.turned(cx, cz, w, d, yaw, h, y, strip);
     return mesh;
   }
 
@@ -207,6 +207,16 @@ class Blueprint {
     }
     k.blocker(x, r + .18, z, r * 2, r * 2 + .35, len);
   }
+  wheels(group, list, r, width) {
+    const tyre = new THREE.CylinderGeometry(r, r, width, 20).rotateZ(Math.PI / 2);
+    const hub = new THREE.CylinderGeometry(r * .55, r * .55, width + .03, 14).rotateZ(Math.PI / 2);
+    for (const [geo, color] of [[tyre, 0x17191a], [hub, 0x77756c]]) {
+      const set = new THREE.InstancedMesh(geo, this.k.mat(color), list.length);
+      list.forEach(([x, z], i) => set.setMatrixAt(i, new THREE.Matrix4().setPosition(x, r, z)));
+      set.castShadow = set.receiveShadow = true;
+      group.add(set);
+    }
+  }
   // Canvas-backed cargo truck standing along z before yaw.
   truck(x, z, yaw, color) {
     this.turned(x, z, 2.5, 8, yaw, 2.9);
@@ -218,10 +228,8 @@ class Blueprint {
       add(0, 2.35, -2.6, 2.1, .8, 1.3, 0x1c2427); add(0, 2.8, -2.6, 2.2, .12, 1.45, 0x4d5748);
       add(0, 1.25, -3.75, 1.9, .9, .5, 0x4d5748); add(0, 1.2, -4.01, 1.3, .55, .04, 0x1c1f20);
       for (let i = 0; i < 5; i++) add(0, 2.12, -1.4 + i * 1.3, 2.5, 1.66, .07, 0x3f463b);
-      for (const s of [-1, 1]) for (const v of [-2.9, 1.7, 3]) {
-        add(s * 1.08, .5, v, .32, 1, .74, 0x17191a); add(s * 1.08, .5, v, .31, .74, 1, 0x17191a); add(s * 1.1, .5, v, .32, .4, .4, 0x55584e);
-      }
     });
+    this.wheels(g, [-2.9, 1.7, 3].flatMap(v => [[-1.08, v], [1.08, v]]), .5, .32);
   }
   cabinet(x, z, w, d, color, h = 1.95) {
     this.k.box(x, h / 2, z, w, h, d, color);
@@ -251,6 +259,63 @@ class Blueprint {
     });
   }
 
+  // Straight wall between any two plan points, at whatever angle they make.
+  slant(u1, v1, u2, v2, h, t, color, sealed = false) {
+    const x1 = this.x(u1), z1 = this.z(v1), x2 = this.x(u2), z2 = this.z(v2);
+    const len = Math.hypot(x2 - x1, z2 - z1) + t * .6, yaw = -Math.atan2(z2 - z1, x2 - x1);
+    this.turnedBox((x1 + x2) / 2, (z1 + z2) / 2, len, h, t, yaw, color);
+    if (sealed) this.turned((x1 + x2) / 2, (z1 + z2) / 2, len, t, yaw, 10, h);
+  }
+  // Parked car at any angle, burnt out, with a hull that follows its yaw.
+  car(x, z, yaw, color) {
+    this.turned(x, z, 1.8, 4.2, yaw, 1.05, 0, .55);
+    this.turned(x + .15 * Math.sin(yaw), z + .15 * Math.cos(yaw), 1.6, 2, yaw, .65, 1.05, .6);
+    const g = new THREE.Group();
+    g.position.set(x, 0, z); g.rotation.y = yaw; this.k.scene.add(g);
+    this.k.trim(g, add => {
+      add(0, .62, 0, 1.78, .56, 4.16, color); add(0, .95, -1.35, 1.66, .12, 1.3, color); add(0, .95, 1.6, 1.66, .12, .84, color);
+      add(0, 1.28, .2, 1.5, .62, 1.86, 0x1d2325); add(0, 1.62, .24, 1.56, .07, 1.5, color);
+      for (const s of [-1, 1]) {
+        for (const v of [-.66, .22, 1.1]) add(s * .77, 1.28, v, .06, .66, .09, color);
+        add(0, .45, s * 2.1, 1.8, .16, .12, 0x45433d); add(s * .62, .74, -2.09, .32, .18, .05, 0xd8cfaa); add(s * .66, .74, 2.09, .28, .18, .05, 0x8a2c22);
+        add(s * .9, .72, 0, .02, .05, 3.9, 0x45433d); for (const v of [-.62, .24, 1.05]) add(s * .9, .72, v, .012, .5, .02, 0x24211d);
+      }
+      add(0, .7, -2.09, .84, .2, .05, 0x24211d);
+    });
+    this.wheels(g, [-1.35, 1.3].flatMap(v => [[-.83, v], [.83, v]]), .36, .2);
+  }
+  palm(x, z, h) {
+    const k = this.k, trunk = new THREE.Mesh(new THREE.CylinderGeometry(.16, .28, h, 10), k.mat(0x7a5f42));
+    trunk.position.set(x, h / 2, z); trunk.castShadow = trunk.receiveShadow = true; k.scene.add(trunk);
+    k.blocker(x, h / 2, z, .5, h, .5);
+    this.crown(x, h - .05, z, 1, 20);
+  }
+  shrub(x, z) { this.crown(x, .05, z, .42, 13); }
+  crown(x, y, z, size, count) {
+    if (!this.frond) {
+      // One arched frond: a stem with overlapping, drooping leaflets.
+      const xyz = [], index = [], n = 22;
+      const point = i => { const t = i / n; return [2.9 * t, .75 * Math.sin(t * 2.4) - 1.25 * t * t, 0]; };
+      for (let i = 0; i < n; i++) for (const s of [-1, 1]) {
+        const a = point(i), b = point(i + 1.7), reach = .8 * Math.sin(Math.PI * (.1 + i / n * .86)), base = xyz.length / 3;
+        xyz.push(...a, ...b, b[0] + .34, b[1] - .3 * reach - .04, s * reach, a[0] + .2, a[1] - .1 * reach, s * reach * .55);
+        index.push(base, base + 1, base + 2, base, base + 2, base + 3);
+      }
+      this.frond = new THREE.BufferGeometry();
+      this.frond.setAttribute('position', new THREE.Float32BufferAttribute(xyz, 3));
+      this.frond.setIndex(index); this.frond.computeVertexNormals();
+      this.leaf = new THREE.MeshLambertMaterial({ color: 0x6d8a44, side: THREE.DoubleSide });
+    }
+    const crown = new THREE.InstancedMesh(this.frond, this.leaf, count), pose = new THREE.Object3D();
+    pose.rotation.order = 'YXZ';
+    for (let i = 0; i < count; i++) {
+      const tier = i / count;
+      pose.position.set(x, y, z); pose.rotation.set(0, i * 2.4, .75 - tier * 1.05); pose.scale.setScalar(size * (.78 + .24 * tier));
+      pose.updateMatrix(); crown.setMatrixAt(i, pose.matrix);
+    }
+    crown.castShadow = true; crown.frustumCulled = false; this.k.scene.add(crown);
+  }
+
   // Cover the floor with a grid, link it, then drop every node a bot could
   // not both reach from a spawn and return from.
   graph(bounds, spacing, spawns) {
@@ -259,7 +324,7 @@ class Blueprint {
     for (let i = 0; i <= nx; i++) for (let j = 0; j <= nz; j++)
       grid.push([(i - nx / 2) * spacing, (j - nz / 2) * spacing]);
     const starts = Object.values(spawns).flat();
-    const full = buildNavGraph([...starts, ...this.seeds, ...grid], this.k.colliders);
+    const full = buildNavGraph([...starts, ...this.seeds, ...grid], this.k.colliders, true);
     const back = full.points.map(() => []);
     full.edges.forEach((list, i) => list.forEach(j => back[j].push(i)));
     const flood = edges => {
@@ -738,6 +803,350 @@ function buildDeadLease(scene, colliders) {
     clock: at(397.4, 225, -E),
     sun: { color: 0xe8e4d8, intensity: .85, pos: [25, 38, 18] },
     hemi: { sky: 0xaab4bc, ground: 0x6a645a, intensity: .95 },
+    windows: k.windows,
+  };
+}
+
+// ============================================================
+// CHINOOK'S REST — 106 x 67 m desert town around a downed twin-rotor
+// helicopter. The three-level building overlooks the wreck from the east,
+// an angled arcade closes the square to the south, walled lanes run along
+// both sides, and a palm court fills the far east end.
+// ============================================================
+function buildChinooksRest(scene, colliders) {
+  const k = new MapKit(scene, colliders);
+  const p = new Blueprint(k, 437.2, 248, .234);
+  const W = 53.4, D = 34.2, H = 3;
+  const WALL = 0xb8a070, BLDG = 0xb09876, SHOP = 0xa8905e, YARD = 0x9c8660, ARC = 0xc0ac82,
+        RUIN = 0x8f7a5c, CRATE = 0x6f5f3f, OLIVE = 0x5a6248, OLIVE2 = 0x525a42,
+        SAND = 0xc9a97c, ROAD = 0x9a8a6c, CEIL = 0xb7a88c, ROOF = 0x9a8562;
+  const ns = { solid: false }, nsf = { solid: false, shadow: false };
+  scene.background = new THREE.Color(0xdcc49a);
+  scene.fog = new THREE.Fog(0xdcc49a, 65, 150);
+  k.finish('sand', SAND, 0xb59767, ROAD); k.finish('corrugated', 0x6d7a78, 0x8a5a44);
+  k.finish('stucco', WALL, BLDG, SHOP, YARD, ARC, RUIN, CEIL, ROOF);
+  k.finish('tile', 0xa39478);
+  k.box(0, -.55, 0, 1200, 1, 1200, 0xb08c5f, nsf);
+  k.box(0, -.5, 0, W * 2 + 8, 1, D * 2 + 8, SAND);
+  const floor = (u1, v1, u2, v2, color, y = .024) => p.block(u1, v1, u2, v2, y, color, nsf);
+  floor(326, 150, 348, 344, ROAD, .016); floor(472, 108, 497, 298, ROAD, .016); floor(497, 154, 608, 186, ROAD, .02);
+  floor(214, 312, 600, 334, ROAD, .02); floor(579, 186, 608, 334, ROAD, .016);
+
+  const plumes = [];
+  const smokePixels = new Uint8Array(128 * 128 * 4);
+  const grain = surfaceGrain.image.data;
+  for (let i = 0; i < 128*128; i++) {
+    const x = i % 128, y = Math.floor(i/128);
+    const radius = Math.hypot(x - 64, y - 64)/64;
+    const n = (grain[4*(y*512+x)] - 225)/64;
+    const shade = 78 + n*42;
+    const opacity = Math.max(0, Math.min(1, (1-radius)*(1.4+n) - .1));
+    smokePixels.set([shade,shade-4,shade-8,opacity*255], i*4);
+  }
+  const smokeMap = new THREE.DataTexture(smokePixels,128,128,THREE.RGBAFormat);
+  smokeMap.magFilter = THREE.LinearFilter;
+  smokeMap.needsUpdate = true;
+  function plume(x,y,z,scale) {
+    for (let i = 0; i < 8; i++) {
+      const puff = new THREE.Sprite(new THREE.SpriteMaterial({
+        map:smokeMap, transparent:true, depthWrite:false,
+      }));
+      scene.add(puff);
+      plumes.push({ puff, x, y, z, scale, phase:i/8 });
+    }
+  }
+  function updateSmoke(time) {
+    for (const { puff, x, y, z, scale, phase } of plumes) {
+      const age = (time*.13 + phase) % 1;
+      const size = scale * (1.6 + age*4);
+      puff.position.set(x + scale*age*age*4, y + age*scale*7, z + age*scale*.8);
+      puff.scale.set(size,size,1);
+      puff.material.rotation = phase*13 + age;
+      puff.material.opacity = .65 * Math.min(1,age*10) * (1-age);
+    }
+  }
+  k.trim(scene, add => {
+    function tenement(x,z,w,h,d,burning=false) {
+      const plaster = burning ? 0x514338 : [0xae9981,0xb9afa1,0xa0896f,0xad8971][Math.abs(x+z)%4];
+      const frame = burning ? 0x312b28 : 0x806e57;
+      add(x,h/2,z,w,h,d,plaster);
+      add(x,h,z,w+.24,.24,d+.24,frame);
+      add(x-w*.23,h+.47,z,w*.38,.84,d*.57,plaster);
+      add(x-w*.23,h+.92,z,w*.39,.09,d*.59,frame);
+      add(x+w*.31,h+.79,z,.073,1.65,.073,0x443d34);
+      for (const y of [.91,1.31,1.56]) add(x+w*.31,h+y,z,.81,.052,.054,0x443d34);
+      for (const face of [0,1]) {
+        const length = face ? d : w;
+        const sign = (face ? x : z)>0 ? -1 : 1;
+        const panel = (u,v,off,a,b,c,tint) => face
+          ? add(x+sign*(w/2+off),v,z+u,c,b,a,tint)
+          : add(x+u,v,z+sign*(d/2+off),a,b,c,tint);
+        const n = Math.max(2,Math.floor(length/2.3));
+        for (let y=h-1.53;y>3.45;y-=2.65) {
+          panel(0,y-.94,.056,length,.132,.168,frame);
+          for (let i=0;i<n;i++) {
+            const u = length*((i+.5)/n-.5);
+            const hot = burning && (i+Math.floor(y))%3!==0;
+            panel(u,y,.036,1.21,1.56,.08,frame);
+            panel(u,y,.083,1.05,1.37,.034,hot?0xd35c23:(i+Math.floor(y)+x)%3===0?0x535454:0x302e2a);
+            if (hot) panel(u,y-.36,.108,.92,.54,.032,0xffb33b);
+            panel(u,y,.123,.065,1.42,.05,frame);
+            panel(u,y-.756,.138,1.39,.093,.32,plaster);
+          }
+        }
+      }
+      if (burning) plume(x,h-.35,z,1.6);
+    }
+    for (const [x, z, w, h, d, burning] of [[-22, -40, 14, 9, 6], [2, -41, 12, 11, 7, true], [22, -46, 16, 14, 8], [44, -40, 14, 9, 8],
+      [60, -26, 8, 12, 12], [62, -2, 8, 9, 10, true], [61, 20, 8, 11, 14], [40, 32, 14, 9, 8], [18, 30, 16, 12, 9], [-40, -10, 10, 9, 14, true],
+      [-42, -32, 12, 13, 8], [-62, 4, 8, 10, 14], [-62, 26, 8, 12, 12], [-30, 42, 14, 8, 8]]) tenement(x, z, w, h, d, burning);
+  });
+
+  // ---- the wreck: forward fuselage pointing north, tail torn away behind it
+  const wreck = (u, v, dir) => {
+    const g = new THREE.Group();
+    g.position.set(p.x(u), 0, p.z(v)); g.rotation.y = dir;
+    scene.add(g);
+    return g;
+  };
+  {
+    const HLEN = 7.7, g = wreck(389.4, 201.5, -1.349);
+    const add = (w, h, d, x, y, z, color) => {
+      const m = new THREE.Mesh(Graphics.bevel(w, h, d, .31), k.mat(color));
+      m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true;
+      g.add(m); return m;
+    };
+    add(7.6, 2.42, 2.8, .2, 1.27, 0, OLIVE);
+    add(1.67, 1.91, 2.32, -3.68, 1.04, 0, OLIVE2);
+    add(1.59, 1.01, 2.38, -3.73, 1.59, 0, 0x222e34);
+    add(.1, 1.12, 2.39, -3.94, 1.56, 0, OLIVE2).rotation.z = -.22;
+    add(4.6,.68,1.6,.4,2.45,0,0x4a523c);
+    add(1.5,1.3,1.3,3.32,2.5,0,OLIVE2);
+    add(.9,.65,.9,-2.6,2.62,0,0x3a4034);
+    const tube = (r,len,x,y,z,color) => {
+      const part = new THREE.Mesh(new THREE.CylinderGeometry(r,r,len,24), k.mat(color));
+      part.position.set(x,y,z);
+      part.receiveShadow = true;
+      g.add(part);
+      return part;
+    };
+    for (const side of [-1,1]) {
+      for (const x of [-2.56,-1.84,.17,.97,1.77,2.57]) {
+        tube(.246,.072,x,1.54,1.39*side,0x252921).rotation.x = Math.PI/2;
+        tube(.191,.074,x,1.54,1.405*side,0x172229).rotation.x = Math.PI/2;
+      }
+      add(1.08,1.57,.07,-.91,1.15,side*1.4,0x313832);
+      add(.86,1.43,.07,-.91,1.15,side*1.41,0x15191c);
+      add(2.83,.64,.51,1.46,.48,side*1.29,OLIVE2);
+      tube(.33,1.6,2.83,2.36,.825*side,0x494c40).rotation.z = Math.PI/2;
+      tube(.256,.13,2,2.36,.825*side,0x191e1e).rotation.z = Math.PI/2;
+      for (const x of [-2.64,2.75]) {
+        tube(.32,.245,x,.31,side*1.226,0x171b1a).rotation.x = Math.PI/2;
+        tube(.147,.251,x,.31,side*1.23,0x525649).rotation.x = Math.PI/2;
+      }
+    }
+    k.trim(g, panel => {
+      for (const side of [-1,1]) {
+        panel(1.46,.96,side*1.405,3.45,.046,.028,0x363c2d);
+        panel(-.91,1.96,side*1.405,1.52,.066,.05,0x282e23);
+        for (let i=0; i<25; i++) panel(-3+i*.263,1.07,side*1.413,.031,.031,.03,0x2c3327);
+        for (let i=0; i<7; i++) panel(3.12+i*.073,1.53,side*1.4,.044,.25,.03,0x242b21);
+      }
+    });
+    for (const [x,y] of [[-2.6,3.1],[3.6,3.35]]) {
+      tube(.16,.52,x,y-.19,0,0x313832);
+      tube(.375,.16,x,y,0,0x272b2d);
+    }
+    for (const [hx, hy] of [[-2.6, 3.1], [3.6, 3.35]])     // drooped rotor blades
+      for (const ang of [0.5, 2.6, 4.7]) {
+        const b = add(5.6, 0.07, 0.42, 0, 0, 0, 0x2e3230);
+        b.position.set(hx + 2.6 * Math.cos(ang), hy, -2.6 * Math.sin(ang));
+        b.rotation.y = ang;
+        b.rotation.z = 0.07;                               // #23k droop
+      }
+    p.turned(p.x(389.4), p.z(201.5), HLEN + .5, 2.95, -1.349, 2.6);
+    p.turned(p.x(389.8), p.z(203.5), 3.2, 3.6, -1.349, 1.1);
+  }
+  {
+    const g = wreck(397.9, 245.5, -1.234), add = (w, h, d, x, y, z, color) => {
+      const m = new THREE.Mesh(Graphics.bevel(w, h, d, .25), k.mat(color));
+      m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; g.add(m); return m;
+    };
+    add(4.8, 2.1, 2.3, 0, 1.05, 0, OLIVE); add(2.6, 1.7, 1, .9, 2.7, 0, OLIVE2); add(.16, 1.8, 2, -2.42, 1, 0, 0x1d211c);
+    for (const a of [.4, 2.5, 4.6]) {
+      const b = add(5.2, .07, .4, .9 + 2.4 * Math.cos(a), 3.62, -2.4 * Math.sin(a), 0x2e3230);
+      b.rotation.y = a; b.rotation.z = .08;
+    }
+    p.turned(p.x(397.9), p.z(245.5), 4.8, 2.3, -1.234, 2.1); p.turned(p.x(398.7), p.z(248.5), 2.6, 1, -1.234, 1.5, 2);
+  }
+  for (const [u, v, r, y] of [[386, 190, 3.2, .02], [392, 208, 4, .024], [391, 224, 2.8, .028], [398, 245, 3.4, .032], [404, 258, 2, .036]]) {
+    const scorch = new THREE.Mesh(new THREE.CircleGeometry(r, 28), k.mat(0x4a4037));
+    scorch.rotation.x = -Math.PI / 2; scorch.position.set(p.x(u), y, p.z(v)); scorch.receiveShadow = true; scene.add(scorch);
+  }
+  plume(p.x(393), 2.6, p.z(222), 1);
+
+
+  // ---- edge of town: walls between the buildings that close the map
+  const edge = (list) => p.fence(list, 3.2, WALL);
+  edge([[367, 108], [302.4, 108], [302.4, 171], [299.4, 171], [299.4, 214]]);
+  edge([[405, 108], [497, 108]]); edge([[550, 119.7], [584, 119.7]]);
+  edge([[651.4, 155.6], [651.4, 175.5], [634, 175.5]]); edge([[634, 213.5], [664, 213.5], [664, 328.5], [625, 328.5]]);
+  edge([[379.4, 344.7], [391, 344.7], [391, 368], [410, 368]]); edge([[300.4, 384], [300.4, 390.5], [326, 390.5]]);
+  edge([[219, 368.5], [214.3, 368.5], [214.3, 299]]); edge([[245.6, 266], [245.6, 246.2], [299.4, 246.2]]);
+  for (const line of [[445.6, 336.7, 454.4, 334.7], [454.4, 334.7, 500.6, 334.7], [500.6, 334.7, 535.6, 337.5],
+    [535.6, 337.5, 595, 337.5], [595, 337.5, 625, 328.5]]) p.slant(...line, 3.2, .35, WALL, true);
+  p.mass(497.1, 104.7, 549.9, 153, 8.4, BLDG); p.mass(583.6, 119, 651.4, 155.6, 7, SHOP); p.mass(608, 175.5, 633.6, 213.5, 6, ARC);
+  p.mass(218.9, 344.2, 256.9, 424, 9, BLDG); p.mass(256.9, 351, 286.9, 370.5, 6, SHOP); p.mass(286.9, 351, 300.4, 384, 6, SHOP);
+  p.mass(326, 344.7, 379.4, 396.7, 8, ARC); p.mass(410, 338, 445.6, 368, 6.5, BLDG);
+  p.slant(410.5, 330.5, 438, 339, 6.5, 1.2, BLDG);
+  p.block(410, 331.5, 425, 338, 6.5, BLDG); p.block(500, 153, 548, 157, .5, YARD);
+
+  // ---- low and yard walls
+  const wall = (a, b, c, d, gaps, h = 2.4, color = YARD) => p.wall(a, b, c, d, h, color, { gaps });
+  const door = v => [v, 1.6], win = (v, w = 1.7) => [v, w, .95, 2.35];
+  wall(353, 163.5, 353, 191.2); wall(353, 198.7, 353, 214.2); wall(335.6, 214.2, 368, 214.2);
+  wall(322.4, 206, 322.4, 214); wall(322.4, 262, 322.4, 269);
+  wall(360.6, 146, 420.6, 146, [], 3); wall(420.6, 146, 420.6, 161.7, [[153.5, 1.7]]); wall(390.6, 162.5, 425, 162.5);
+  wall(459.4, 108, 459.4, 137.5); wall(471.8, 108, 471.8, 161.7, [[141.7, 2.1, 0, 2.4]], 2.7);
+  wall(438.6, 153, 454.9, 153, [], 1.3); wall(438.6, 153, 438.6, 161, [], 1.3);
+  wall(414, 115, 423, 115, [], 2.4);
+  wall(549.9, 149.7, 583.6, 149.7, [[559.4, 2.1, 0, 2.4]], 2.7); wall(608, 155.6, 608, 175.5, [[165.7, 2.4, 0, 2.4]], 2.7);
+  wall(245, 299.2, 268.6, 299.2, [[251.8, 1.9]]); wall(271.9, 306.7, 271.9, 318);
+  wall(440, 311, 466.9, 311); wall(466.9, 298.5, 466.9, 311, [[304.7, 2, 0, 2.4]], 2.7); wall(466.9, 298.5, 499.4, 298.5);
+  p.slant(363.6, 266, 348, 293, 1.2, .3, YARD);
+  // yards behind the east block
+  wall(514.9, 186.7, 534, 186.7); wall(514.9, 186.7, 514.9, 210.8, [door(198)]); wall(514.9, 210.8, 534, 210.8);
+  wall(531.4, 246.7, 569.4, 246.7, [[555.2, 1.9]]);
+  wall(569.4, 210.8, 569.4, 266.7, [[224.6, 1.5]]); wall(578.1, 198, 578.1, 266.7);
+  p.slant(568.1, 189.2, 578.1, 198, 2.4, .2, YARD); wall(569.4, 266.7, 578.1, 266.7);
+
+  // ---- buildings you can enter
+  const lamp = (u, v, y) => {
+    const x = p.x(u), z = p.z(v);
+    k.box(x, y - .16, z, .26, .2, .26, 0xffe0a0, nsf); k.box(x, y - .04, z, .4, .06, .4, 0x4a3c2c, nsf);
+    p.lamps.push([x, y - .2, z]);
+  };
+  k.mat(0xffe0a0).emissive.setHex(0xd9a552);
+  // One storey: [north, south, west, east] openings, roof slab and parapet.
+  const storey = (u1, v1, u2, v2, color, sides, { y = 0, h = H, hole, roof = true, parapet = 0 } = {}) => {
+    const faces = [[u1, v1, u2, v1], [u1, v2, u2, v2], [u1, v1, u1, v2], [u2, v1, u2, v2]];
+    sides.forEach((gaps, i) => { if (gaps) p.wall(...faces[i], h, color, { gaps, y, t: .24 }); });
+    if (!roof) return;
+    const r = [p.x(u1), p.z(v1), p.x(u2), p.z(v2)];
+    p.slab(r[0] - .12, r[1] - .12, r[2] + .12, r[3] + .12, y + h + .02, CEIL, hole, .22);
+    const top = y + h - .19; // underside of the slab, so roofs stay unlit
+    if (!y) { p.rooms.push([...r, top]); p.block(u1, v1, u2, v2, .03, 0xa39478, nsf); }
+    else p.rooms.find(a => a[0] === r[0] && a[1] === r[1])[4] = top;
+    if (parapet) faces.forEach(f => p.wall(...f, parapet, color, { y: y + h + .02, t: .24 }));
+  };
+
+  // Main building: two floors and a roof over the crash site.
+  const mx = p.x(425.6), mz = p.z(161.7), mx2 = p.x(471.9), mz2 = p.z(218.7), F2 = H + .02, F3 = F2 * 2;
+  const up = [mx + 1.75, mz + .12, mx + 4.95, mz + 1.7], up2 = [mx2 - 4.95, mz2 - 1.7, mx2 - 1.75, mz2 - .12];
+  storey(425.6, 161.7, 471.9, 218.7, BLDG, [[door(462)], [door(441), win(460)], [door(180), win(198), win(210)], [door(196), win(178)]], { hole: up });
+  p.stairs(mx + 1.3, mz + .9, '+x', 8, F2 / 8, 1.4, YARD, 0, .45);
+  storey(425.6, 161.7, 471.9, 218.7, BLDG, [[win(440)], [win(438), win(449), win(462)], [win(176), win(190), win(204)], [win(172), win(188), win(204)]],
+    { y: F2, hole: up2, parapet: .95 });
+  p.stairs(mx2 - 1.3, mz2 - .9, '-x', 8, F2 / 8, 1.4, YARD, F2, .45);
+  p.wall(425.6, 192, 471.9, 192, H, BLDG, { gaps: [door(434), door(458)] });
+  p.wall(425.6, 188, 459, 188, H, BLDG, { gaps: [door(447)], y: F2 }); p.wall(459, 188, 459, 203, H, BLDG, { y: F2 });
+  k.box((up[0] + up[2]) / 2 + .1, F2 + .45, up[3] + .06, 3.4, .9, .1, YARD);
+  k.box((up2[0] + up2[2]) / 2 - .1, F3 + .45, up2[1] - .06, 3.4, .9, .1, YARD);
+  k.box(up2[2] + .06, F3 + .45, (up2[1] + up2[3]) / 2, .1, .9, 1.6, YARD);
+  for (const y of [F2, F3]) for (const u of [432, 442, 452, 464]) for (const v of [172, 182, 197, 208]) p.deck([[u, v]], y);
+  for (const [u, v] of [[438, 178], [460, 178], [438, 205], [460, 205]]) { lamp(u, v, H - .1); lamp(u, v, F3 - .1); }
+  k.box(mx + 7.4, F3 + .5, mz + 3, 1.6, 1, 1.4, 0x7f8580); k.box(mx + 2, F3 + .45, mz2 - 3, 1.4, .9, 1.4, 0x7f8580);
+
+  // North shop, reached from the square and from the back yard.
+  storey(367.4, 107, 404.9, 146, SHOP, [[], [door(377), win(392)], [win(126)], [door(134)]], { parapet: .4, h: 3.2 });
+  storey(404.9, 115, 414.2, 143, SHOP, [[], [], null, [door(134)]], { h: 2.6 });
+  lamp(378, 125, 3.1); lamp(395, 125, 3.1); lamp(409.5, 129, 2.5);
+  // Shelled house on the west side: half its roof is gone.
+  storey(299.4, 214.2, 335, 261.7, RUIN, [[door(312)], [door(329)], [win(228), win(250)], [door(226), win(247)]], { roof: false });
+  p.slab(p.x(299.4), p.z(214.2), p.x(318), p.z(232), H + .02, CEIL); p.slab(p.x(322), p.z(240), p.x(335), p.z(261.7), H + .02, CEIL);
+  p.wall(299.4, 238, 318, 238, 2.1, RUIN); p.wall(318, 238, 318, 248, 1.2, RUIN);
+  // West house, its yard hut and the corner store.
+  storey(268.6, 284, 315.6, 306.8, BLDG, [[door(300)], [door(282), win(303)], [win(295)], [door(301)]], { parapet: .4 });
+  storey(268.6, 262, 283.1, 284, BLDG, [[win(276)], null, [door(272)], [door(271)]], { parapet: .4 });
+  p.block(315.6, 278, 323.1, 297.4, 1.1, YARD);
+  lamp(281, 295, H - .1); lamp(303, 295, H - .1); lamp(276, 273, H - .1);
+  storey(211, 266, 245, 299.2, SHOP, [[], [], [], [door(276), win(290)]], { parapet: .4 }); lamp(228, 282, H - .1);
+  storey(350.6, 295, 390.6, 323.7, ARC, [[], [door(380)], [door(309)], [win(315)]], { parapet: .4 }); lamp(361, 310, H - .1); lamp(381, 312, H - .1);
+  // Garage house and the L-shaped block with an upper floor over the street.
+  storey(533.9, 186.7, 568.1, 210.8, BLDG, [[win(551)], [door(545)], [door(203)], []], { parapet: .4 }); lamp(551, 199, H - .1);
+  storey(503.1, 224.7, 531.4, 248, SHOP, [[win(517)], null, [door(238)], [door(232)]], { parapet: .4 }); lamp(517, 237, H - .1);
+  const ex = p.x(531.4), ez = p.z(298), eh = [ex - 1.7, ez - 4.95, ex - .12, ez - 1.75];
+  storey(499.4, 248, 531.4, 298, SHOP, [[[517, 2]], [win(515)], [door(262), win(280)], [door(282)]], { hole: eh });
+  p.stairs(ex - .9, ez - 1.3, '-z', 8, F2 / 8, 1.4, YARD, 0, .45);
+  storey(499.4, 248, 531.4, 298, SHOP, [[win(515)], [win(508)], [win(257), win(270), win(284)], [win(256)]], { y: F2, parapet: .5 });
+  k.box(eh[0] - .06, F2 + .45, (eh[1] + eh[3]) / 2 + .1, .1, .9, 3.4, YARD);
+  p.deck([[506, 256], [517, 256], [527, 256], [506, 268], [517, 268], [506, 281], [517, 281], [506, 292], [517, 292]], F2);
+  for (const y of [H - .1, F3 - .1]) { lamp(512, 262, y); lamp(512, 284, y); }
+  storey(531.4, 271.7, 545.4, 298, SHOP, [[], [], null, [[284, 2]]]);
+  storey(545.4, 266.7, 569.4, 298, SHOP, [[door(552)], [win(557)], null, [door(290)]], { parapet: .3 });
+  lamp(538, 285, H - .1); lamp(557, 283, H - .1);
+
+  // ---- angled arcade: a colonnade along the front of a closed block
+  const yaw = -Math.atan2(300.5 - 281.7, 443.1 - 375.1), ac = Math.cos(yaw), as = Math.sin(yaw);
+  const ax = p.x(406.9), az = p.z(300.1);
+  const aw = (x, z) => [ax + x * ac + z * as, az - x * as + z * ac];
+  p.turnedBox(ax, az, 16.5, 4.6, 4.3, yaw, ARC, 0, .4);
+  for (let i = 0; i < 7; i++) p.turnedBox(...aw(-7.8 + i * 2.6, -5.2), .5, 3, .5, yaw, ARC, 0, 1);
+  p.turnedBox(...aw(0, -3.8), 16.5, .3, 3.5, yaw, ARC, 3, .6);
+  const arcade = new THREE.Group();
+  arcade.position.set(ax, 0, az); arcade.rotation.y = yaw;
+  const span = new THREE.Shape();
+  span.moveTo(-1.05, .7); span.lineTo(-1.05, 0); span.bezierCurveTo(-.7, .85, .7, .85, 1.05, 0); span.lineTo(1.05, .7); span.closePath();
+  const arches = new THREE.InstancedMesh(new THREE.ExtrudeGeometry(span, { depth: .44, bevelEnabled: false, curveSegments: 16 }), k.mat(ARC), 6);
+  for (let i = 0; i < 6; i++) arches.setMatrixAt(i, new THREE.Matrix4().setPosition(-6.5 + i * 2.6, 2.32, -5.42));
+  arches.castShadow = arches.receiveShadow = true;
+  arcade.add(arches);
+  k.trim(arcade, add => {
+    add(0, 3.36, -5.5, 16.7, .14, .3, 0x92754d); add(0, 4.68, 0, 16.8, .2, 4.6, 0x92754d);
+    for (let i = 0; i < 7; i++) { add(-7.8 + i * 2.6, .15, -5.2, .66, .3, .66, 0x907448); add(-7.8 + i * 2.6, 2.3, -5.2, .64, .1, .64, 0x907448); }
+    for (let i = 0; i < 6; i++) {
+      add(-6.5 + i * 2.6, 1.1, -2.17, 1.1, 2.2, .05, i % 2 ? 0x496764 : 0x62432d); add(-6.5 + i * 2.6, 2.28, -2.2, 1.4, .14, .14, 0x907448);
+      add(-6.5 + i * 2.6, 4, -2.17, .9, .7, .05, 0x302e2a);
+    }
+  });
+  scene.add(arcade);
+
+  // ---- street clutter
+  const OCH = 0x8a6a4a, GRY = 0x8a8478, BLU = 0x5d7280;
+  for (const [u, v, a, c] of [[320, 130, -.8, GRY], [365, 240, .45, OCH], [512, 171.7, .75, BLU], [480.6, 208, .05, GRY], [588, 190.5, .7, OCH],
+    [494.4, 316.7, .9, GRY], [592, 245.5, 0, BLU], [478, 269, -.8, OCH], [444.4, 250.5, 1.15, GRY], [253, 318, .35, OCH]]) p.car(p.x(u), p.z(v), a, c);
+  for (const [u, v, a] of [[466.9, 246, .25], [432.4, 273, .1], [481.9, 158.5, 1.35], [573, 169.7, -1.1], [568, 164, -.4], [588.6, 291.7, -1.2],
+    [575, 306.7, -.35], [577.6, 322.5, 0], [555, 326.2, .6], [534.4, 324.2, .25], [318, 336.7, .4]])
+    p.turnedBox(p.x(u), p.z(v), .5, .95, 2.1, -a, 0xa39a88, 0, .45);
+  const stalls = [[449, 229, 0x3e6a4a], [456, 229, 0xb0433a], [300, 318, 0xb0433a], [309, 318, 0x3e6a4a], [548, 180, 0xb0433a], [562, 180, 0x3a5a78]];
+  for (const [u, v, c] of stalls) {
+    k.box(p.x(u), .5, p.z(v), 1.9, 1, .9, 0x8f6a4a);
+    k.trim(scene, add => {
+      add(p.x(u), 2.2, p.z(v), 2.2, .07, 1.6, c);
+      for (const a of [-1, 1]) for (const b of [-.7, .7]) add(p.x(u) + a, 1.1, p.z(v) + b, .07, 2.2, .07, 0x62432d);
+      for (let i = 0; i < 4; i++) add(p.x(u) - .7 + i * .46, 1.1, p.z(v), .36, .2, .6, [0xb87a34, 0x7a8f3e, 0xa8452f, 0xc9a548][i]);
+    });
+  }
+  for (const [u, v, s] of [[338, 153, 1], [309, 178, 1.2], [315, 181, .9], [425, 133, 1.2], [431, 131, 1], [465, 114, 1.1], [573, 131, 1.3], [579, 141, 1.1],
+    [640, 164, 1.3], [646, 170, 1], [263, 256, 1.2], [291, 252, 1], [312, 375, 1.2], [320, 383, 1], [401, 360, 1.2], [396, 352, .9], [538, 218, 1.1],
+    [562, 240, 1.1], [540, 258, 1.2], [574, 250, 1], [523, 195, 1.1], [306, 222, .9], [444, 170, 1], [466, 212, 1], [507, 230, .9],
+    [656, 220, 1.2], [600, 320, 1.1], [620, 220, 1], [308, 252, .8], [386, 116, 1.1], [398, 112, 1], [562, 275, 1.1], [360, 302, 1]]) k.crate(p.x(u), p.z(v), s, CRATE);
+  for (const [u, v] of [[329, 185], [331, 188], [382, 270], [430, 236], [474, 192], [604, 182], [642, 224], [220, 340], [404, 262], [346, 334], [486, 300], [525, 214]]) k.barrel(p.x(u), p.z(v));
+  k.box(p.x(415), .45, p.z(228), 2, .9, 1.4, 0x9a8a70); k.box(p.x(372), .4, p.z(204), 1.6, .8, 1.3, 0x9a8a70);
+  k.sandbags(p.x(610), .5, p.z(300), 3, 1, .8, 0x9a8a62); k.sandbags(p.x(330), .5, p.z(304), 2.6, 1, .8, 0x9a8a62);
+  for (const [u, v, h] of [[611, 227.5, 7], [633.5, 282, 7.6], [618, 303, 6.6], [638, 313, 7.2], [610.6, 260.5, 6.8], [643, 244, 7.4]]) p.palm(p.x(u), p.z(v), h);
+  for (const [u, v] of [[617, 236], [628, 262], [646, 292], [626, 312], [640, 262]]) p.shrub(p.x(u), p.z(v));
+
+  const spawns = {
+    tf: p.points([[221, 334], [233, 311], [262, 334], [284, 328], [260, 285], [289, 270], [308, 370], [313, 350]]),
+    sp: p.points([[652, 226], [656, 262], [640, 232], [650, 304], [626, 321], [602, 222], [655, 285], [597, 270]]),
+  };
+  const bounds = { x: W, z: D };
+  return {
+    name: "CHINOOK'S REST", updateSmoke, bounds, spawns, graph: p.graph(bounds, 2.7, spawns),
+    rooms: p.rooms, lamps: p.lamps, glow: .4,
+    sun: { color: 0xffe2b0, intensity: 1.05, pos: [28, 42, 18] },
+    hemi: { sky: 0xe8d4ac, ground: 0x9a7a50, intensity: .75 },
     windows: k.windows,
   };
 }

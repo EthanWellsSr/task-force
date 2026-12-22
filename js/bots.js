@@ -843,6 +843,16 @@ class Bot {
     return true;
   }
 
+  // Close enough to turn for the next waypoint? Corners may only be cut when
+  // the way ahead is clear, or a doorway turn runs into the frame.
+  _waypointReached(path, idx, dist) {
+    const { points } = this.world.graph, wp = points[path[idx]], next = points[path[idx + 1]];
+    if (dist >= 0.9 || Math.abs(wp.y - this.pos.y) >= 0.5) return false;
+    if (dist < 0.22 || !next) return true;
+    return corridorClear(this.pos.clone().setY(this.pos.y + 1.1), next.clone().setY(next.y + 1.1),
+      this.world.colliders, true);
+  }
+
   _pickNewPath() {
     const g = this.world.graph;
     if (!g.points.length) return;
@@ -1205,7 +1215,7 @@ class Bot {
         const wp = this.world.graph.points[this.combatPath[this.combatPathIdx]];
         const tx = wp.x - this.pos.x, tz = wp.z - this.pos.z;
         const td = Math.sqrt(tx * tx + tz * tz);
-        if (td < 0.9 && Math.abs(wp.y - this.pos.y) < 0.5) this.combatPathIdx++;
+        if (this._waypointReached(this.combatPath, this.combatPathIdx, td)) this.combatPathIdx++;
         else { moveX = tx / td; moveZ = tz / td; }
       } else {
         this.combatPath = null; this.tacticKind = null;
@@ -1264,7 +1274,7 @@ class Bot {
         // reached only when at the waypoint's level too — standing under an
         // upstairs node must not count, and a stair node must not register
         // from halfway up the flight (turning early clips the hole rail)
-        if (d < 0.9 && Math.abs(wp.y - this.pos.y) < 0.5) this.pathIdx++;
+        if (this._waypointReached(this.path, this.pathIdx, d)) this.pathIdx++;
         else {
           moveX = dx / d; moveZ = dz / d;
           wantYaw = Math.atan2(dx, dz);

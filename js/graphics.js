@@ -197,7 +197,7 @@ const Graphics = (() => {
 
   // Bake ceiling lamps into a small overhead map: red holds brightness, green
   // the ceiling height. Light therefore stops at the walls and the roof.
-  function lightRooms(scene, { bounds, rooms, lamps }) {
+  function lightRooms(scene, { bounds, rooms, lamps, glow:strength = 1 }) {
     const size = 1024, reach = 2 * Math.max(bounds.x, bounds.z) + 4, scale = size / reach;
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = size;
@@ -212,13 +212,13 @@ const Graphics = (() => {
       ctx.rect(at(x1), at(z1), at(x2)-at(x1), at(z2)-at(z1));
       ctx.clip();
       ctx.globalCompositeOperation = 'source-over';
-      ctx.fillStyle = `rgb(26,${Math.ceil(top*20)},0)`;
+      ctx.fillStyle = `rgb(${Math.round(26*strength)},${Math.ceil(top*20)},0)`;
       ctx.fillRect(at(x1), at(z1), at(x2)-at(x1), at(z2)-at(z1));
       ctx.globalCompositeOperation = 'lighter';
       for (const [x,y,z] of lamps) {
         const radius = 4.2 + y*.8;
         const glow = ctx.createRadialGradient(at(x),at(z),0,at(x),at(z),radius*scale);
-        for (let i=0;i<=8;i++) glow.addColorStop(i/8,`rgba(${Math.round(150*(1-i/8)**1.7)},0,0,1)`);
+        for (let i=0;i<=8;i++) glow.addColorStop(i/8,`rgba(${Math.round(150*strength*(1-i/8)**1.7)},0,0,1)`);
         ctx.fillStyle = glow;
         ctx.fillRect(at(x-radius),at(z-radius),2*radius*scale,2*radius*scale);
       }
