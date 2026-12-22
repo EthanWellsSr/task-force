@@ -1339,6 +1339,26 @@ const UI = {
     this._sbT = setTimeout(() => el.classList.add('hidden'), 2500);
   },
 
+  // reward feed under the killfeed — a short-lived log of notable plays:
+  // streaks earned/deployed, care packages claimed, revenge kills, first
+  // blood. Tones: 'earn' (gold), 'bad' (red), '' = neutral orange accent.
+  rewardFeed(text, tone = '') {
+    const feed = this.$('rewardFeed');
+    if (!feed) return;
+    const div = document.createElement('div');
+    div.className = 'rf-entry' + (tone ? ' rf-' + tone : '');
+    div.textContent = text;
+    feed.prepend(div); // newest on top, closest to the action
+    while (feed.children.length > 4) feed.removeChild(feed.lastChild);
+    setTimeout(() => { div.style.opacity = '0'; }, 3800);
+    setTimeout(() => { if (div.parentNode) div.parentNode.removeChild(div); }, 4700);
+  },
+
+  clearRewardFeed() {
+    const feed = this.$('rewardFeed');
+    if (feed) feed.innerHTML = '';
+  },
+
   // Special in-game banner the moment a nuke completes the Daring David unlock.
   // Lives in the HUD, so it clears itself when the nuke cinematic hides the HUD.
   showDaringUnlockBanner() {

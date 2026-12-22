@@ -220,6 +220,9 @@ function claimCarePackage(pkg, ent) {
   else if (claimingTeam === ownerTeam) prefix = claimedByPlayer ? 'PACKAGE SECURED: ' : 'TEAMMATE SECURED PACKAGE: ';
   else prefix = 'ENEMY STOLE PACKAGE: ';
   UI.showStreakBanner(prefix + reward.name);
+  // the feed keeps the history after the banner fades — a stolen package
+  // reads red, everything else neutral
+  UI.rewardFeed(prefix + reward.name, prefix === 'ENEMY STOLE PACKAGE: ' ? 'bad' : '');
   G.scene.remove(pkg.heli);
   G.scene.remove(pkg.crate);
   _carePackages.splice(_carePackages.indexOf(pkg), 1);
@@ -448,6 +451,7 @@ function bankKillstreak(ks, announce = true) {
   player._streakSel = player._bankedStreaks.length - 1; // select the newest
   if (announce) {
     UI.showStreakBanner(ks.name + ' READY — PRESS [' + UI.bindLabel('deployStreak') + ']');
+    UI.rewardFeed(ks.name + ' EARNED', 'earn');
     AudioSys.streakReady();
   }
   refreshStreakTag();
@@ -483,5 +487,6 @@ function deployKillstreak() {
   if (player._streakSel >= b.length) player._streakSel = 0;
   const msg = ks.deploy();
   UI.showStreakBanner(typeof msg === 'string' ? msg : ks.name + ' ONLINE');
+  UI.rewardFeed(typeof msg === 'string' ? msg : ks.name + ' ONLINE');
   refreshStreakTag();
 }

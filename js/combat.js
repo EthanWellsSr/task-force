@@ -30,6 +30,17 @@ function addWeaponCategoryXpForKill(weaponName, headshot) {
 function registerKill(killer, victim, weaponName, headshot) {
   const xpBefore = Profile.MatchXP.total;
   if (killer && killer.team !== victim.team) {
+    // first blood — the match's first enemy kill gets its own callout, gold
+    // if you took it and red if it cost you. Reset every match in matchflow.
+    if (!G.firstBloodKiller) {
+      G.firstBloodKiller = killer;
+      if (killer.isPlayer) {
+        UI.showKillMsg('FIRST BLOOD!', true);
+        UI.rewardFeed('FIRST BLOOD — YOU', 'earn');
+      } else if (victim.isPlayer) {
+        UI.rewardFeed('FIRST BLOOD — LOST TO ' + killer.name, 'bad');
+      }
+    }
     // #16d: everyone who damaged the victim this engagement (within the
     // window) other than the killer gets an assist; the player gets a ping
     if (victim.recentDamagers) {
@@ -80,6 +91,9 @@ function registerKill(killer, victim, weaponName, headshot) {
       const streakLabels = [null, null, 'DOUBLE KILL!', 'TRIPLE KILL!', 'MULTI KILL!', 'RAMPAGE!', 'UNSTOPPABLE!'];
       const streakMsg = streakLabels[Math.min(killer._killStreakCount, streakLabels.length - 1)];
       const hsTag = headshot ? 'HEADSHOT! ' : '';
+      // revenge ledger: _hasKilledMe is set on whoever kills the player (in
+      // damagePlayer below), so killing that enemy later reads as a revenge
+      const revenge = !!victim._hasKilledMe;
       // killstreak rewards: kills-since-death (not the 4 s multi-kill
       // window above) hitting a threshold banks that reward for manual
       // deploy — announced on its own banner, not in the kill message.
@@ -100,8 +114,11 @@ function registerKill(killer, victim, weaponName, headshot) {
           if (!killer._bankedStreaks.some(b => b.id === id)) earnKillstreak(ks);
         }
       }
+      if (revenge) UI.rewardFeed('REVENGE — ' + victim.name, 'earn');
       if (streakMsg) {
-        UI.showKillMsg(hsTag + streakMsg, true);
+        UI.showKillMsg(hsTag + streakMsg + (revenge ? ' — REVENGE' : ''), true);
+      } else if (revenge) {
+        UI.showKillMsg((hsTag || '') + 'REVENGE!', true);
       } else {
         UI.showKillMsg(hsTag + 'YOU KILLED ' + victim.name, false);
       }
@@ -152,6 +169,7 @@ function damagePlayer(dmg, attacker, weaponName, headshot, bypassProtect, shot) 
     player._streakAwarded.clear(); // P60: a fresh life can earn everything again
     Profile.onDeath();           // P5: immediate lifetime stat
     if (attacker) attacker.kills++;
+    if (attacker) attacker._hasKilledMe = true; // revenge ledger — see registerKill
     registerKill(attacker, player, weaponName, headshot);
     // that kill may have ended the match (or started the Tsar Taverns
     // end-of-match nuke) — don't clobber the state with 'dead'

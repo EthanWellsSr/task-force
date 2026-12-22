@@ -159,6 +159,9 @@ function startMatch(mapId, modeId = 'tdm') {
   UI.updateModeLabels(G.mode, UI.settings.scoreLimit);
   UI.updateScores(G.mode, G.scores, G.timeLeft, G.combatants);
   document.getElementById('killfeed').innerHTML = '';
+  UI.clearRewardFeed();
+  G.firstBloodKiller = null;
+  player._hasKilledMe = false; // revenge ledger is fresh every match
 
   G.state = 'spawn';
   player.respawnT = 0;

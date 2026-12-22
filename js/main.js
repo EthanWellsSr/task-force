@@ -108,6 +108,7 @@ const G = {
   scores: { tf: 0, sp: 0 },
   timeLeft: 600, time: 0,
   uavUntil: 0,
+  firstBloodKiller: null, // first enemy kill of the match; reset in match setup
   // P61: counter-UAV comms jam. jamTeam = the team the jam LANDED ON
   // ('*' in FFA = everyone but the deployer, resolved via jamFrom since
   // FFA teams are per-combatant). Read through commsJammed(ent).

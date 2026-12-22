@@ -138,7 +138,7 @@ kbd {
 }
 
 /* Replays drop the live HUD so stale health and ammo don't read as yours. */
-#hud.replay > :is(#vitals,#ammoBox,#streaks,#minimap,#crosshair,#reloadHint,#objText,#targetName,#xpPop,#killMsg,#dmgIndicator,#vignette,#streakBanner,#scorebar,#killfeed,#scopeOverlay) { display:none; }
+#hud.replay > :is(#vitals,#ammoBox,#streaks,#minimap,#crosshair,#reloadHint,#objText,#targetName,#xpPop,#killMsg,#dmgIndicator,#vignette,#streakBanner,#scorebar,#killfeed,#rewardFeed,#scopeOverlay) { display:none; }
 #hud.replay::before, #hud.replay::after { content:""; position:absolute; left:0; right:0; height:11vh; background:#05080b; }
 #hud.replay::before { top:0; }
 #hud.replay::after { bottom:0; }
@@ -457,6 +457,14 @@ label { display:block; font-size:10px; letter-spacing:2px; color:#b7c1c9; margin
 .kf-entry .kf-ffa { color:#ff863d; font-weight:700; }
 .kf-entry .kf-weap { color:#d8e0e6; font-size:10px; }
 .kf-entry .kf-hs { color:#ff863d; }
+/* reward feed — short-lived callout log under the killfeed (streaks, packages, revenge) */
+#rewardFeed { position:absolute; top:160px; right:16px; width:max-content; max-width:34vw; text-align:right; }
+.rf-entry {
+  font-size:11px; margin-bottom:4px; padding:4px 8px; background:rgba(7,14,22,.8);
+  letter-spacing:.5px; color:#d8e0e6; transition:opacity .5s; box-shadow:inset 3px 0 #ffaf72;
+}
+.rf-entry.rf-earn { color:#ffe08a; background:#2b2412e6; box-shadow:inset 3px 0 #f0c04a; }
+.rf-entry.rf-bad { color:#ffb3a5; background:#2b1212e6; box-shadow:inset 3px 0 #ff735e; }
 #minimap {
   position:absolute; top:14px; left:16px; border:1px solid rgba(255,255,255,.2);
   background:rgba(10,12,8,.7);
@@ -553,6 +561,7 @@ label { display:block; font-size:10px; letter-spacing:2px; color:#b7c1c9; margin
   #killfeed { top:85px; max-width:42vw; }
   #minimap { width:20vw; height:20vw; }
   #streaks { top:calc(20vw + 20px); width:max(20vw,96px); }
+  #rewardFeed { top:238px; max-width:42vw; }
 }
 @media(max-width:540px) {
   #scorebar, #objText { left:63%; }
@@ -775,5 +784,5 @@ label { display:block; font-size:10px; letter-spacing:2px; color:#b7c1c9; margin
   .panel-buttons .menu-btn, .spawn-actions .menu-btn { padding:12px 10px; font-size:11px; letter-spacing:.5px; }
 }
 .sb-panel.narrow { width:min(720px,94vw); }
-#hud > :is(#minimap,#streaks,#vitals,#ammoBox,#killfeed,#scorebar,#objText,#streakBanner,#killMsg,#reloadHint) { zoom:var(--hud,1); }
+#hud > :is(#minimap,#streaks,#vitals,#ammoBox,#killfeed,#rewardFeed,#scorebar,#objText,#streakBanner,#killMsg,#reloadHint) { zoom:var(--hud,1); }
 .class-editor #gearKit .weapon-list { max-height:none; }

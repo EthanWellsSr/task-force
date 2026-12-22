@@ -4,8 +4,6 @@ Scope rules I'm using: single-file or tight edits to existing modules, testable 
 opening index.html or running checks/*.cjs, no new toolchains or assets beyond what's
 in the repo. Easiest first:
 
-3. Killstreak / score rewards feed. Small addition to aftermath + ui: on-screen callouts for
-   streaks and objective plays. Mostly UI strings and timers; low blast radius.
 4. Settings persistence. Save sensitivity, FOV, volume to localStorage in js/profile.js and
    restore them at boot with a reset-to-defaults control.
 5. Offline hardening check. Audit offline.cjs coverage: make sure the game boots fully from
@@ -27,6 +25,9 @@ in the repo. Easiest first:
 12. Endgame timer warning. When a time-limited match drops under 60s remaining, pulse the
     HUD timer and fire an audio sting; verify the trigger fires once per match in
     ui.js/matchflow.js wiring.
+13. Teammate loss ping. When a teammate dies (TDM), mark the killer's last-known position on
+    the minimap and drop one line into the reward feed ("COOKED down by <name>"); verify it
+    clears at match reset and never fires in FFA/Gun Game.
 
 Notes on my odds: items 3, 4, 7 are solid fits for me — mostly reading code,
 small targeted edits, verifiable in place. Items 2, 6, 8, 9 need more taste but are doable.
