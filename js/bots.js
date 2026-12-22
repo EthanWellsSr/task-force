@@ -489,9 +489,29 @@ function buildSoldierMesh(team, name, showTag, weaponRef = null) {
       pad(.107,.046,.107,webbing,0,-.25,0);
     },c.uniform);
     const hand = soldierSection('glove/'+side,(pad,oval) => {
-      oval(.092,.11,.108,rubber,0,0,0);
-      for (let i=0;i<4;i++) pad(.059,.022,.049,0x343533,-side*.019,.031-i*.021,.036);
-      oval(.039,.063,.055,webbing,side*.029,.032,-.01);
+      const palm=0x343533, guard=0x464941;
+      oval(.088,.089,.096,rubber,0,-.004,-.017);
+      if (side<0) {
+        // Support palm cups the fore-end, with four fingers along the barrel.
+        oval(.087,.059,.114,palm,.022,-.01,.01);
+        oval(.038,.083,.056,guard,.003,.035,-.018,-.38);
+        for (let i=0;i<4;i++) {
+          const z=.046-i*.024, reach=[.065,.074,.069,.054][i];
+          oval(reach+.023,.031,.027,palm,.031+reach/2,-.008,z);
+          oval(.03,.054,.026,rubber,.026+reach,.011,z,0,-.26);
+          oval(.029,.026,.025,guard,.015,-.026,z);
+        }
+      } else {
+        // Stagger knuckles and curl fingertips back around the pistol grip.
+        oval(.054,.099,.084,palm,.015,0,.009);
+        oval(.034,.041,.084,guard,-.047,.027,.009,-.36);
+        for(let i=0;i<4;i++) {
+          const y=.032-i*.022, z=[.048,.046,.042,.035][i];
+          oval(.035,.029,.047,guard,.016,y,z-.018);
+          oval(.072,.026,.032,palm,-.012,y,z);
+          oval(.026,.023,.038,rubber,-.041,y,z-.011,0,0,.41);
+        }
+      }
     });
     body.add(upper,lower,hand);
     return {upper,lower,hand,side};
