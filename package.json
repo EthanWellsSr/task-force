@@ -1,0 +1,23 @@
+{
+  "name": "task-force",
+  "version": "1.0.0",
+  "description": "A fast, close-quarters browser FPS with bots. No install, no build step.",
+  "main": "index.js",
+  "scripts": {
+    "test": "node checks/arenas.cjs && CHROME_EXECUTABLE=${CHROME_EXECUTABLE:-google-chrome-stable} PLAYWRIGHT_REQUIRE=playwright-core node checks/offline.cjs && CHROME_EXECUTABLE=${CHROME_EXECUTABLE:-google-chrome-stable} PLAYWRIGHT_REQUIRE=playwright-core node checks/cinematics.cjs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/EthanWellsSr/task-force.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/EthanWellsSr/task-force/issues"
+  },
+  "homepage": "https://github.com/EthanWellsSr/task-force#readme",
+  "devDependencies": {
+    "playwright-core": "^1.66.1"
+  }
+}
