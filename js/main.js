@@ -567,6 +567,29 @@ function finishGrain(molded) {
   return texture;
 }
 
+// Longitudinal figure and fine pores in the clear-coated wood furniture.
+function stockGrain() {
+  if (weaponGrain.has('wood')) return weaponGrain.get('wood');
+  const data=new Uint8Array(256*256*4);
+  for(let v=0;v<256;v++) for(let u=0;u<256;u++) {
+    const i=(v*256+u)*4;
+    const arc=Math.sin(u*.018+v*.027)*3.7+Math.cos(u*.037-v*.015)*1.8;
+    const ring=v+arc+.58*Math.sin(u*.066+v*.091);
+    const pore=Math.sin(u*4.18+v*12.3)*Math.cos(u*.098-v*4.7);
+    const value=201+20*Math.sin(ring*.31)+15*Math.sin(ring*1.6)+17*pore
+      -41*Math.pow(.5+.5*Math.cos(ring*.89),8);
+    data[i]=Math.min(255,value+9); data[i+1]=value; data[i+2]=value-7; data[i+3]=255;
+  }
+  const texture=new THREE.DataTexture(data,256,256,THREE.RGBAFormat);
+  texture.generateMipmaps=true;
+  texture.minFilter=THREE.LinearMipmapLinearFilter;
+  texture.magFilter=THREE.LinearFilter;
+  texture.anisotropy=4;
+  texture.needsUpdate=true;
+  weaponGrain.set('wood',texture);
+  return texture;
+}
+
 // Shared blotch overlay for pattern camos — white base so the Lambert
 // color shows through, gray ellipses darken into camo splotches. Box UVs
 // stretch it per face, so splotch scale varies per part like real wraps.
@@ -1229,6 +1252,19 @@ function buildViewModel(w, switching = false) {
   const part = (wd, h, d, c, x, y, z, molded = false) => {
     const geometry = Graphics.bevel(wd,h,d);
     const material = mat(c,molded);
+    if (!camoOn && (c===wood || c===0x7d351f || c===0x562416)) {
+      const {position,normal,uv}=geometry.attributes;
+      // Run the grain along the stock or down the grip, including bevels.
+      for(let i=0;i<position.count;i++) {
+        const a=position.getX(i)/wd, b=position.getY(i)/h, f=position.getZ(i)/d;
+        const face=Math.abs(normal.getX(i))>.5;
+        uv.setXY(i,.5+(d>h?f:b),.5+(face?(d>h?b:f):a));
+      }
+      material.map=stockGrain();
+      material.color.multiplyScalar(1.13);
+      material.specular.setHex(0x2e211a);
+      material.shininess=28;
+    }
     // Rubbed edges catch light on blued and parkerized parts. Use the
     // bevel normals so broad faces retain their original finish and camo.
     const red=c>>16, blue=c&255;
