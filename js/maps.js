@@ -1617,9 +1617,35 @@ function buildDerrickDunes(scene, colliders) {
   // ---- Generators: machinery blocks west of the tower splitting the
   // mid into north and south halves; pipes bridge the 0.6 m slots between
   // blocks (already too narrow to walk) so the split reads as one plant
-  k.box(0.5, 1.1, -7.5, 2.4, 2.2, 3.2, MACHINE);
-  k.box(-0.5, 0.95, -11, 2.0, 1.9, 2.6, MACHINE);
-  k.box(1.5, 1.0, -14, 1.8, 2.0, 2.2, MACHINE);
+  const generators = [[.5,-7.5,2.4,2.2,3.2],[-.5,-11,2,1.9,2.6],[1.5,-14,1.8,2,2.2]];
+  for (const [x,z,w,h,d] of generators) k.box(x,h/2,z,w,h,d,MACHINE);
+  k.trim(scene, add => {
+    const dark=0x272b28, rim=0x464942, slat=0x737566, gold=0xc18a37;
+    for (const [x,z,w,h,d] of generators) {
+      add(x,.1,z,w+.06,.2,d+.06,dark);
+      add(x,h-.05,z,w+.07,.1,d+.07,rim);
+      for (const side of [-1,1]) {
+        const face=(y,dz,height,length,color,offset=.015)=>
+          add(x+side*(w/2+offset),y,z+dz,.035,height,length,color);
+        for (const end of [-1,1]) face(h/2,end*(d/2-.04),h,.09,rim);
+        face(h*.52,-d*.2,h*.65,d*.47,dark);
+        for (let n=0;n<13;n++) face(h*(.23+.048*n),-d*.2,.04,d*.46,slat,.04);
+        face(h*.52,d*.235,h*.74,d*.34,dark);
+        face(h*.52,d*.235,h*.72,d*.326,slat,.026);
+        face(h*.52,d*.12,.23,.057,dark,.05);
+        face(h*.72,d*.235,.31,.45,rim,.05);
+        face(h*.74,d*.235,.123,.33,dark,.07);
+        for (let n=0;n<3;n++) face(h*.67,d*.235+(n-1)*.103,.04,.055,
+          [0xaf4830,0x96bd82,gold][n],.07);
+        const end=z+side*d/2;
+        add(x,h*.51,end,w*.8,h*.67,.045,dark);
+        for (let n=0;n<14;n++)
+          add(x,h*(.21+.046*n),end+side*.034,w*.77,.052,.06,rim);
+        add(x,h-.17,end,w-.09,.085,.036,gold);
+        for (const sign of [-1,1]) add(x+sign*w*.35,h,z+side*d*.36,.22,.018,.09,dark);
+      }
+    }
+  });
   for (const [gx, gz, gy] of [[0, -9.4, 0.55], [0, -9.4, 1.15], [0.55, -12.6, 0.55], [0.55, -12.6, 1.15]]) {
     const gp = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 2.2, 10), k.mat(PIPE));
     gp.rotation.x = Math.PI / 2; gp.position.set(gx, gy, gz);
