@@ -4773,7 +4773,10 @@ function throwKnife() {
 function dropAxePickup(at, kind) {
   const mesh = kind === 'knife' ? buildKnifeMesh() : buildTomahawkMesh();
   mesh.position.copy(at);
-  mesh.rotation.set(Math.PI * 0.5, Math.random() * Math.PI, 0); // lie flat, random spin
+  // Thickness runs along local X. Lay the broad face down before spinning
+  // around world up so the blade and handle stay above the ground.
+  mesh.rotation.set(0,Math.random()*Math.PI,Math.PI/2,'YXZ');
+  mesh.position.y += kind==='knife' ? .026 : .022;
   G.scene.add(mesh);
   _axePickups.push({ mesh, pos: at.clone(), kind });
 }
@@ -4807,7 +4810,7 @@ function updateTomahawks(dt) {
         AudioSys.hit(false);
         _axeRay.at(hitDist, _axeHitPt);
         _axeHitPt.y = Math.max(0, _axeHitPt.y);
-        G.scene.remove(t.mesh);
+        G.scene.remove(t.mesh); releaseSceneObjects(t.mesh);
         _tomahawks.splice(i, 1);
         dropAxePickup(_axeHitPt, t.kind); // drops where it struck (retrieve on foot)
         continue;
@@ -4840,7 +4843,7 @@ function updateTomahawks(dt) {
     t.mesh.rotation.x += t.spin * dt; // end-over-end tumble
     if (stuck) {
       AudioSys.grenadeBounce(Math.hypot(p.x - player.pos.x, p.z - player.pos.z), audioPan(p));
-      G.scene.remove(t.mesh);
+      G.scene.remove(t.mesh); releaseSceneObjects(t.mesh);
       _tomahawks.splice(i, 1);
       dropAxePickup(p, t.kind);
     }
@@ -4863,7 +4866,7 @@ function updateTomahawks(dt) {
         if (!slot || slot.mag >= 1) continue;
         slot.mag = 1; // back in hand
       }
-      G.scene.remove(pk.mesh);
+      G.scene.remove(pk.mesh); releaseSceneObjects(pk.mesh);
       _axePickups.splice(i, 1);
       AudioSys.reload();
       break;
