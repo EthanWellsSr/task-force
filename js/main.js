@@ -3730,6 +3730,10 @@ function nukeImpact(x, z) {
   c.surface.position.x=x;
   c.surface.position.z=z;
   c.diorama.add(c.surface);
+  const structures=G.map.structures.slice();
+  if (c.diorama.name.endsWith('-district')) structures.push(c.diorama);
+  c.restoreStructures=Aftermath.collapse(structures,cloud.group,
+    c.surface.material.uniforms.front,c.cloudHeight);
   for (let i = 0; i < 12; i++) { // burning ground around the zero point
     const a = Math.random() * Math.PI * 2, r = 2 + Math.random() * c.B * 0.45;
     _burnAt.set(x + Math.sin(a) * r, 0.6, z + Math.cos(a) * r);
@@ -3873,6 +3877,7 @@ function updateNukeCine(dt) {
       G.scene.fog.far = c.fogFar;
       G.camera.far = c.camFarPlane;
       G.camera.updateProjectionMatrix();
+      c.restoreStructures();
       for (const child of c.hiddenDioramaObjects) child.visible = true;
       if (c.diorama) {
         G.scene.remove(c.diorama);
@@ -5403,6 +5408,7 @@ function releaseSceneObjects(root) {
 
 function releaseArena() {
   if (!G.scene) return;
+  _cine?.restoreStructures?.();
   G.scene.remove(G.camera);
   G.map?.glassProbe?.dispose();
   G.map?.roomLight?.dispose();
@@ -5430,6 +5436,7 @@ function startMatch(mapId, modeId = 'tdm') {
   Graphics.batchScenery(G.scene, Math.max(G.map.bounds.x, G.map.bounds.z) > 30 ? 26 : 12);
   if (G.map.rooms) G.map.roomLight = Graphics.lightRooms(G.scene, G.map);
   Graphics.shadeFootings(G.scene);
+  G.map.structures = G.scene.children.slice();
   const sun = new THREE.DirectionalLight(G.map.sun.color, G.map.sun.intensity * .78);
   sun.shadow.normalBias = .028;
   sun.shadow.bias = -.00012;
