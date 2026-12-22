@@ -1609,6 +1609,17 @@ const UI = {
       const [left, right] = mode.teams;
       this.$('endScore').textContent = `${mode.teamLabels?.[left] || left}  ${scores[left] || 0}  —  ${scores[right] || 0}  ${mode.teamLabels?.[right] || right}`;
     }
+    // #17: recent form strip — the last five committed matches, newest first
+    const formEl = this.$('endForm');
+    formEl.replaceChildren();
+    for (const e of Profile.load().recentForm || []) {
+      const row = document.createElement('div');
+      row.className = 'rf-row rf-' + e.outcome;
+      row.textContent = (e.outcome === 'win' ? 'WIN' : e.outcome === 'loss' ? 'LOSS' : 'DRAW')
+        + ' · ' + (MAP_NAMES[e.map] || e.map) + ' / ' + ((MODES[e.mode] || {}).name || e.mode)
+        + ' · ' + (+e.kd || 0).toFixed(2) + ' K/D';
+      formEl.append(row);
+    }
     const cells = [['Place', '#' + place], ['Kills', me.kills], ['Deaths', me.deaths], ['Assists', me.assists || 0],
       ['K/D', (me.kills / Math.max(1, me.deaths)).toFixed(2)], ['Headshots', commit ? commit.stats.headshots : 0], ['Accuracy', this.accPct(me)],
       ['Damage Dealt', (me.dmgDealt || 0).toLocaleString()], ['Damage Taken', (me.dmgTaken || 0).toLocaleString()]];

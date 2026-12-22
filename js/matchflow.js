@@ -309,7 +309,10 @@ function finishMatch(win) {
   G.state = 'end';
   // P6: commit match XP to the profile exactly once per real match end.
   // win: true/false/null (draw). Result object held for the P7 end screen.
-  G.lastCommit = Profile.commitMatch(win === true ? 'win' : win === false ? 'loss' : 'draw');
+  const outcome = win === true ? 'win' : win === false ? 'loss' : 'draw';
+  G.lastCommit = Profile.commitMatch(outcome);
+  // #17: recent form — one entry per committed match end, newest first
+  Profile.recordMatchResult({ map: G.mapId, mode: G.modeId, outcome, kd: player.kills / Math.max(1, player.deaths) });
   document.exitPointerLock && document.exitPointerLock();
   AudioSys.matchEnd(win !== false);
   UI.showEnd(G.mode, win, G.scores, G.combatants, G.lastCommit, _daringUnlockedThisMatch);

@@ -73,6 +73,8 @@ const Profile = {
       // Maps on which a Tactical Nuke was earned at Veteran enemy difficulty
       // (mapId -> true). Gates the Daring David reward class.
       nukeMapsVeteran: {},
+      // #17: the last five match results, newest first — { map, mode, outcome, kd }
+      recentForm: [],
       stats: this.defaultStats(),
     };
   },
@@ -119,6 +121,20 @@ const Profile = {
     if (raw.nukeMapsVeteran && typeof raw.nukeMapsVeteran === 'object') {
       for (const k in raw.nukeMapsVeteran) {
         if (typeof k === 'string' && k.length <= 40 && raw.nukeMapsVeteran[k]) p.nukeMapsVeteran[k] = true;
+      }
+    }
+    // #17: recent form — keep at most five valid entries, newest first
+    if (Array.isArray(raw.recentForm)) {
+      for (const e of raw.recentForm) {
+        if (p.recentForm.length >= 5) break;
+        if (!e || typeof e !== 'object') continue;
+        if (typeof e.map !== 'string' || e.map.length > 40) continue;
+        if (typeof e.mode !== 'string' || e.mode.length > 40) continue;
+        p.recentForm.push({
+          map: e.map, mode: e.mode,
+          outcome: e.outcome === 'win' || e.outcome === 'loss' ? e.outcome : 'draw',
+          kd: typeof e.kd === 'number' && isFinite(e.kd) ? e.kd : 0,
+        });
       }
     }
     const s = raw.stats;
@@ -462,6 +478,23 @@ const Profile = {
       totalXp: p.xp,
       progress: this.progressToNext(p.xp),
     };
+  },
+
+  // ---------- #17 recent match form ----------
+
+  // One entry per committed match end, newest first, capped at five (normalize
+  // also caps on load, so hand-edited saves can't bloat it). kd is the
+  // player's kills / max(1, deaths) for that match.
+  recordMatchResult({ map, mode, outcome, kd }) {
+    const p = this.load();
+    if (!Array.isArray(p.recentForm)) p.recentForm = [];
+    p.recentForm.unshift({
+      map: String(map), mode: String(mode),
+      outcome: outcome === 'win' || outcome === 'loss' ? outcome : 'draw',
+      kd: Number(kd) || 0,
+    });
+    if (p.recentForm.length > 5) p.recentForm.length = 5;
+    this.save(p);
   },
 
   // ---------- Daring David reward gate ----------

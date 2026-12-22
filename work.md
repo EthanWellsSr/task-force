@@ -4,9 +4,6 @@ Scope rules I'm using: single-file or tight edits to existing modules, testable 
 opening index.html or running checks/*.cjs, no new toolchains or assets beyond what's
 in the repo. Easiest first:
 
-17. Recent match form. Store each finished match's result (map, mode, outcome, K/D) in
-   Profile via localStorage and render a compact RECENT FORM strip on the end screen;
-   cap it at five entries. Verify entries persist across rematches and a full reload.
 18. Scoreboard column sorting. Clicking the K/D/A/K-D/DMG headers re-ranks the live
    scoreboard by that column (desc, name tie-break); keep the choice for the match and
    reset it at match start. Verify with a Playwright click sequence against #sbBoards.
@@ -44,6 +41,10 @@ in the repo. Easiest first:
     rule) and once the 3 s lapse; wire player.spawnProtectT into the ui.js HUD update and
     verify in a Playwright run that the element appears on deploy, hides on first shot, and
     is gone again after a timed run with no shots.
+27. Scorebar score pulse. When either team scores, flash that side's scorebar segment
+    (brief brightness/scale pulse); reduced motion keeps only the color flash. Verify
+    with Playwright by awarding points and watching the matching segment's style change
+    on #scorebar without touching the other side.
 
 Notes on my odds: items 3, 4, 7 are solid fits for me — mostly reading code,
 small targeted edits, verifiable in place. Items 2, 6, 8, 9 need more taste but are doable.
