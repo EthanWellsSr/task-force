@@ -1129,7 +1129,7 @@ function buildChinooksRest(scene, colliders) {
 
   // ---- street clutter
   const OCH = 0x8a6a4a, GRY = 0x8a8478, BLU = 0x5d7280;
-  for (const [u, v, a, c] of [[320, 130, -.8, GRY], [365, 240, .45, OCH], [512, 171.7, .75, BLU], [480.6, 208, .05, GRY], [588, 190.5, .7, OCH],
+  for (const [u, v, a, c] of [[320, 130, -.8, GRY], [365, 240, .45, OCH], [512, 171.7, .75, BLU], [483, 208, .05, GRY], [588, 190.5, .7, OCH],
     [494.4, 316.7, .9, GRY], [592, 245.5, 0, BLU], [478, 269, -.8, OCH], [444.4, 250.5, 1.15, GRY], [253, 318, .35, OCH]]) p.car(p.x(u), p.z(v), a, c);
   for (const [u, v, a] of [[466.9, 246, .25], [432.4, 273, .1], [481.9, 158.5, 1.35], [573, 169.7, -1.1], [568, 164, -.4], [588.6, 291.7, -1.2],
     [575, 306.7, -.35], [577.6, 322.5, 0], [555, 326.2, .6], [534.4, 324.2, .25], [318, 336.7, .4]])
@@ -1326,7 +1326,7 @@ function buildDerrickDunes(scene, colliders) {
 
   // ---- pipes
   const PY = 3.6;
-  pipe([[p.x(368.5), PY, p.z(177)], [p.x(368.5), PY, p.z(281)], [p.x(353.3), PY, p.z(308)], [p.x(353.3), PY, p.z(420)]], 1.3);
+  pipe([[p.x(368.5), PY, p.z(177)], [p.x(368.5), PY, p.z(281)], [p.x(353.3), PY, p.z(308)], [p.x(353.3), PY, p.z(560)]], 1.3);
   k.blocker(p.x(368.5), PY, p.z(229), 2.3, 2.5, 104 * .24); k.blocker(p.x(353.3), PY, p.z(341), 2.3, 2.5, 66 * .24);
   p.turned(p.x(360.9), p.z(294.5), 2.3, 7.8, -Math.atan2(15.2, 27), 2.5, PY - 1.25);
   const mouth = new THREE.Mesh(new THREE.CircleGeometry(1.12, 28), k.mat(0x17140f));

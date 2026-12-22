@@ -734,6 +734,19 @@ function _climbable(pa, pb, colliders) {
   const ground = hit ? hit.point.y : 0;
   return ground >= (hiY + loY) / 2 - 0.6;
 }
+// Stricter form: the ground must rise with the link all the way along, so
+// the flank of a staircase never counts as a way up it.
+function _slopeBetween(pa, pb, colliders) {
+  const hiY = Math.max(pa.y, pb.y);
+  for (const t of [.25, .5, .75]) {
+    _cbMid.lerpVectors(pa, pb, t);
+    const want = _cbMid.y;
+    _cbMid.y = hiY + 0.3;
+    const hit = rayWorld(_cbMid, _cbDown, hiY + 1.3, colliders);
+    if ((hit ? hit.point.y : 0) < want - 0.55) return false;
+  }
+  return true;
+}
 function buildNavGraph(seeds, colliders, square = false) {
   const pts = [];
   const testMin = new THREE.Vector3(), testMax = new THREE.Vector3();
@@ -759,7 +772,7 @@ function buildNavGraph(seeds, colliders, square = false) {
       b.copy(pts[j]); b.y += 1.1;
       if (!corridorClear(a, b, colliders, square)) continue;
       const dy = pts[j].y - pts[i].y;
-      if (Math.abs(dy) <= 0.55 || _climbable(pts[i], pts[j], colliders)) {
+      if (Math.abs(dy) <= 0.55 || (square ? _slopeBetween : _climbable)(pts[i], pts[j], colliders)) {
         edges[i].push(j); edges[j].push(i);
       } else if (dy > 0) {
         edges[j].push(i);              // j higher: drop-only, j -> i
