@@ -6682,7 +6682,9 @@ function updatePlayer(dt) {
     }
   }
   if (player.fireCooldown > 0) player.fireCooldown -= dt;
-  player.bloom = Math.max(0, player.bloom - dt * 0.09);
+  // Recover half the remaining spread every 90 ms, independent of frame rate.
+  player.bloom *= Math.pow(.5, dt / .09);
+  if (player.bloom < .00001) player.bloom = 0;
   if (player.reloadT > 0) {
     player.reloadT -= dt;
     if (player.reloadT <= 0) {
@@ -6794,8 +6796,9 @@ function firePlayerShot(w) {
   }
   vmKick = Math.min(1, vmKick + (isCrossbow ? 0.3 : 0.6));
 
-  // recoil
-  player.pitch += def.recoil * (0.8 + Math.random() * 0.4);
+  // Resolve this round with the spread shown before the trigger pull.
+  const spread = currentSpread();
+  player.pitch = Math.min(1.53, player.pitch + def.recoil * (.8 + Math.random() * .4));
   player.yaw += def.recoil * 0.35 * (Math.random() - 0.5);
   player.bloom = Math.min(0.05, player.bloom + def.bloom);
 
@@ -6807,7 +6810,6 @@ function firePlayerShot(w) {
     _muzzleWorld.copy(G.camera.position);
   }
 
-  const spread = currentSpread();
   if (isCrossbow) {
     G.camera.getWorldDirection(_shotDir);
     const s1 = (Math.random() - 0.5) * 2 * spread;
