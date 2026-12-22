@@ -1150,3 +1150,241 @@ function buildChinooksRest(scene, colliders) {
     windows: k.windows,
   };
 }
+
+// ============================================================
+// DERRICK DUNES — 52 x 54 m oil yard. A stacked tower fills the middle with
+// four ways up: a long stair from the south, a sloping pipe from the east,
+// a step-block and catwalk from the west, and inner flights to the crown.
+// A raised pipeline runs down the west side; sheds and tanks ring the yard.
+// ============================================================
+function buildDerrickDunes(scene, colliders) {
+  const k = new MapKit(scene, colliders);
+  const p = new Blueprint(k, 457.7, 259.7, .24);
+  const W = 26, D = 27;
+  const OXIDE = 0x8a5a3a, DECK = 0x6e4a2e, PIPE = 0x9a7a5a, SHED = 0x7a6a55, SHED2 = 0x8a5f45, SHED3 = 0x6b7370,
+        MACHINE = 0x5a5e52, CONC = 0x8f8878, DARK = 0x3b3631, EDGE = 0xbd8532, FLOOR = 0x7d7363;
+  const nsf = { solid: false, shadow: false };
+  scene.background = new THREE.Color(0xdcb887);
+  scene.fog = new THREE.Fog(0xdcb887, 70, 150);
+  k.finish('sand', 0xc2a36b, 0xbf9f68);
+  k.finish('enamel', OXIDE, DECK, PIPE, MACHINE, 0x7a7a48);
+  k.finish('corrugated', SHED, SHED2, SHED3);
+  k.finish('concrete', CONC, FLOOR);
+  k.box(0, -.55, 0, 1200, 1, 1200, 0xbf9f68, nsf);
+  k.box(0, -.5, 0, W * 2 + 6, 1, D * 2 + 6, 0xc2a36b);
+
+  // ---- edge of the yard: a sheet fence with wind-blown dunes behind it
+  for (const s of [-1, 1]) {
+    k.box(s * (W + .1), .8, 0, .2, 1.6, D * 2 + .4, SHED); k.box(0, .8, s * (D + .1), W * 2 + .4, 1.6, .2, SHED);
+    k.blocker(s * (W + .3), 7, 0, .6, 14, D * 2 + 2); k.blocker(0, 7, s * (D + .3), W * 2 + 2, 14, .6);
+  }
+  k.trim(scene, add => {
+    for (const s of [-1, 1]) {
+      for (let i = -26; i <= 26; i += 3.25) add(s * (W + .1), 1.1, i, .28, 2.2, .14, DARK);
+      for (let i = -26; i <= 26; i += 3.25) add(i, 1.1, s * (D + .1), .14, 2.2, .28, DARK);
+      for (const y of [1.75, 2.1]) { add(s * (W + .1), y, 0, .05, .05, D * 2, DARK); add(0, y, s * (D + .1), W * 2, .05, .05, DARK); }
+    }
+  });
+  const dunes = new THREE.PlaneGeometry(150, 150, 100, 100).rotateX(-Math.PI / 2), dv = dunes.attributes.position;
+  for (let i = 0; i < dv.count; i++) {
+    const x = dv.getX(i), z = dv.getZ(i), d = Math.max(Math.abs(x) - W, Math.abs(z) - D) - .5;
+    const swell = 2.6 + 1.1 * Math.sin(x * .17 + z * .09) + .8 * Math.sin(z * .23 - x * .07);
+    dv.setY(i, d <= 0 ? -.8 : swell * Math.min(1, d / 9) * Math.max(0, Math.min(1, (46 - d) / 26)) - .05);
+  }
+  dunes.computeVertexNormals();
+  const sand = new THREE.Mesh(dunes, k.mat(0xbf9f68)); sand.receiveShadow = true; scene.add(sand);
+
+  // ---- drawing helpers
+  const beams = [], up = new THREE.Vector3(0, 1, 0);
+  const beam = (a, b, w, color) => {
+    const from = new THREE.Vector3(...a), axis = new THREE.Vector3(...b).sub(from), size = new THREE.Vector3(w, axis.length(), w);
+    beams.push([new THREE.Matrix4().compose(from.addScaledVector(axis, .5), new THREE.Quaternion().setFromUnitVectors(up, axis.normalize()), size), color]);
+  };
+  const rings = [];
+  // Round pipe along metre points, with flanges every few metres and ball elbows.
+  const pipe = (points, r, color = PIPE) => {
+    const v = points.map(q => new THREE.Vector3(...q));
+    for (let i = 1; i < v.length; i++) {
+      const axis = v[i].clone().sub(v[i - 1]), len = axis.length(), n = Math.max(1, Math.round(len / 4.5));
+      const turn = new THREE.Quaternion().setFromUnitVectors(up, axis.normalize());
+      const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 28), k.mat(color));
+      m.quaternion.copy(turn); m.position.copy(v[i - 1]).addScaledVector(axis, len / 2);
+      m.castShadow = m.receiveShadow = true; scene.add(m);
+      for (let j = 0; j <= n; j++) rings.push(new THREE.Matrix4().compose(v[i - 1].clone().addScaledVector(axis, len * j / n), turn, new THREE.Vector3(r * 1.07, .16, r * 1.07)));
+      if (i < v.length - 1) {
+        const elbow = new THREE.Mesh(new THREE.SphereGeometry(r * 1.02, 24, 16), k.mat(color));
+        elbow.position.copy(v[i]); elbow.castShadow = true; scene.add(elbow);
+      }
+    }
+  };
+  const upright = (x, z, r, h, color, y = 0) => {
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 32), k.mat(color));
+    m.position.set(x, y + h / 2, z); m.castShadow = m.receiveShadow = true; scene.add(m);
+    for (const f of [.02, .35, .7, .98]) rings.push(new THREE.Matrix4().compose(new THREE.Vector3(x, y + h * f, z), new THREE.Quaternion(), new THREE.Vector3(r * 1.02, .1, r * 1.02)));
+    k.blocker(x, y + h / 2, z, r * 1.8, h, r * 1.8);
+  };
+  // Guard rail between plan points, on a deck at height y.
+  const rail = (u1, v1, u2, v2, y) => {
+    const a = [p.x(u1), p.z(v1)], b = [p.x(u2), p.z(v2)], n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 1.4));
+    k.blocker((a[0] + b[0]) / 2, y + .5, (a[1] + b[1]) / 2, Math.max(.08, Math.abs(b[0] - a[0])), 1, Math.max(.08, Math.abs(b[1] - a[1])));
+    for (const h of [.5, .98]) beam([a[0], y + h, a[1]], [b[0], y + h, b[1]], .06, h > .9 ? EDGE : DARK);
+    for (let i = 0; i <= n; i++) { const x = a[0] + (b[0] - a[0]) * i / n, z = a[1] + (b[1] - a[1]) * i / n; beam([x, y, z], [x, y + 1, z], .06, DARK); }
+  };
+  const lamp = (u, v, y) => {
+    const x = p.x(u), z = p.z(v);
+    k.box(x, y - .12, z, .5, .1, .2, 0xffe0a0, nsf); k.box(x, y - .04, z, .6, .08, .28, DARK, nsf); p.lamps.push([x, y - .2, z]);
+  };
+  k.mat(0xffe0a0).emissive.setHex(0xd9a552);
+  const shed = (u1, v1, u2, v2, h, color, [n, s, w, e], y = 0) => {
+    [[u1, v1, u2, v1, n], [u1, v2, u2, v2, s], [u1, v1, u1, v2, w], [u2, v1, u2, v2, e]]
+      .forEach(([a, b, c, d, gaps]) => { if (gaps) p.wall(a, b, c, d, h, color, { gaps, y, t: .16 }); });
+    const r = [p.x(u1), p.z(v1), p.x(u2), p.z(v2)];
+    p.slab(r[0] - .2, r[1] - .2, r[2] + .2, r[3] + .2, y + h + .02, color, null, .16);
+    if (!y) p.block(u1, v1, u2, v2, .03, FLOOR, nsf);
+    k.trim(scene, add => {
+      for (const x of [r[0], r[2]]) for (const z of [r[1], r[3]]) add(x, y + h / 2, z, .24, h, .24, DARK);
+      for (const z of [r[1] - .2, r[3] + .2]) add((r[0] + r[2]) / 2, y + h - .06, z, r[2] - r[0] + .4, .2, .06, DARK);
+      for (const x of [r[0] - .2, r[2] + .2]) add(x, y + h - .06, (r[1] + r[3]) / 2, .06, .2, r[3] - r[1] + .4, DARK);
+    });
+    p.rooms.push([...r, y + h - .15]);
+    lamp((u1 + u2) / 2, (v1 + v2) / 2, y + h - .14);
+  };
+  const door = (c, w = 1.5) => [c, w], win = (c, w = 1.6) => [c, w, .95, 2.3];
+
+  // ---- the tower
+  const L1 = 3, L2 = 6, L3 = 9;
+  const deck = (u1, v1, u2, v2, y, hole) => p.slab(p.x(u1), p.z(v1), p.x(u2), p.z(v2), y, DECK, hole, .24);
+  deck(423, 224.3, 495.4, 238.6, L1); deck(423, 238.6, 463, 268.5, L1); deck(473.9, 238.6, 495.4, 264, L1);
+  deck(423, 236, 446.4, 241.3, L2); deck(446.4, 236, 463, 255.6, L2);
+  const hx = p.x(463), hz = p.z(255.6);
+  deck(446.4, 236, 463, 255.6, L3, [hx - 1.25, hz - 3.65, hx - .1, hz - .35]);
+  // long stair up from the south, and the flights above it
+  p.stairs(p.x(455.3), p.z(311), '-z', 12, .25, 3.4, SHED3, 0, .85);
+  p.stairs(p.x(427.2), p.z(264.2), '-z', 10, .3, 1.3, OXIDE, L1, .55);
+  p.stairs(hx - .7, hz - .4, '-z', 6, .5, 1, OXIDE, L2, .55);
+  // west step-block and catwalk
+  p.block(391, 239, 406, 252.6, 2.5, MACHINE); deck(405.6, 243.6, 423, 250.4, L1);
+  p.stairs(p.x(398.5), p.z(252.6) + 2.4, '-z', 4, .5, 1.6, CONC, 0, .6);
+  p.deck([[398.5, 246], [410, 247], [417, 247]], 2.5); p.deck([[410, 247], [417, 247], [426, 247]], L1);
+  p.deck([[428, 230], [440, 230], [452, 230], [465, 230], [478, 230], [490, 230], [435, 254], [436, 262], [448, 262], [455, 262], [440, 247]], L1);
+  p.deck([[427.2, 238.6], [435, 238.6], [444, 238.6], [451, 241], [451, 250]], L2); p.deck([[450, 240], [450, 251], [458, 238.5]], L3);
+  rail(423, 224.3, 453, 224.3, L1); rail(469.3, 224.3, 495.4, 224.3, L1); rail(495.4, 224.3, 495.4, 238.6, L1);
+  rail(423, 224.3, 423, 243.6, L1); rail(423, 250.4, 423, 268.5, L1); rail(423, 268.5, 447.6, 268.5, L1);
+  rail(463, 238.6, 463, 264.5, L1); rail(463, 238.6, 473.9, 238.6, L1);
+  rail(405.6, 243.6, 423, 243.6, L1); rail(405.6, 250.4, 423, 250.4, L1);
+  rail(423, 236, 446.4, 236, L2); rail(423, 236, 423, 241.3, L2); rail(430.2, 241.3, 446.4, 241.3, L2);
+  rail(446.4, 236, 463, 236, L2); rail(463, 236, 463, 255.6, L2); rail(446.4, 255.6, 463, 255.6, L2); rail(446.4, 241.3, 446.4, 255.6, L2);
+  rail(446.4, 236, 463, 236, L3); rail(463, 236, 463, 255.6, L3); rail(446.4, 255.6, 463, 255.6, L3); rail(446.4, 236, 446.4, 255.6, L3);
+  rail(457.6, 240.5, 457.6, 254.2, L3);
+  // control room on the first deck
+  shed(473.9, 238.6, 495.4, 264, 2.7, SHED3, [[door(485)], [win(485)], [win(251)], [win(246), win(257)]], L1);
+  p.deck([[485, 244], [485, 251], [479, 258], [490, 258]], L1);
+  k.box(p.x(491), L1 + .45, p.z(251), 1, .9, 1.4, MACHINE);
+  // frame: legs, braces and the ground-level plant between them
+  for (const u of [424, 446.4, 462.5, 494.4]) for (const v of [225.3, 238, 263.5]) {
+    const tall = (u === 446.4 || u === 462.5) && v === 238;
+    p.block(u - .8, v - .8, u + .8, v + .8, L1 - .24, OXIDE);
+    if (tall) p.block(u - .7, 236, u + .7, 237.4, L3 - L1 - .24, OXIDE, { y: L1 });
+  }
+  for (const u of [446.4, 462.5]) p.block(u - .7, 254.2, u + .7, 255.6, L3 - L1 - .24, OXIDE, { y: L1 });
+  const X = [446.4, 462.8].map(u => p.x(u)), Z = [236.2, 255.4].map(v => p.z(v));
+  for (const y of [L2, L2 + 0]) for (const z of Z) { beam([X[0], y, z], [X[1], y + 2.76, z], .1, OXIDE); beam([X[1], y, z], [X[0], y + 2.76, z], .1, OXIDE); }
+  for (const [y, u1, v1, u2, v2] of [[L1, 423, 224.3, 495.4, 238.6], [L1, 423, 238.6, 463, 268.5], [L2, 446.4, 236, 463, 255.6], [L3, 446.4, 236, 463, 255.6]])
+    for (const v of [v1, v2]) beam([p.x(u1), y - .12, p.z(v)], [p.x(u2), y - .12, p.z(v)], .27, DARK);
+  p.wall(423, 237, 446.4, 237, L1 - .24, SHED2, { gaps: [door(440, 1.7)] });
+  p.wall(446.4, 255.6, 462.5, 255.6, L1 - .24, SHED, { gaps: [door(451, 1.6)] });
+  p.block(450, 241, 460, 249, 1.9, MACHINE); p.block(476, 242, 484, 260, 2.1, MACHINE); p.block(426, 257, 434, 263, 1.3, MACHINE);
+  p.block(470, 227, 480, 231, 1.5, MACHINE); k.barrel(p.x(430), p.z(230)); k.barrel(p.x(490), p.z(246)); k.barrel(p.x(442), p.z(265));
+  k.trim(scene, add => {
+    for (const [u, v, w, h, d] of [[455, 245, 2.4, 1.9, 1.92], [480, 251, 1.92, 2.1, 4.32], [398.5, 245.8, 3.6, 2.5, 3.26]]) {
+      const x = p.x(u), z = p.z(v);
+      for (const s of [-1, 1]) for (let i = 0; i < 9; i++) {
+        add(x + s * w / 2, .4 + i * (h - .7) / 9, z, .06, .07, d * .7, 0x737566); add(x, .4 + i * (h - .7) / 9, z + s * d / 2, w * .7, .07, .06, 0x737566);
+      }
+      add(x, h - .06, z, w + .08, .1, d + .08, DARK); add(x, .1, z, w + .08, .2, d + .08, DARK);
+    }
+  });
+  // crown: mast and flood lamps
+  beam([p.x(448), L3, p.z(238)], [p.x(448), L3 + 6, p.z(238)], .14, DARK);
+  for (const y of [L3 + 3, L3 + 4.6]) beam([p.x(448) - .8, y, p.z(238)], [p.x(448) + .8, y, p.z(238)], .07, OXIDE);
+
+  // ---- pipes
+  const PY = 3.6;
+  pipe([[p.x(368.5), PY, p.z(177)], [p.x(368.5), PY, p.z(281)], [p.x(353.3), PY, p.z(308)], [p.x(353.3), PY, p.z(420)]], 1.3);
+  k.blocker(p.x(368.5), PY, p.z(229), 2.3, 2.5, 104 * .24); k.blocker(p.x(353.3), PY, p.z(341), 2.3, 2.5, 66 * .24);
+  p.turned(p.x(360.9), p.z(294.5), 2.3, 7.8, -Math.atan2(15.2, 27), 2.5, PY - 1.25);
+  const mouth = new THREE.Mesh(new THREE.CircleGeometry(1.12, 28), k.mat(0x17140f));
+  mouth.rotation.y = Math.PI; mouth.position.set(p.x(368.5), PY, p.z(177) - .09); scene.add(mouth);
+  pipe([[p.x(368.5), 3.15, p.z(220.7)], [p.x(446), 3.15, p.z(220.7)]], .82);
+  k.blocker(p.x(409), 3.15, p.z(220.7), 68 * .24, 1.6, 1.6);
+  for (const v of [184, 212, 240, 268]) for (const s of [-1, 1]) k.box(p.x(368.5) + s * .9, 1.25, p.z(v), .26, 2.5, .4, OXIDE);
+  for (const v of [318, 346]) for (const s of [-1, 1]) k.box(p.x(353.3) + s * .9, 1.25, p.z(v), .26, 2.5, .4, OXIDE);
+  for (const u of [392, 420]) k.box(p.x(u), 1.2, p.z(220.7), .4, 2.4, .4, OXIDE);
+  upright(p.x(447.7), p.z(219.4), 1.1, 5.2, 0x7a7a48);
+  // sloping pipe: run up its back onto the first deck
+  {
+    const a = p.x(522), b = p.x(463), z = p.z(267.7), n = 24, run = (a - b) / n, r = .68;
+    const tilt = Math.atan2(L1, a - b), off = r / Math.cos(tilt);
+    pipe([[a + .6, -off - .13, z], [b - .1, L1 - off + .02, z]], r, 0xa8835c);
+    for (let i = 0; i < n; i++) {
+      const top = L1 * (i + 1) / n;
+      k.blocker(a - run * (i + .5), top - Math.min(top, .9) / 2, z, run + .01, Math.min(top, .9), 1.25);
+      if (i % 3 === 1) p.seeds.push([a - run * (i + .4), z, top]);
+    }
+    p.seeds.push([a + .8, z, 0], [b - .5, z, L1]);
+    for (const u of [476, 494]) { const h = L1 * (522 - u) / 59 - 1.36; if (h > .3) k.box(p.x(u), h / 2, z, .4, h, .5, OXIDE); }
+    k.trim(scene, add => { for (let i = 1; i < n; i++) add(a - run * i, L1 * i / n + .03, z, .07, .05, .8, EDGE); });
+  }
+
+  // ---- buildings around the yard
+  shed(388.9, 174.2, 413.9, 200, 2.9, SHED2, [[win(402)], [door(407)], [win(186)], [door(181)]]);
+  p.block(382.5, 194.8, 388.7, 200, 1.2, CONC); k.crate(p.x(393), p.z(179), 1.2); k.barrel(p.x(410), p.z(195));
+  shed(431.9, 148, 458.1, 168, 3, SHED, [[], [door(451), win(439)], [door(158)], [door(157)]]);
+  p.block(433.7, 168.4, 440.3, 174.8, .9, MACHINE); p.wall(458.1, 168.2, 463.9, 168.2, 1.2, CONC); k.crate(p.x(436), p.z(153), 1.1);
+  p.container(p.x(489.3), p.z(156.6), Math.PI / 2, 0x8a4a35, { len: 6.3 }); p.block(496.3, 163, 502.7, 171.4, 1.3, MACHINE);
+  // four tanks on a waisted plinth
+  p.block(518.7, 165.4, 550.9, 180.4, .4, CONC); p.block(525, 180.4, 544, 187.8, .4, CONC); p.block(518.7, 187.8, 550.9, 202.2, .4, CONC);
+  for (const u of [526, 543.6]) for (const v of [172.8, 194.9]) upright(p.x(u), p.z(v), 1.45, 4.2, 0x7a7a48, .4);
+  for (const u of [526, 543.6]) pipe([[p.x(u), 3.6, p.z(172.8)], [p.x(u), 3.6, p.z(194.9)]], .2);
+  p.deck([[534.8, 176], [534.8, 184], [534.8, 192]], .4);
+  // east shed, open to the north
+  shed(535.9, 240.4, 565.5, 266.8, 3.1, SHED2, [[[544, 2.8]], [win(545)], [door(260), win(247)], []]);
+  p.block(551.9, 220, 565.5, 240.4, 3.1, SHED); k.crate(p.x(560), p.z(247), 1.3); k.crate(p.x(560), p.z(260), 1); k.barrel(p.x(540), p.z(264));
+  p.block(541.7, 271.6, 554.5, 280.2, 1.25, MACHINE);
+  // pump house and its corner wall
+  p.block(474.6, 283, 485.6, 294.8, 2.4, SHED3); p.wall(495, 283, 495, 304.6, 2.3, SHED); p.wall(474.6, 304.6, 495, 304.6, 2.3, SHED);
+  // south-west workshop
+  shed(364, 310.6, 398.9, 340.6, 3, SHED, [[door(390), win(375)], [door(391)], [win(324)], [door(320), win(332)]]);
+  shed(364, 340.6, 380.5, 360.6, 3, SHED, [null, [win(372)], [win(350)], [door(353)]]);
+  p.block(380.7, 340.9, 387.3, 347, 1.1, MACHINE); p.block(371, 321, 379, 326, 1, MACHINE); k.crate(p.x(368), p.z(356), 1); k.barrel(p.x(394), p.z(336));
+  p.wall(406.3, 346.4, 406.3, 353.4, 1.7, CONC); p.wall(406.3, 354.2, 406.3, 361.6, 1.7, CONC); p.wall(404.5, 362.8, 411.9, 362.8, 1.7, CONC);
+  p.container(p.x(444.3), p.z(355.9), Math.PI / 2, 0x9a4a30, { hollow: true, len: 6.5 }); p.container(p.x(444.3), p.z(366.8), Math.PI / 2, 0x4f6a72, { len: 6.5 });
+  p.container(p.x(486.3), p.z(351.6), -.81, 0x8a7a45, { len: 5.4 }); p.truck(p.x(543.5), p.z(340), -.447, 0x8a7d5c);
+  p.block(349.8, 245.6, 355.7, 251.8, 2, MACHINE);
+
+  // ---- loose cover
+  p.wall(477.5, 197, 484.7, 197, 1.3, CONC); p.wall(486, 197, 494.3, 197, 1.3, CONC); p.wall(494.3, 197, 494.3, 204.4, 1.3, CONC);
+  p.slant(430.5, 188.6, 433.7, 195, 1.2, .3, CONC); p.slant(527.5, 300, 533, 295, 1.1, .3, CONC); p.slant(534, 294.6, 540.3, 292, 1.1, .3, CONC);
+  p.container(p.x(461.1), p.z(210.8), 0, 0x6f5a48, { len: 6.3 });
+  for (const [u, v] of [[381, 206], [476, 172], [512, 206], [527, 262], [502, 300], [420, 300], [414, 344], [470, 345], [560, 300], [420, 160]]) k.barrel(p.x(u), p.z(v));
+  for (const [u, v, s] of [[505, 235, 1.2], [511, 240, .9], [428, 318, 1.2], [512, 330, 1.1], [385, 280, 1.2], [391, 283, .9], [522, 366, 1.1]]) k.crate(p.x(u), p.z(v), s, 0x6e5e40);
+  k.sandbags(p.x(412), .5, p.z(275), 2.8, 1, .8, 0x8f8060); k.sandbags(p.x(520), .5, p.z(222), .8, 1, 2.8, 0x8f8060);
+
+  const steel = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial(), beams.length);
+  beams.forEach(([m, c], i) => { steel.setMatrixAt(i, m); steel.setColorAt(i, new THREE.Color(c)); });
+  const bands = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 1, 1, 28), new THREE.MeshLambertMaterial({ color: 0x54433a }), rings.length);
+  rings.forEach((m, i) => bands.setMatrixAt(i, m));
+  for (const m of [steel, bands]) { m.castShadow = m.receiveShadow = true; m.frustumCulled = false; scene.add(m); }
+
+  const spawns = {
+    tf: p.points([[356, 154], [356, 166], [378, 156], [378, 168], [395, 158], [408, 166], [356, 190], [356, 215]]),
+    sp: p.points([[558, 364], [558, 350], [560, 318], [525, 362], [510, 366], [516, 345], [503, 358], [560, 334]]),
+  };
+  const bounds = { x: W, z: D };
+  return {
+    name: 'DERRICK DUNES', bounds, spawns, graph: p.graph(bounds, 2.2, spawns), rooms: p.rooms, lamps: p.lamps, glow: .45,
+    sun: { color: 0xffe0b0, intensity: 1.05, pos: [-25, 38, 15] },
+    hemi: { sky: 0xe8cfa8, ground: 0x9a7a50, intensity: .75 },
+    windows: k.windows,
+  };
+}
