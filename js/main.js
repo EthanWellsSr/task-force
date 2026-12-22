@@ -3595,9 +3595,7 @@ function startNukeCinematic(endWin) {
     }
   }
   // Map-specific cinematic dressing turns the enlarged ground plane into a
-  // real horizon: desert around Tsar Taverns, Permian oil acreage around
-  // Derrick Dunes, and an open-ocean freighter around Freightlock. Other maps
-  // keep their existing ground treatment.
+  // horizon without extending the playable collision meshes.
   let diorama = null;
   if (G.mapId === 'tsartaverns') {
     diorama = buildNukeDiorama(B);
@@ -3607,6 +3605,10 @@ function startNukeCinematic(endWin) {
     G.scene.add(diorama);
   } else if (G.mapId === 'freightlock') {
     diorama = buildFreightlockNukeDiorama(B);
+    G.scene.add(diorama);
+  }
+  if (!diorama) {
+    diorama = Scenery.district(B,G.mapId);
     G.scene.add(diorama);
   }
   const planeSize = new THREE.Box3().setFromObject(plane).getSize(new THREE.Vector3());

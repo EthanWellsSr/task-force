@@ -497,5 +497,59 @@ const Scenery = (() => {
     if (mapId === 'tsartaverns') return tavernSigns(group, map.sign);
   }
 
-  return { build };
+  // Aerial-only district. Leave the centre and the flight path of the
+  // retreating camera clear. All buildings and street furniture share a draw.
+  function district(B,mapId) {
+    const group=new THREE.Group();
+    group.name=mapId+'-district';
+    const random=randomSequence(mapId==='deadlease'?731:319);
+    const office=mapId==='deadlease', desert=mapId==='chinooksrest';
+    const palette=desert?[0x967854,0xc19768,0xb49371,0xd3ab7a]:
+      office?[0x8d8276,0x717b80,0x797879,0x9a928a]:[0x5d696d,0x64655e,0x7c817b];
+    const asphalt=desert?0x987959:0x494d4e;
+    const roof=desert?0xb49670:0x97968f;
+    const glass=desert?0x5d4836:0x394950;
+    const kit=new MapKit(group,[]);
+    kit.trim(group,add=>{
+      const block=(x,y,z,w,h,d,c)=>add(x*B,y*B,z*B,w*B,h*B,d*B,c);
+      for(let i=-5;i<=5;i++) {
+        const line=i*2.6+1.3;
+        block(line,0,0,.21,.002,26,asphalt);
+        block(0,-.0005,line,26,.002,.21,asphalt);
+        if(!desert) for(let j=-40;j<40;j++) {
+          block(line,.002,j*.31,.008,.002,.112,0xc2b79a);
+          block(j*.31,.002,line,.112,.002,.008,0xc2b79a);
+        }
+      }
+      for(let i=-5;i<=5;i++) for(let j=-4;j<=3;j++) {
+        if(!i&&!j) continue;
+        const x=i*2.6,z=j*2.6;
+        if(random()<(desert ? .35 : .16)) continue;
+        block(x,-.0004,z,2.23,.002,2.23,desert?0xab8862:0x666968);
+        const count=desert?3:2;
+        for(let u=0;u<count;u++) for(let v=0;v<count;v++) {
+          if(random()<.24) continue;
+          const a=x+((u+.5)/count-.5)*2,b=z+((v+.5)/count-.5)*2;
+          const w=(.55+random()*.4)*2/count,d=(.59+random()*.36)*2/count;
+          const floors=1+Math.floor(random()*(office?7:desert?3:2));
+          const h=floors*(desert ? .068 : office ? .094 : .17);
+          const wall=palette[Math.floor(random()*palette.length)];
+          block(a,h/2,b,w,h,d,wall);
+          block(a,h,b,w+.013,.021,d+.013,roof);
+          block(a+w*.19,h+.04,b-d*.19,w*.27,.07,d*.28,wall);
+          block(a,h*.45,b+d*.51,w*.22,h*.9,.012,glass);
+          for(let f=0;f<floors;f++) {
+            const y=h*(f+.6)/floors;
+            block(a,y,b+d*.5,w*.84,.026,.009,glass);
+            block(a-Math.sign(a)*w*.5,y,b,.009,.026,d*.76,glass);
+          }
+          if(!desert) for(let n=0;n<3;n++)
+            block(a-w*.34+n*.08,h+.015,b+d*.22,.053,.023,.079,0x525858);
+        }
+      }
+    });
+    return group;
+  }
+
+  return { build, district };
 })();
