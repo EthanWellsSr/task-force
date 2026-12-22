@@ -517,22 +517,34 @@ function buildSoldierMesh(team, name, showTag, weaponRef = null) {
     return {upper,lower,hand,side};
   });
   const head = new THREE.Group();
-  const mask = soldierSection('head/' + helmet, (pad, oval, strip) => {
+  const mask = soldierSection('head/' + helmet, (pad, oval, strip, profile, add) => {
     oval(.298,.377,.313,rubber,0,1.556,.025);
     // Tapered respirator with cheek seams and a ribbed filter.
     oval(.246,.171,.159,0x353b38,0,1.503,.117);
     pad(.102,.078,.04,webbing,0,1.494,.193,.19);
     for (let i=-2;i<=2;i++) strip(.008,.047,.007,0x14181a,.016*i,1.495,.213,.19);
-    pad(.311,.106,.233,rubber,0,1.609,.083);
-    oval(.375,.255,.407,helmet,0,1.715,.008);
-    oval(.391,.077,.431,helmet,0,1.682,.025);
+    oval(.333,.123,.234,rubber,0,1.606,.084);
+    // Rounded ballistic shell with a tucked lower rim and a raised brow.
+    profile([[1.652,0,0],[1.659,.181,.204,.012],[1.692,.192,.216,.01],
+      [1.749,.182,.202],[1.799,.147,.171,-.006],
+      [1.832,.091,.108,-.009],[1.843,0,0]],helmet);
+    profile([[1.649,.176,.202,.012],[1.655,.19,.215,.012],
+      [1.669,.191,.217,.012],[1.675,.187,.211,.012]],rubber);
+    pad(.145,.071,.037,webbing,0,1.714,-.199,-.16);
+    pad(.109,.033,.015,trim,0,1.712,-.218,-.16);
+    oval(.045,.065,.048,rubber,0,1.601,.199);
     pad(.076,.089,.045,rubber,0,1.747,.206);
     strip(.044,.041,.012,0x515956,0,1.756,.231);
     for (const side of [-1,1]) {
-      const yaw = side*.22;
-      pad(.144,.093,.054,0x141a1c,side*.07,1.608,.184,0,0,yaw);
-      pad(.123,.068,.029,0x38596a,side*.07,1.61,.206,0,0,yaw);
-      strip(.101,.009,.003,0xaccbd1,side*.07,1.628,.221,0,0,yaw);
+      const yaw = side*.34;
+      add(Graphics.shell([[-.035,.142,.08,0],[0,.158,.098,0],[.023,.144,.09,0]]),
+        0x141a1c,side*.073,1.608,.18,0,0,yaw);
+      add(Graphics.shell([[0,.126,.069,0],[.013,.122,.066,0],[.017,.095,.053,0]]),
+        0x304d5c,side*.081,1.61,.201,0,0,yaw);
+      oval(.082,.011,.006,0x84a3ac,side*.084,1.629,.217,0,0,yaw);
+      strip(.02,.048,.14,webbing,side*.148,1.612,.104,0,0,-side*.24);
+      for (const z of [-.125,.125])
+        strip(.042,.014,.085,webbing,side*.112,1.783,z,Math.sign(z)*.65,-side*.45);
       strip(.048,.012,.018,0x676a60,side*.084,1.523,.176,.26,-side*.46,side*.5);
       oval(.071,.17,.135,webbing,side*.16,1.591,.006);
       oval(.044,.13,.108,0x55594a,side*.19,1.591,.006);
