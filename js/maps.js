@@ -1443,6 +1443,48 @@ function buildDerrickDunes(scene, colliders) {
     k.box(cx, top + 0.2, 0.57, 0.5, 0.4, 0.14, DECK, { solid: false });
     k.box(cx, top + 0.2, 2.43, 0.5, 0.4, 0.14, DECK, { solid: false });
   }
+  // Bolted splice plates, deck channels and high-visibility tread edges.
+  k.trim(scene, add => {
+    const steel=0x48413a, edge=0xbd8532, bolt=0xb3a485, plate=0x774937;
+    for (const x of [-2.8,2.8]) for (const z of [-2.8,2.8]) {
+      add(x,.14,z,.67,.28,.67,steel);
+      for (const side of [-1,1]) {
+        add(x+side*.27,4.8,z,.05,9.6,.6,steel);
+        add(x,4.8,z+side*.27,.6,9.6,.05,steel);
+        for (const y of [.5,2.87,3.71,6.4,9.18]) {
+          add(x+side*.299,y,z,.026,.39,.57,plate);
+          add(x,y,z+side*.299,.57,.39,.026,plate);
+          for (const dx of [-.19,.19]) for (const dy of [-.12,.12]) {
+            add(x+side*.317,y+dy,z+dx,.024,.053,.053,bolt);
+            add(x+dx,y+dy,z+side*.317,.053,.053,.024,bolt);
+          }
+        }
+      }
+    }
+    for (const [y,width] of [[3.3,6.6],[9.6,5.8]]) {
+      for (const side of [-1,1]) {
+        for (const dy of [-.12,.12]) {
+          add(0,y+dy,side*width/2,width,.057,.07,dy>0?edge:steel);
+          add(side*width/2,y+dy,0,.07,.057,width,dy>0?edge:steel);
+        }
+        add(0,y-.218,side*2.8,5.6,.14,.23,steel);
+        add(side*2.8,y-.218,0,.23,.14,5.6,steel);
+      }
+    }
+    for (let i=0;i<10;i++) {
+      const x=-1.22+.36*i, y=4.5+.525*i;
+      add(x-.14,y-.03,-3.65,.091,.07,1.12,edge);
+      add(x,y-.25,-4.21,.327,.458,.028,steel);
+      for (const dx of [-.04,.055,.15]) add(x+dx,y,-3.65,.02,.01,1,steel);
+    }
+    for (let i=1;i<=18;i++) {
+      const x=-3.175-.5*(18-i), y=.53*i;
+      for (const z of [.57,2.43]) {
+        add(x,y+.398,z,.498,.035,.16,edge);
+        add(x-.232,y/2,z,.048,y,.19,steel);
+      }
+    }
+  });
   // under-tower machinery maze — one anchor per quadrant forces doglegs;
   // anything denser pinches the through-lanes under the 0.76 player width
   k.box(1.05, 0.8, -0.8, 1.4, 1.6, 1.5, MACHINE);
