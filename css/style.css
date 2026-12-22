@@ -275,6 +275,16 @@ label { display:block; font-size:10px; letter-spacing:2px; color:#b7c1c9; margin
 .s-value.down { color:#ff8a76; }
 
 /* settings */
+#settingsScreen .panel { width:min(640px,96vw); height:min(660px,92vh); }
+#settingsScreen section { flex:1; min-height:0; padding-right:4px; }
+.setting-row input[type=checkbox] { appearance:none; width:42px; height:22px; background:#0c1116; border:1px solid #53626e; cursor:pointer; }
+.setting-row input[type=checkbox]::before { content:""; display:block; width:16px; height:16px; margin:2px; background:#8b9aa6; transition:transform .12s; }
+.setting-row input[type=checkbox]:checked { background:#ff863d40; border-color:#ff863d; }
+.setting-row input[type=checkbox]:checked::before { transform:translateX(20px); background:#ff863d; }
+.swatches { display:flex; gap:9px; }
+.swatches button { width:26px; height:26px; border:2px solid #0c1116; }
+.swatches [aria-pressed=true] { outline:2px solid #ff863d; outline-offset:1px; }
+.cross-stage { position:relative; height:130px; background:linear-gradient(#0004,#0002),url("../assets/derrickdunes.webp") center / cover; }
 .setting-row { display:flex; align-items:center; gap:14px; margin-bottom:16px; }
 .setting-row label { width:46%; margin:0; line-height:1.5; }
 .setting-row input[type=range] { flex:1; min-width:0; accent-color:#ff863d; }
@@ -298,7 +308,7 @@ label { display:block; font-size:10px; letter-spacing:2px; color:#b7c1c9; margin
 #settingsScreen, #classScreen {
   background:linear-gradient(90deg,#070c10eb,#070c10a6),url("../assets/operator.webp") center / cover;
 }
-.keybind-list { border:1px solid #303b43; max-height:320px; overflow-y:auto; }
+.keybind-list { border:1px solid #303b43; margin-bottom:14px; }
 .keybind-row {
   display:flex; align-items:center; justify-content:space-between; gap:14px;
   padding:7px 10px; border-bottom:1px solid #28323a; font-size:12px;
@@ -309,7 +319,7 @@ label { display:block; font-size:10px; letter-spacing:2px; color:#b7c1c9; margin
   border:1px solid #39444d; font-size:11px; letter-spacing:1px; font-weight:700;
 }
 .keybind-btn:hover, .keybind-btn.listening { border-color:#ff863d; background:rgba(255,134,61,.1); }
-.keybind-status { min-height:16px; margin-top:8px; font-size:11px; color:#b7c1c9; }
+.keybind-status { min-height:16px; margin-bottom:8px; font-size:11px; color:#b7c1c9; }
 
 /* ================= SPAWN SCREEN ================= */
 #spawnScreen { display:flex; overflow:auto; background:#080c10; }
@@ -367,13 +377,14 @@ label { display:block; font-size:10px; letter-spacing:2px; color:#b7c1c9; margin
   border-left:30px solid transparent; border-right:30px solid transparent;
   border-bottom:14px solid rgba(220,50,30,.85);
 }
-#crosshair { position:absolute; left:50%; top:50%; width:0; height:0; }
-.ch-line { position:absolute; background:rgba(255,255,255,.9); box-shadow:0 0 2px rgba(0,0,0,.8); }
+.crosshair { --cross:#fff; position:absolute; left:50%; top:50%; width:0; height:0; }
+.crosshair.no-dot .ch-dot { display:none; }
+.ch-line { position:absolute; background:var(--cross); opacity:.92; box-shadow:0 0 2px rgba(0,0,0,.8); }
 .ch-t { width:2px; height:9px; left:-1px; top:-16px; }
 .ch-b { width:2px; height:9px; left:-1px; top:7px; }
 .ch-l { width:9px; height:2px; left:-16px; top:-1px; }
 .ch-r { width:9px; height:2px; left:7px; top:-1px; }
-.ch-dot { position:absolute; width:2px; height:2px; left:-1px; top:-1px; background:rgba(255,255,255,.9); }
+.ch-dot { position:absolute; width:2px; height:2px; left:-1px; top:-1px; background:var(--cross); box-shadow:0 0 2px #000; }
 #hitmarker { position:absolute; left:50%; top:50%; }
 .hm { position:absolute; width:2px; height:10px; background:#fff; box-shadow:0 0 3px rgba(0,0,0,.9); }
 #hitmarker.kill .hm { background:#e83a2a; }
@@ -687,3 +698,5 @@ label { display:block; font-size:10px; letter-spacing:2px; color:#b7c1c9; margin
 @media(max-width:480px) {
   #careerStats { grid-template-columns:1fr; }
 }
+#bindOptions .keybind-status { position:sticky; top:0; z-index:1; padding:8px 0; margin:0; color:#ffb98d; background:#141c23; }
+#bindOptions .keybind-status:empty { display:none; }

@@ -84,12 +84,15 @@ const GEAR_NOTES = {
   napalm: 'Sets a lane of the map on fire.',
 };
 
+const CROSSHAIR_COLORS = { white: '#ffffff', green: '#5dff8a', cyan: '#4fe3ff', yellow: '#ffe45c', magenta: '#ff6cf0' };
+
 const UI = {
   settings: {
     sens: 1.0, fov: 80, volume: 0.7,
     friendlyDifficulty: 'regular', enemyDifficulty: 'regular',
     difficulty: 'regular',
     teamSize: 6, scoreLimit: 75, timeLimit: 600,
+    adsSens: 1.0, crossColor: 'white', crossDot: true,
   },
   classes: [],
   editIdx: 0,        // class being edited
@@ -105,6 +108,7 @@ const UI = {
     this.bindMenus();
     this.renderClassEditor();
     this.renderControlHints();
+    this.applyCrosshair();
     AudioSys.setVolume(this.settings.volume);
     // cache crosshair line elements so crosshairSpread() avoids per-frame querySelector calls
     this._chT = document.querySelector('.ch-t');
@@ -361,6 +365,32 @@ const UI = {
     bindRange('setSens', 'sens', 'setSensVal', v => v.toFixed(1));
     bindRange('setFov', 'fov', 'setFovVal', v => v.toFixed(0));
     bindRange('setVol', 'volume', 'setVolVal', v => Math.round(v * 100) + '%');
+    bindRange('setAds', 'adsSens', 'setAdsVal', v => v.toFixed(1));
+    for (const [name, color] of Object.entries(CROSSHAIR_COLORS)) {
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.title = name[0].toUpperCase() + name.slice(1);
+      chip.setAttribute('aria-label', chip.title + ' crosshair');
+      chip.style.background = color;
+      chip.onclick = () => { AudioSys.uiClick(); this.settings.crossColor = name; this.saveSettings(); this.applyCrosshair(); };
+      this.$('crossColors').append(chip);
+    }
+    this.$('setCrossDot').onchange = e => { this.settings.crossDot = e.target.checked; this.saveSettings(); this.applyCrosshair(); };
+    this.$('setFullscreen').onchange = e => {
+      const change = e.target.checked ? document.documentElement.requestFullscreen?.() : document.exitFullscreen?.();
+      change?.catch?.(() => { this.$('setFullscreen').checked = !!document.fullscreenElement; });
+    };
+    document.addEventListener('fullscreenchange', () => { this.$('setFullscreen').checked = !!document.fullscreenElement; });
+    this.$('btnResetBinds').onclick = () => {
+      AudioSys.uiClick();
+      this.capturingBind = null;
+      this.settings.keybinds = { ...DEFAULT_KEYBINDS };
+      this.saveSettings();
+      this.renderKeybinds();
+      this.renderControlHints();
+      this._hudCache.lethalKey = this._hudCache.tacKey = null;
+      this.$('keybindStatus').textContent = 'Default keys restored.';
+    };
     // same settings, reachable mid-match from the pause menu
     bindRange('pauseSens', 'sens', 'pauseSensVal', v => v.toFixed(1));
     bindRange('pauseFov', 'fov', 'pauseFovVal', v => v.toFixed(0));
@@ -404,8 +434,21 @@ const UI = {
     });
   },
 
+  applyCrosshair() {
+    const color = CROSSHAIR_COLORS[this.settings.crossColor] || CROSSHAIR_COLORS.white;
+    for (const id of ['crosshair', 'crossPreview']) {
+      this.$(id).style.setProperty('--cross', color);
+      this.$(id).classList.toggle('no-dot', !this.settings.crossDot);
+    }
+    for (const chip of this.$('crossColors').children) chip.setAttribute('aria-pressed', chip.title.toLowerCase() === this.settings.crossColor);
+  },
+
   renderSettings() {
     const s = this.settings;
+    this.$('setAds').value = s.adsSens; this.$('setAdsVal').textContent = s.adsSens.toFixed(1);
+    this.$('setCrossDot').checked = s.crossDot;
+    this.$('setFullscreen').checked = !!document.fullscreenElement;
+    this.$('matchNote').textContent = MAIN.inMatch() ? 'Changes here apply to your next match.' : '';
     this.$('setSens').value = s.sens; this.$('setSensVal').textContent = s.sens.toFixed(1);
     this.$('setFov').value = s.fov; this.$('setFovVal').textContent = s.fov.toFixed(0);
     this.$('setVol').value = s.volume; this.$('setVolVal').textContent = Math.round(s.volume * 100) + '%';

@@ -19,7 +19,7 @@
       <div class="scope-line h"></div>
       <div class="scope-line v"></div>
     </div>
-    <div id="crosshair">
+    <div id="crosshair" class="crosshair">
       <div class="ch-line ch-t"></div><div class="ch-line ch-b"></div>
       <div class="ch-line ch-l"></div><div class="ch-line ch-r"></div>
       <div class="ch-dot"></div>
@@ -200,26 +200,21 @@
     <div class="panel">
       <h2>OPTIONS</h2>
       <nav class="sections" aria-label="Options">
-        <button aria-controls="gameOptions" aria-pressed="true">Game</button>
-        <button aria-controls="bindOptions" aria-pressed="false">Key binds</button>
+        <button aria-controls="gameOptions" aria-pressed="true">Match</button>
+        <button aria-controls="bindOptions" aria-pressed="false">Controls</button>
+        <button aria-controls="displayOptions" aria-pressed="false">Display &amp; audio</button>
         <button aria-controls="devOptions" aria-pressed="false">Dev tools</button>
       </nav>
       <section id="gameOptions">
-        <div class="setting-row"><label for="setSens">MOUSE SENSITIVITY</label>
-          <input id="setSens" type="range" min="0.2" max="3" step="0.1"><span id="setSensVal"></span></div>
-        <div class="setting-row"><label for="setFov">FIELD OF VIEW</label>
-          <input id="setFov" type="range" min="60" max="110" step="1"><span id="setFovVal"></span></div>
-        <div class="setting-row"><label for="setVol">VOLUME</label>
-          <input id="setVol" type="range" min="0" max="1" step="0.05"><span id="setVolVal"></span></div>
-        <div class="setting-row"><label for="setFriendlyDiff">FRIENDLY BOT DIFFICULTY</label>
-          <select id="setFriendlyDiff">
+        <div class="setting-row"><label for="setEnemyDiff">ENEMY BOT DIFFICULTY</label>
+          <select id="setEnemyDiff">
             <option value="recruit">RECRUIT</option>
             <option value="regular" selected>REGULAR</option>
             <option value="hardened">HARDENED</option>
             <option value="veteran">VETERAN</option>
           </select></div>
-        <div class="setting-row"><label for="setEnemyDiff">ENEMY BOT DIFFICULTY</label>
-          <select id="setEnemyDiff">
+        <div class="setting-row"><label for="setFriendlyDiff">FRIENDLY BOT DIFFICULTY</label>
+          <select id="setFriendlyDiff">
             <option value="recruit">RECRUIT</option>
             <option value="regular" selected>REGULAR</option>
             <option value="hardened">HARDENED</option>
@@ -244,10 +239,33 @@
             <option value="900">15 MIN</option>
             <option value="0">NONE</option>
           </select></div>
+        <p id="matchNote" class="keybind-status"></p>
       </section>
       <section id="bindOptions" hidden>
+        <div class="setting-row"><label for="setSens">MOUSE SENSITIVITY</label>
+          <input id="setSens" type="range" min="0.2" max="3" step="0.1"><span id="setSensVal"></span></div>
+        <div class="setting-row"><label for="setAds">AIMING SENSITIVITY</label>
+          <input id="setAds" type="range" min="0.2" max="2" step="0.1"><span id="setAdsVal"></span></div>
+        <div id="keybindStatus" class="keybind-status" aria-live="polite"></div>
         <div id="keybindList" class="keybind-list"></div>
-        <div id="keybindStatus" class="keybind-status"></div>
+        <button id="btnResetBinds" class="menu-btn dev-btn">RESTORE DEFAULT KEYS</button>
+      </section>
+      <section id="displayOptions" hidden>
+        <div class="setting-row"><label for="setFov">FIELD OF VIEW</label>
+          <input id="setFov" type="range" min="60" max="110" step="1"><span id="setFovVal"></span></div>
+        <div class="setting-row"><label for="setVol">VOLUME</label>
+          <input id="setVol" type="range" min="0" max="1" step="0.05"><span id="setVolVal"></span></div>
+        <div class="setting-row"><label for="setFullscreen">FULL SCREEN</label>
+          <input id="setFullscreen" type="checkbox"></div>
+        <div class="setting-row"><label id="crossLabel">CROSSHAIR COLOR</label>
+          <div id="crossColors" class="swatches" role="group" aria-labelledby="crossLabel"></div></div>
+        <div class="setting-row"><label for="setCrossDot">CENTER DOT</label>
+          <input id="setCrossDot" type="checkbox"></div>
+        <div class="cross-stage"><div id="crossPreview" class="crosshair">
+          <div class="ch-line ch-t"></div><div class="ch-line ch-b"></div>
+          <div class="ch-line ch-l"></div><div class="ch-line ch-r"></div>
+          <div class="ch-dot"></div>
+        </div></div>
       </section>
       <section id="devOptions" hidden>
         <p>These tools change your saved progression.</p>

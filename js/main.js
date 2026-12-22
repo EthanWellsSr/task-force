@@ -6181,6 +6181,7 @@ document.addEventListener('mousemove', e => {
   if (!G.pointerLocked || (G.state !== 'playing')) return;
   const fovScale = G.camera.fov / UI.settings.fov;
   let s = 0.0021 * UI.settings.sens * fovScale;
+  s *= 1 + (UI.settings.adsSens - 1) * player.adsAmt;
   if (player.stunT > 0) s *= 0.15; // stunned: look speed heavily slowed
   player.yaw -= e.movementX * s;
   player.pitch -= e.movementY * s;
