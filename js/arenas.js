@@ -1692,6 +1692,13 @@ function buildTsarTaverns(scene, colliders) {
   }
   p.wheels(busG, [-2.9, 2.9].flatMap(z => [[-1.17, z], [1.17, z]]), .5, .32);
   k.trim(busG, add => {
+    // Roof seams and escape hatches are visible from both upstairs windows.
+    for (let i = -4; i <= 4; i++) add(0, 3.13, i * .85, 2.48, .027, .045, 0xbcbdb3);
+    for (const z of [-1.7, 1.7]) {
+      add(0, 3.15, z, .86, .06, .78, gasket);
+      add(0, 3.19, z, .79, .055, .71, 0xe3dfd1);
+      add(0, 3.22, z + .24, .2, .025, .05, chrome);
+    }
     add(0, 1.21, 5.67, 1.18, .69, .045, gasket);
     for (let j = 0; j < 7; j++) add(0, .949 + j*.09, 5.7, 1.1, .026, .025, chrome);
     add(0, 2.32, 4.31, .06, 1, .04, gasket);
@@ -1701,6 +1708,11 @@ function buildTsarTaverns(scene, colliders) {
     add(0, 2.24, -4.3, .81, .86, .05, GLASS);
     add(0, .59, -4.24, 2.54, .24, .1, gasket);
     for (const side of [-1,1]) {
+      add(side * 1.28, 2.51, 4.17, .36, .045, .045, gasket);
+      add(side * 1.45, 2.34, 4.17, .18, .39, .075, gasket);
+      add(side * 1.45, 2.34, 4.126, .14, .34, .02, chrome);
+      for (const z of [-4.2, 4.2])
+        add(side * .72, 3.01, z, .17, .095, .14, 0xed841d);
       add(side*.88,1.23,5.675,.42,.31,.06,gasket);
       add(side*.88,1.23,5.713,.34,.21,.03,headlight);
       add(side*.92,1.48,5.668,.23,.09,.05,0xdd651a);
@@ -1736,6 +1748,10 @@ function buildTsarTaverns(scene, colliders) {
     add(TRUCKX,1.75,4.465,.044,.69,.04,gasket);
     add(TRUCKX,1.84,-4.89,.05,2.79,.04,gasket);
     for (const side of [-1,1]) {
+      for (const y of [.7, 1.8, 2.9])
+        add(TRUCKX + side * .93, y, -4.88, .26, .11, .055, chrome);
+      add(TRUCKX + side * .54, 1.23, -4.94, .33, .06, .055, gasket);
+      add(TRUCKX + side * .85, .37, -4.84, .26, .12, .08, 0xcd3523);
       add(TRUCKX+side*.819,.89,4.42,.336,.21,.085,headlight);
       add(TRUCKX+side*1.057,1.76,3.58,.05,.616,1.337,GLASS);
       add(TRUCKX+side*1.107,2.14,-1.5,.046,.31,6.597,0xa02b23);
