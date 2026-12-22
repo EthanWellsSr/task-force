@@ -285,6 +285,7 @@ class Blueprint {
   truck(x, z, yaw, color) {
     this.turned(x, z, 2.5, 8, yaw, 2.9);
     const g = new THREE.Group();
+    g.userData.vehicleHeight=2.9;
     g.position.set(x, 0, z); g.rotation.y = yaw; this.k.scene.add(g);
     this.k.trim(g, add => {
       add(0, .8, 0, 1.4, .3, 7.8, 0x25282a); add(0, 1.12, 1.2, 2.5, .3, 5.6, 0x4a4a3e);
@@ -351,6 +352,7 @@ class Blueprint {
     this.turned(x, z, 1.8, 4.2, yaw, 1.05, 0, .55);
     this.turned(x + .15 * Math.sin(yaw), z + .15 * Math.cos(yaw), 1.6, 2, yaw, .65, 1.05, .6);
     const g = new THREE.Group();
+    g.userData.vehicleHeight=1.68;
     g.position.set(x, 0, z); g.rotation.y = yaw; this.k.scene.add(g);
     this.k.trim(g, add => {
       add(0, .62, 0, 1.78, .56, 4.16, color); add(0, .95, -1.35, 1.66, .12, 1.3, color); add(0, .95, 1.6, 1.66, .12, .84, color);

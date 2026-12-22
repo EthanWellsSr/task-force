@@ -146,5 +146,48 @@ const Aftermath = (() => {
     };
   }
 
-  return {collapse,fragments};
+  // Move intact silhouettes separately from deformable building batches.
+  function vehicles(roots,origin,height) {
+    const bodies=roots.filter(o=>o.userData.vehicleHeight).map(mesh=>{
+      const position=mesh.position.clone(), rotation=mesh.quaternion.clone();
+      const delta=position.clone().sub(origin);
+      delta.y=0;
+      const start=delta.length()/height;
+      const truck=mesh.userData.vehicleHeight>2;
+      const direction=delta.normalize();
+      const side=new THREE.Vector3(direction.z,0,-direction.x);
+      const strength=(truck ? .58 : 1)*Math.max(0,1-start*1.4);
+      const local=direction.clone().applyQuaternion(rotation.clone().invert());
+      const lever=Math.abs(local.x)*(truck?1.25:.9)+Math.abs(local.z)*(truck?4:2.1);
+      return {mesh,position,rotation,start,direction,side,strength,lever};
+    });
+    const tilt=new THREE.Quaternion();
+    function update(age,front) {
+      for(const body of bodies) {
+        const {mesh,position,rotation,start,direction,side,strength}=body;
+        if(front<start || body.done) continue;
+        if(body.hit===undefined) body.hit=age;
+        const t=age-body.hit;
+        const duration=.89*strength;
+        const u=Math.min(1,t/Math.max(.01,duration));
+        const slide=1-Math.pow(1-Math.min(1,t/1.7),3);
+        mesh.position.copy(position).addScaledVector(direction,slide*strength*8);
+        mesh.position.y+=4.905*duration*duration*u*(1-u);
+        const roll=1.3*strength*Math.sin(u*Math.PI);
+        mesh.position.y+=body.lever*Math.sin(roll);
+        mesh.quaternion.copy(rotation).premultiply(tilt.setFromAxisAngle(side,roll));
+        mesh.rotateY(slide*strength*.65);
+        body.done=t>=1.7;
+      }
+    }
+    function restore(){
+      for(const b of bodies) {
+        b.mesh.position.copy(b.position);
+        b.mesh.quaternion.copy(b.rotation);
+      }
+    }
+    return {update,restore};
+  }
+
+  return {collapse,fragments,vehicles};
 })();

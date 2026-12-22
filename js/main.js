@@ -3730,7 +3730,8 @@ function nukeImpact(x, z) {
   c.surface.position.x=x;
   c.surface.position.z=z;
   c.diorama.add(c.surface);
-  const structures=G.map.structures.slice();
+  c.vehicles=Aftermath.vehicles(G.map.structures,cloud.group.position,c.cloudHeight);
+  const structures=G.map.structures.filter(o=>!o.userData.vehicleHeight);
   if (c.diorama.name.endsWith('-district')) structures.push(c.diorama);
   c.restoreStructures=Aftermath.collapse(structures,cloud.group,
     c.surface.material.uniforms.front,c.cloudHeight);
@@ -3867,6 +3868,7 @@ function updateNukeCine(dt) {
     c.cloud.group.scale.set(s, s, s);
     const front=s*(.15+.64*(1-Math.exp(-c.impactT*.65)));
     c.updateShards(c.impactT,front);
+    c.vehicles.update(c.impactT,front);
     c.surface.material.uniforms.front.value=front;
     c.surface.material.uniforms.age.value=c.impactT;
     c.cloud.volume.material.uniforms.age.value = c.impactT;
@@ -3879,6 +3881,7 @@ function updateNukeCine(dt) {
       G.scene.fog.far = c.fogFar;
       G.camera.far = c.camFarPlane;
       G.camera.updateProjectionMatrix();
+      c.vehicles.restore();
       c.restoreStructures();
       for (const child of c.hiddenDioramaObjects) child.visible = true;
       if (c.diorama) {
