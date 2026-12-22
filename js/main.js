@@ -3022,7 +3022,7 @@ function buildNukeBomb() {
 function buildMushroomCloud(B, sceneHeight = B * 5) {
   const H = sceneHeight;
   const g = new THREE.Group();
-  const volume = Plume.build(H);
+  const volume = Plume.build(H,G.mapId==='freightlock');
   g.add(volume);
 
   const surge = Plume.surge(H,G.mapId);

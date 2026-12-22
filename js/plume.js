@@ -34,8 +34,9 @@ const Plume = (() => {
              noise3(p*4.19)*.14 + noise3(p*8.35)*.06;
     }`;
 
-  function build(height) {
+  function build(height,water) {
     const uniforms = { field:{value:noiseTile()}, age:{value:0} };
+    uniforms.spray = { value:water ? 1 : 0 };
     const material = new THREE.ShaderMaterial({
       uniforms, transparent:true, depthWrite:false,
       vertexShader:`
@@ -47,6 +48,7 @@ const Plume = (() => {
           gl_Position=projectionMatrix*view;
         }`,
       fragmentShader:noise+`
+        uniform float spray;
         varying vec3 entry, ray;
         void main() {
           vec3 dir=normalize(ray);
@@ -73,7 +75,11 @@ const Plume = (() => {
             float curl=length(rim)-.168;
             float stem=r-.079-.047*q.y-.19*exp(-q.y*12.);
             float d=min(min(cap,curl+.4*(1.-lift)),max(stem,q.y-center));
-            if(d>.15) continue;
+            // Dense fallback rolls outward at the base and trails the faster
+            // pressure front. Leave an irregular skirt after the front fades.
+            float skirt=length(vec2((r-.19-.17*lift)*.55,q.y-.018))-.093;
+            skirt+=.22*(1.-lift)+.15*smoothstep(.49,.69,r);
+            if(min(d,skirt)>.15) continue;
             vec3 flow=q*8.;
             flow.y-=roll*1.56;
             float vortex=lift*(1.-smoothstep(.12,.36,length(rim)));
@@ -82,6 +88,14 @@ const Plume = (() => {
             flow.xz*=1.+.23*vortex*sin(phase-rim.y*5.);
             float n=mix(.5,billow(flow),.36+.64*lift);
             float density=clamp((.025-d+(n-.5)*.36)*11.,0.,1.);
+            float dust=0.;
+            if(skirt<.12) {
+              float grain=billow(vec3(q.xz*12./(1.+age*.036),q.y*18.-age*.48));
+              dust=clamp((.008-skirt+(grain-.5)*.24)*9.,0.,1.);
+              dust*=1.-smoothstep(.49,.68,r);
+            }
+            float cover=dust*(1.-density);
+            density+=cover;
             if(density<=.001) continue;
             float a=1.-exp(-density*stepLen*28.);
             float edge=clamp(1.+d*6.,0.,1.);
@@ -93,6 +107,9 @@ const Plume = (() => {
             heat+=max(0.,1.-q.y*4.)*.55*exp(-age*.46);
             vec3 fire=vec3(1.43,.46,.046)*heat+vec3(.46,.58,.74)*pow(heat,5.);
             vec3 color=ash*(1.-.57*heat)+fire;
+            vec3 haze=mix(vec3(.36,.285,.217),vec3(.64,.72,.75),spray);
+            haze*=.51+q.y*3.1+.49*n;
+            color=mix(color,haze,cover/density);
             accum.rgb+=(1.-accum.a)*a*color;
             accum.a+=(1.-accum.a)*a;
             if(accum.a>.986) break;
