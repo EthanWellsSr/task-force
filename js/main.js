@@ -2033,7 +2033,7 @@ function updateCrossbowBolts(dt) {
       if (damaged) {
         const killed = wasAlive && !hit.bot.alive;
         if (killed) bolt.killCount++;
-        UI.showHitmarker(killed);
+        UI.showHitmarker(killed, hit.head);
         if (!killed) AudioSys.hit(false);
       } else {
         UI.showInvulnerableHit();
@@ -6821,7 +6821,7 @@ function firePlayerShot(w) {
     return;
   }
   const pellets = def.pellets || 1;
-  let anyHit = false, anyKill = false, protectedHit = false, killCount = 0;
+  let anyHit = false, anyHeadshot = false, anyKill = false, protectedHit = false, killCount = 0;
   // Collateral is an explicit weapon capability, independent of optic choice
   // and magnification. Sniper rifles carry it; marksman/other firearms do not.
   const penetrates = !!def.collateral;
@@ -6879,6 +6879,7 @@ function firePlayerShot(w) {
       fxSpark(_sparkPt, true);
       if (damaged) {
         anyHit = true;
+        if (v.head) anyHeadshot = true;
         if (wasAlive && !v.bot.alive) { anyKill = true; killCount++; }
       } else protectedHit = true;
     }
@@ -6889,7 +6890,7 @@ function firePlayerShot(w) {
   }
 
   if (anyHit) {
-    UI.showHitmarker(anyKill);
+    UI.showHitmarker(anyKill, anyHeadshot);
     if (!anyKill) AudioSys.hit(false);
   } else if (protectedHit) {
     UI.showInvulnerableHit();

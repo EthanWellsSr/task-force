@@ -406,6 +406,8 @@ label { display:block; font-size:10px; letter-spacing:2px; color:#b7c1c9; margin
 .ch-dot { position:absolute; width:2px; height:2px; left:-1px; top:-1px; background:var(--cross); box-shadow:0 0 2px #000; }
 #hitmarker { position:absolute; left:50%; top:50%; }
 .hm { position:absolute; width:2px; height:10px; background:#fff; box-shadow:0 0 3px rgba(0,0,0,.9); }
+#hitmarker.headshot .hm { background:#ffc454; }
+#hitmarker.headshot { transform:scale(1.22); }
 #hitmarker.kill .hm { background:#e83a2a; }
 .hm1 { transform:translate(-8px,-14px) rotate(-45deg); }
 .hm2 { transform:translate(6px,-14px) rotate(45deg); }

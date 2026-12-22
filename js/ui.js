@@ -1313,10 +1313,11 @@ const UI = {
     if (c.timer !== timer) { c.timer = timer; this.$('matchTimer').textContent = timer; this.$('matchTimer').classList.toggle('final', timeLeft <= 30); }
   },
 
-  showHitmarker(kill) {
+  showHitmarker(kill, headshot = false) {
     const hm = this.$('hitmarker');
     hm.classList.remove('hidden');
     hm.classList.toggle('kill', !!kill);
+    hm.classList.toggle('headshot', headshot);
     clearTimeout(this._hmT);
     this._hmT = setTimeout(() => hm.classList.add('hidden'), kill ? 160 : 90);
   },
