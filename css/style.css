@@ -774,3 +774,4 @@ label { display:block; font-size:10px; letter-spacing:2px; color:#b7c1c9; margin
 }
 .sb-panel.narrow { width:min(720px,94vw); }
 #hud > :is(#minimap,#streaks,#vitals,#ammoBox,#killfeed,#scorebar,#objText,#streakBanner,#killMsg,#reloadHint) { zoom:var(--hud,1); }
+.class-editor #gearKit .weapon-list { max-height:none; }
