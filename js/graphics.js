@@ -436,5 +436,23 @@ const Graphics = (() => {
     return geo;
   }
 
-  return { shell, addSky, streetGlass, lightRooms, contactShadows, bevel, groundShadows, batchScenery, flash:makeFlash() };
+  // Local origin at the grip. The same sections serve the held, thrown,
+  // dropped and third-person versions of the hatchet.
+  function hatchet(add) {
+    add(shell([[-.36,.029,.032,0],[-.303,.032,.036,0],[-.22,.024,.031,.002],
+      [-.08,.029,.035,.006],[.045,.03,.035,0],[.068,.038,.042,-.003],
+      [.077,.033,.039,-.002]]),0x865333);
+    add(bevel(.043,.064,.062),0x40454a,0,0,-.332);
+    add(bevel(.034,.045,.049),0x777c7f,0,-.047,-.332);
+    // Blade widens towards the bit while both cheeks taper in thickness.
+    add(shell([[.018,.036,.051,0,.4],[.058,.022,.062,-.004,.35],
+      [.088,.011,.097,-.017,.32],[.106,.007,.105,-.018,.33]])
+      .rotateX(-Math.PI/2),0x656e76,0,0,-.333);
+    add(shell([[.105,.007,.105,-.018,.33],[.117,.001,.105,-.018,.45]])
+      .rotateX(-Math.PI/2),0xbec8ce,0,0,-.333);
+    for(let i=0;i<10;i++) add(new THREE.CylinderGeometry(.019,.019,.011,14)
+      .rotateX(Math.PI/2),i%2?0x393835:0x302e2a,0,.002,.043-i*.012);
+  }
+
+  return { hatchet, shell, addSky, streetGlass, lightRooms, contactShadows, bevel, groundShadows, batchScenery, flash:makeFlash() };
 })();

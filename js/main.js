@@ -1680,38 +1680,32 @@ function buildViewModel(w, switching = false) {
   vmRoot.add(g);
 }
 
-// #16c: held tomahawk viewmodel — a box-built hatchet gripped in one fist.
+// #16c: held tomahawk viewmodel — a tapered hatchet gripped in one fist.
 // The hatchet lives in a userData.axeBody group so updateCameraAndViewmodel
 // can hide it while the axe is airborne/on the ground (mag 0), leaving the
 // empty hand. Safe with the shared update loop: it carries adsPos +
 // muzzleLocal and no magPart/pumpPart/laser, all of which are guarded there.
 function buildAxeViewModel() {
   const g = new THREE.Group();
-  const mat = c => new THREE.MeshLambertMaterial({ color: c });
-  const box = (wd, h, d, c, x, y, z, group) => {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(wd, h, d), mat(c));
-    m.position.set(x, y, z);
-    (group || g).add(m);
-    return m;
-  };
-  const wood = 0x6e5637, steel = 0x9aa0a6, edge = 0xc6ccd2, glove = 0x24261f, skin = 0xc49a6c, sleeve = 0x44503b;
-  // the hatchet, tilted so the head reads against the sky as you hold it
-  const axe = new THREE.Group();
-  axe.rotation.set(0.15, 0, -0.12);
+  const axe = buildTomahawkMesh(0);
+  axe.rotation.set(.15,.04,-.27);
   g.add(axe);
-  box(0.028, 0.028, 0.44, wood, 0, 0, -0.14, axe);         // haft (runs forward)
-  box(0.03, 0.02, 0.05, wood, 0, 0.03, 0.06, axe);         // pommel knob
-  box(0.026, 0.15, 0.06, steel, 0, 0.055, -0.34, axe);     // head cheek
-  box(0.02, 0.17, 0.03, edge, -0.01, 0.055, -0.37, axe);   // bit / cutting edge
-  box(0.03, 0.05, 0.06, steel, 0, 0.055, -0.29, axe);      // poll behind the eye
   g.userData.axeBody = axe;
-  // a single fist wrapping the haft (camera-side thumb), with a short sleeve
   const hand = new THREE.Group();
-  hand.position.set(0, -0.01, -0.02);
-  box(0.05, 0.052, 0.06, glove, 0, 0, 0, hand);            // back of hand
-  for (let i = 0; i < 3; i++) box(0.048, 0.0125, 0.026, skin, 0, 0.014 - i * 0.016, -0.03, hand); // fingers
-  box(0.014, 0.03, 0.018, skin, -0.03, 0.014, -0.004, hand); // thumb
-  box(0.06, 0.055, 0.16, sleeve, 0, -0.015, 0.09, hand);   // cuff + forearm running off-frame
+  const glove = new THREE.MeshLambertMaterial({color:0x30332e,map:surfaceGrain});
+  function pad(w,h,d,x,y,z) {
+    const mesh=new THREE.Mesh(Graphics.bevel(w,h,d,.39),glove);
+    mesh.position.set(x,y,z);
+    hand.add(mesh);
+  }
+  pad(.058,.065,.086,.014,-.017,0);
+  for(let i=0;i<4;i++) pad(.033,.052,.02,-.015,-.006,-.032+.021*i);
+  pad(.054,.026,.034,.004,.019,-.026);
+  const sleeve=new THREE.Mesh(Graphics.shell([[.027,.067,.064,-.018],
+    [.065,.078,.075,-.018],[.082,.074,.072,-.02],[.10,.092,.09,-.026],
+    [.155,.088,.084,-.03],[.27,.107,.106,-.047]]),
+    new THREE.MeshLambertMaterial({color:0x69785a,map:soldierMaterial.map}));
+  hand.add(sleeve);
   g.add(hand);
   // shared-loop contract: an ADS anchor and a (never-shown) muzzle point
   g.userData.adsPos = new THREE.Vector3(0.04, -0.12, -0.4);
@@ -4713,17 +4707,16 @@ const _axeBox = new THREE.Box3();
 const _axeHitPt = new THREE.Vector3();
 const _axeStep = new THREE.Vector3();
 
-// box-built hatchet used for both the thrown mesh and the ground pickup
-function buildTomahawkMesh() {
-  const g = new THREE.Group();
-  const mat = c => new THREE.MeshLambertMaterial({ color: c });
-  const box = (wd, h, d, c, x, y, z) => {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(wd, h, d), mat(c));
-    m.position.set(x, y, z); m.castShadow = true; g.add(m);
-  };
-  box(0.03, 0.03, 0.4, 0x6e5637, 0, 0, 0);        // haft along z
-  box(0.026, 0.15, 0.06, 0x9aa0a6, 0, 0.04, -0.2); // head
-  box(0.02, 0.17, 0.03, 0xc6ccd2, -0.01, 0.04, -0.23); // bit
+function buildTomahawkMesh(offset=.14) {
+  const g=new THREE.Group();
+  Graphics.hatchet((geo,color,x=0,y=0,z=0)=>{
+    const material=new THREE.MeshPhongMaterial({color,map:finishGrain(false),
+      specular:color===0xbec8ce?0x81888b:0x202122,shininess:35});
+    const part=new THREE.Mesh(geo,material);
+    part.position.set(x,y,z+offset);
+    part.castShadow=offset!==0;
+    g.add(part);
+  });
   return g;
 }
 

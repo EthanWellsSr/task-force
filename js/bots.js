@@ -143,10 +143,12 @@ function buildSoldierWeaponMesh(ref) {
     const length = { pistol:.126, smg:.343, lmg:.622, shotgun:.565, sniper:.76, marksman:.68 }[model] || .5;
     const metal = 0x252b31, black = 0x16181a;
     g.userData.muzzle = g.position.z + length;
-    g.add(soldierSection('weapon/' + model, (pad, oval) => {
+    g.add(soldierSection('weapon/' + model, (pad, oval, strip, profile, add) => {
       if (model === 'tomahawk') {
-        pad(.043,.46,.04,0x775334,0,.068,-.09);
-        pad(.06,.103,.192,0x72787b,0,.263,-.05);
+        Graphics.hatchet((geo,color,x=0,y=0,z=0)=>{
+          geo.translate(x,y,z).rotateX(Math.PI/2);
+          add(geo,color,0,-.095,-.14);
+        });
         return;
       }
       if (model === 'pistol') {
