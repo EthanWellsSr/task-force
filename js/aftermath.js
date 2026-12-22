@@ -189,5 +189,35 @@ const Aftermath = (() => {
     return {update,restore};
   }
 
-  return {collapse,fragments,vehicles};
+  // Upper tiers break free first. The bottom tier stays lashed to the deck.
+  function cargo(group,origin,height,waterY) {
+    const loose=[];
+    group.children.forEach((mesh,i)=>{
+      const p=mesh.position;
+      if(p.y<3) return;
+      const side=Math.sign(p.z);
+      const distance=Math.hypot(p.x-origin.x,p.z-origin.z);
+      const lift=6+p.y*.85+i%4;
+      loose.push({mesh,base:p.clone(),start:distance/height,lift,
+        vz:side*(11+p.y*.72+i%5),vx:Math.sign(p.x)*(4+i%7),
+        spin:side*(.9+(i%9)*.15),splash:(lift+Math.sqrt(lift*lift+19.62*(p.y-waterY)))/9.81});
+    });
+    return (age,front)=>{
+      for(const item of loose) {
+        if(item.start>front || !item.mesh.visible) continue;
+        if(item.hit===undefined) item.hit=age;
+        const t=age-item.hit, {mesh,base,splash}=item;
+        const travel=Math.min(t,splash);
+        mesh.position.set(base.x+item.vx*travel,
+          base.y+item.lift*travel-4.905*travel*travel,base.z+item.vz*travel);
+        mesh.rotation.set(item.spin*travel,.26*travel,.32*travel);
+        if(t>splash) {
+          mesh.position.y-=9*(t-splash);
+          if(t>splash+.85) mesh.visible=false;
+        }
+      }
+    };
+  }
+
+  return {collapse,fragments,vehicles,cargo};
 })();

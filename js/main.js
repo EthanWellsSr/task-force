@@ -3733,6 +3733,11 @@ function nukeImpact(x, z) {
   c.vehicles=Aftermath.vehicles(G.map.structures,cloud.group.position,c.cloudHeight);
   const structures=G.map.structures.filter(o=>!o.userData.vehicleHeight);
   if (c.diorama.name.endsWith('-district')) structures.push(c.diorama);
+  if (c.freightlockOcean) {
+    structures.push(c.diorama.getObjectByName('freightlock-freighter-superstructure'));
+    c.updateCargo=Aftermath.cargo(c.diorama.getObjectByName('freightlock-fore-aft-cargo'),
+      cloud.group.position,c.cloudHeight,-c.B*.27);
+  }
   c.restoreStructures=Aftermath.collapse(structures,cloud.group,
     c.surface.material.uniforms.front,c.cloudHeight);
   c.updateShards=Aftermath.fragments(structures,cloud.group.position,c.cloudHeight,c.diorama);
@@ -3869,6 +3874,7 @@ function updateNukeCine(dt) {
     const front=s*(.15+.64*(1-Math.exp(-c.impactT*.65)));
     c.updateShards(c.impactT,front);
     c.vehicles.update(c.impactT,front);
+    c.updateCargo?.(c.impactT,front);
     c.surface.material.uniforms.front.value=front;
     c.surface.material.uniforms.age.value=c.impactT;
     c.cloud.volume.material.uniforms.age.value = c.impactT;
