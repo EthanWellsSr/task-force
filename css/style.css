@@ -657,6 +657,8 @@ label { display:block; font-size:10px; letter-spacing:2px; color:#b7c1c9; margin
 .sb-wrap tr.me td { background:#523221; color:#ffc299; font-weight:800; }
 /* best-weapon readout under each scoreboard name */
 .sb-wrap td small.sb-gun { display:block; font-size:9px; letter-spacing:.5px; color:inherit; opacity:.6; margin-top:2px; max-width:130px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+/* hue-independent "this is you" marker on the player's own row */
+.sb-wrap .me-tag { margin-left:8px; padding:2px 5px; font-size:9px; letter-spacing:1px; background:#ffc299; color:#3a2415; }
 .mvp { margin-left:8px; padding:2px 5px; font-size:9px; letter-spacing:1px; color:#1b1206; background:#ffd27a; }
 #endScreen .recap { display:flex; gap:18px; align-items:flex-start; }
 #endStats { display:flex; justify-content:center; margin-bottom:20px; }

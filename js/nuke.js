@@ -1055,10 +1055,13 @@ function updateNukeCine(dt) {
     if (_cineCamPos.distanceTo(_cineLook)<fit)
       _cineCamPos.sub(_cineLook).setLength(fit).add(_cineLook);
     // Damped camera impulse with continuous phase, independent of frame rate.
-    const kick = c.B*.058*Math.exp(-age*1.55);
-    _cineCamPos.x += Math.sin(age*22)*kick;
-    _cineCamPos.y += Math.sin(age*29)*kick;
-    _cineCamPos.z += Math.cos(age*17)*kick*.5;
+    // Reduced motion drops the shake entirely — the shot still tracks the cloud.
+    if (!UI.settings.reducedMotion) {
+      const kick = c.B*.058*Math.exp(-age*1.55);
+      _cineCamPos.x += Math.sin(age*22)*kick;
+      _cineCamPos.y += Math.sin(age*29)*kick;
+      _cineCamPos.z += Math.cos(age*17)*kick*.5;
+    }
   }
   G.camera.position.copy(_cineCamPos);
   G.camera.lookAt(_cineLook);

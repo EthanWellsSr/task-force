@@ -88,7 +88,7 @@ const CROSSHAIR_COLORS = { white: '#ffffff', green: '#5dff8a', cyan: '#4fe3ff', 
 
 // Display & audio defaults — single source of truth for both the initial
 // UI.settings values and the options-screen restore-defaults control.
-const DEFAULT_DISPLAY = { sens: 1.0, adsSens: 1.0, fov: 80, volume: 0.7, hudScale: 1.0, crossColor: 'white', crossDot: true };
+const DEFAULT_DISPLAY = { sens: 1.0, adsSens: 1.0, fov: 80, volume: 0.7, hudScale: 1.0, crossColor: 'white', crossDot: true, reducedMotion: false };
 
 const UI = {
   settings: {
@@ -123,14 +123,16 @@ const UI = {
 
   // ---------- persistence ----------
   loadSettings() {
-    try {
-      const s = JSON.parse(localStorage.getItem('tf_settings'));
-      if (s) Object.assign(this.settings, s);
-    } catch (e) {}
+    let stored = null;
+    try { stored = JSON.parse(localStorage.getItem('tf_settings')); } catch (e) {}
+    if (stored) Object.assign(this.settings, stored);
     if (!this.settings.friendlyDifficulty) this.settings.friendlyDifficulty = this.settings.difficulty || 'regular';
     if (!this.settings.enemyDifficulty) this.settings.enemyDifficulty = this.settings.difficulty || 'regular';
     this.settings.difficulty = this.settings.enemyDifficulty;
     this.normalizeKeybinds();
+    // honor an OS-level motion-reduce preference until the player picks their own in Options
+    if (!(stored && 'reducedMotion' in stored) && matchMedia('(prefers-reduced-motion: reduce)').matches)
+      this.settings.reducedMotion = true;
   },
   saveSettings() { localStorage.setItem('tf_settings', JSON.stringify(this.settings)); },
   normalizeKeybinds() {
@@ -178,6 +180,9 @@ const UI = {
     if (id === 'menu' || id === 'classScreen') this.renderProfileBadge();
     if (id) this.$(id).classList.remove('hidden');
     if (id === 'endScreen') this.$('endLocation').parentElement.scrollTop = 0;
+    // keyboard-first: a screen that opens takes focus on its primary action
+    const primaryOnShow = { endScreen: 'btnRematch', pauseScreen: 'btnResume' };
+    if (primaryOnShow[id]) this.$(primaryOnShow[id]).focus();
   },
 
   // P8: compact profile badge on the menu + Create-a-Class, e.g.
@@ -402,6 +407,7 @@ const UI = {
       this.$('crossColors').append(chip);
     }
     this.$('setCrossDot').onchange = e => { this.settings.crossDot = e.target.checked; this.saveSettings(); this.applyCrosshair(); };
+    this.$('setReducedMotion').onchange = e => { this.settings.reducedMotion = e.target.checked; this.saveSettings(); };
     this.$('setFullscreen').onchange = e => {
       const change = e.target.checked ? document.documentElement.requestFullscreen?.() : document.exitFullscreen?.();
       change?.catch?.(() => { this.$('setFullscreen').checked = !!document.fullscreenElement; });
@@ -494,6 +500,7 @@ const UI = {
     this.$('setAds').value = s.adsSens; this.$('setAdsVal').textContent = s.adsSens.toFixed(1);
     this.$('setHud').value = s.hudScale; this.$('setHudVal').textContent = Math.round(s.hudScale * 100) + '%';
     this.$('setCrossDot').checked = s.crossDot;
+    this.$('setReducedMotion').checked = !!s.reducedMotion;
     this.$('setFullscreen').checked = !!document.fullscreenElement;
     this.$('matchNote').textContent = MAIN.inMatch() ? 'Changes here apply to your next match.' : '';
     this.$('setSens').value = s.sens; this.$('setSensVal').textContent = s.sens.toFixed(1);
@@ -1407,6 +1414,7 @@ const UI = {
   // (main loop passes 0 when not — cache gates the DOM write)
   _stunV: 0,
   stunOverlay(v) {
+    if (this.settings.reducedMotion) v = Math.min(v, 0.65); // same softening as the flashbang whiteout
     if (v === this._stunV) return;
     this._stunV = v;
     this.$('stunFlash').style.opacity = v;
@@ -1416,7 +1424,9 @@ const UI = {
   // 40% of its rolled duration (the "hold"), then a linear fade-out.
   updateFlash(flashT, flashMaxT) {
     const u = flashMaxT > 0 ? Math.max(0, flashT) / flashMaxT : 0;
-    const v = u <= 0 ? 0 : u > 0.4 ? 1 : u / 0.4;
+    let v = u <= 0 ? 0 : u > 0.4 ? 1 : u / 0.4;
+    // reduced motion softens the full-white snap — the state still reads at partial opacity
+    if (this.settings.reducedMotion) v = Math.min(v, 0.65);
     if (v === this._flashV) return;
     this._flashV = v;
     this.$('flashWhite').style.opacity = v;
@@ -1424,6 +1434,7 @@ const UI = {
 
   // detonation whiteout: snap to full white, then fade to reveal the end screen
   nukeFlash() {
+    if (this.settings.reducedMotion) { this.clearNukeFlash(); return; } // no whiteout flash under reduced motion
     const el = this.$('nukeFlash');
     el.classList.remove('fade');
     el.classList.add('flash');
@@ -1502,7 +1513,7 @@ const UI = {
       <div class="sb-team${ffa ? ' ffa' : ''}"><div class="sb-head ${cls}"><span>${name}</span><span>${score}</span></div>
         <table><thead><tr><th>#</th><th>NAME</th>${ladder ? '<th>TIER</th>' : ''}<th>ACC%</th><th>K</th><th>D</th><th>A</th><th>K/D</th><th>DMG</th></tr></thead>
         <tbody>${list.map((c, i) => `<tr${c.isPlayer ? ' class="me"' : ''}><td>${i + 1}</td>
-          <td>${c.name}${c === best ? '<b class="mvp">TOP</b>' : ''}<small class="sb-gun">${this.bestGun(c)}</small></td>
+          <td>${c.name}${c === best ? '<b class="mvp">TOP</b>' : ''}${c.isPlayer ? '<b class="me-tag">YOU</b>' : ''}<small class="sb-gun">${this.bestGun(c)}</small></td>
           ${ladder ? `<td>${scores[c.team] || 0}</td>` : ''}
           <td>${this.accPct(c)}</td><td>${c.kills}</td><td>${c.deaths || 0}</td><td>${c.assists || 0}</td>
           <td>${(c.kills / Math.max(1, c.deaths || 0)).toFixed(2)}</td><td>${Math.round(c.dmgDealt || 0)}</td></tr>`).join('')}</tbody></table></div>`).join('');

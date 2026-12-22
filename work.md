@@ -4,8 +4,6 @@ Scope rules I'm using: single-file or tight edits to existing modules, testable 
 opening index.html or running checks/*.cjs, no new toolchains or assets beyond what's
 in the repo. Easiest first:
 
-8. Accessibility pass. Colorblind-safe team colors, a reduced-motion mode for camera shake
-   and flashes, and keyboard-only menu navigation where missing.
 9. Gamepad support. Map stick/mouse equivalents via the Gamepad API: move, aim, fire, jump,
    reload — additive only, no changes to existing input paths.
 10. Startup hitch. Profiling shows the only main-thread long task is a one-time ~70ms
@@ -33,6 +31,9 @@ in the repo. Easiest first:
 17. Recent match form. Store each finished match's result (map, mode, outcome, K/D) in
    Profile via localStorage and render a compact RECENT FORM strip on the end screen;
    cap it at five entries. Verify entries persist across rematches and a full reload.
+18. Scoreboard column sorting. Clicking the K/D/A/K-D/DMG headers re-ranks the live
+   scoreboard by that column (desc, name tie-break); keep the choice for the match and
+   reset it at match start. Verify with a Playwright click sequence against #sbBoards.
 
 Notes on my odds: items 3, 4, 7 are solid fits for me — mostly reading code,
 small targeted edits, verifiable in place. Items 2, 6, 8, 9 need more taste but are doable.
