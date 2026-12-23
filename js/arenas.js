@@ -842,6 +842,70 @@ function buildBreachworks(scene, colliders) {
     marks.transparent = true;
     marks.depthWrite = false;
   }
+  // Inward-facing roof glazing admits the existing directional light.
+  // Only its underside renders, keeping overhead cameras above the roof clear.
+  if (typeof document !== 'undefined') {
+    const roofGlass = paintLayer(1024,1024,636,(ctx,random) => {
+      for (let n=0;n<16;n++) {
+        ctx.save();
+        ctx.translate(n%4*256,Math.floor(n/4)*256);
+        ctx.beginPath();
+        ctx.rect(0,0,256,256);
+        ctx.clip();
+        ctx.fillStyle = n%5 ? '#adb9b666' : '#c3b49788';
+        ctx.fillRect(0,0,256,256);
+        for (let i=0;i<4;i++) {
+          const edge = ctx.createLinearGradient(0,0,0,36);
+          edge.addColorStop(0,'#34281dda');
+          edge.addColorStop(.3,'#6350396a');
+          edge.addColorStop(1,'#6a513100');
+          ctx.fillStyle = edge;
+          ctx.fillRect(0,0,256,36);
+          for (let j=0;j<170;j++) {
+            ctx.fillStyle = j%3 ? '#35231533' : '#98826050';
+            ctx.fillRect(random()*256,random()**3*27,1+random()*4,1+random()**3*31);
+          }
+          ctx.translate(256,0);
+          ctx.rotate(Math.PI/2);
+        }
+        for (let j=0;j<120;j++) {
+          ctx.fillStyle = j%4 ? '#fffce31c' : '#57463226';
+          ctx.fillRect(random()*256,0,1+random()*2,256);
+        }
+        if (n===3 || n===10) {
+          ctx.fillStyle = '#535453ef';
+          ctx.fillRect(0,0,256,256);
+          for (let j=0;j<256;j+=12) {
+            ctx.fillStyle = '#151b1b77';
+            ctx.fillRect(j,0,4,256);
+            ctx.fillStyle = '#9395888b';
+            ctx.fillRect(j+5,0,3,256);
+          }
+        }
+        ctx.restore();
+      }
+    });
+    const glazing = rangeFaces(roofGlass,face => {
+      for (const s of [-1,1]) for (let i=0;i<36;i++) for (let j=0;j<4;j++) {
+        const tile = (i*7+j*3+(s+1)*5+Math.floor(i/3))%16;
+        const x = (s<0 ? -12 : 5.5)+j*1.625;
+        face(x,roof-.02,-D+i*bay/4,[1.625,0,0],[0,0,bay/4],
+          tile%4*.25,Math.floor(tile/4)*.25,.25,.25);
+      }
+    },true);
+    glazing.transparent = true;
+    glazing.depthWrite = false;
+    glazing.side = THREE.FrontSide;
+  }
+  k.trim(scene,add => {
+    for (const s of [-1,1]) {
+      for (const j of [1,3])
+        add(s*(5.5+j*1.625),9.51,0,.068,.115,D*2,TRUSS);
+      for (let i=1;i<36;i++) if (i%4)
+        add(s*8.75,9.5,-D+i*bay/4,6.5,.125,.065,STEELD);
+    }
+  });
+
   // Suspended lighting is independent of the window glazing.
   const lamps = new THREE.Group();
   k.trim(lamps, add => {
@@ -882,7 +946,7 @@ function buildBreachworks(scene, colliders) {
         for (const offset of [-1, 1]) add(x, 8.75, z + bay / 2 + offset, .035, 1.2, .035, TRUSS);
       }
     }
-    for (const x of [-12, -9, -5.5, 0, 5.5, 9, 12]) add(x, 9.49, 0, .16, .2, D * 2, TRUSS);
+    for (const x of [-12, -8.75, -5.5, 0, 5.5, 8.75, 12]) add(x, 9.49, 0, .16, .2, D * 2, TRUSS);
   });
   // Alternating diagonal webs share one draw across all ten trusses.
   const webs = new THREE.InstancedMesh(new THREE.BoxGeometry(), k.mat(TRUSS), 200);
