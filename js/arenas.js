@@ -3921,6 +3921,24 @@ function buildDeadLease(scene, colliders) {
   });
   const skyPane = new THREE.MeshLambertMaterial({map:glazing,emissive:0x657786});
   const pane = new THREE.PlaneGeometry(1,1).rotateX(Math.PI/2);
+  // Bake a diffuse light footprint below each glazed grid. Keep it on
+  // the slab so the depth buffer masks it under desks and machinery.
+  const daylight = prints(surface(512,875,ctx => {
+    const edge = ctx.createRadialGradient(256,256,32,256,256,254);
+    edge.addColorStop(0,'#b7d8ff4b');
+    edge.addColorStop(.55,'#a4c6ed34');
+    edge.addColorStop(1,'#92b2dc00');
+    ctx.fillStyle = edge;
+    ctx.fillRect(0,0,512,512);
+    ctx.globalCompositeOperation = 'destination-out';
+    ctx.shadowColor = '#000';
+    ctx.shadowBlur = 19;
+    ctx.fillStyle = '#0004';
+    for (let i=1;i<6;i++) {
+      ctx.fillRect(i*512/6-3,0,6,512);
+      ctx.fillRect(0,i*512/6-3,512,6);
+    }
+  }));
   k.trim(scene,add => {
     for (const [u,v,h,w,d] of [[342,135,H,6,2],[342,168,H,6,2],[387,221,H,2,5],
       [503,223,H,2,6],[463,286,H,5,2],[416,73,TALL,4,5],[525,73,TALL,4,5]]) {
@@ -3929,12 +3947,15 @@ function buildDeadLease(scene, colliders) {
       glass.scale.set(w,1,d);
       glass.position.set(x,h-.018,z);
       scene.add(glass);
+      daylight.place(x-Math.min(.88,w*.15),.026,z-.51,0,w*1.38,d*1.48,true);
       for (let i=0;i<=w;i++)
         add(x-w/2+i,h-.085,z,.07,.14,d+.08,0x343e41);
       for (let i=0;i<=d;i++)
         add(x,h-.09,z-d/2+i,w+.08,.14,.07,0x485053);
     }
   });
+
+  daylight.finish(true);
 
   // Missing panels and loops of abandoned wiring away from light fixtures.
   const cable = new THREE.MeshLambertMaterial({color:0x211f19});
@@ -4002,13 +4023,15 @@ function buildDeadLease(scene, colliders) {
       }
       indices.push(base,base+1,base+2,base,base+2,base+3);
     }
-    function finish() {
+    function finish(light=false) {
       const g = new THREE.BufferGeometry();
       g.setAttribute('position',new THREE.Float32BufferAttribute(xyz,3));
       g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
       g.setIndex(indices);
       g.computeVertexNormals();
-      scene.add(new THREE.Mesh(g,new THREE.MeshLambertMaterial({map,alphaTest})));
+      const material = light ? new THREE.MeshBasicMaterial({map,transparent:true,
+        blending:THREE.AdditiveBlending,depthWrite:false}) : new THREE.MeshLambertMaterial({map,alphaTest});
+      scene.add(new THREE.Mesh(g,material));
     }
     return {place,finish};
   }
