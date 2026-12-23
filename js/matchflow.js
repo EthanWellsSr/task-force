@@ -240,8 +240,9 @@ function deploy() {
       daring); // allowAll: the reward preset mounts cross-category attachments
     // SCAVENGER no longer doubles reserve here (#6) — it resupplies off
     // corpses in updateScavenger(); everyone spawns with normal reserve.
-    // bottomless: Daring David's hidden unlimited-ammo Easter egg (see fire path)
-    return { def: w, mag: w.mag, reserve: w.reserve, bottomless: daring };
+    // #32: built through the shared constructor so every re-arm path keeps one
+    // state shape, bottomless flag included.
+    return weaponStateForKey(cls[slot], { def: w, bottomless: daring });
   };
   if (isGunGameMode()) {
     setPlayerGunGameWeapon();

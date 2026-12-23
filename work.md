@@ -4,12 +4,6 @@ Scope rules I'm using: single-file or tight edits to existing modules, testable 
 opening index.html or running checks/*.cjs, no new toolchains or assets beyond what's
 in the repo. Easiest first:
 
-32. Bottomless flag consistency. matchflow's state builder sets bottomless on Daring
-    David's loadout but weaponStateForKey (js/main.js) — the helper Gun Game tiers and
-    test fixtures re-arm through — drops it, so a mid-match re-arm can lose the
-    unlimited-ammo behavior the fire path and HUD reload hint read. Thread the flag
-    through both constructors and verify in Playwright that a bottomless state rebuilt
-    via the helper still suppresses the RELOAD prompt.
 33. Crossbow draw tell. A fired crossbow spends ~1.2 s re-cocking, and during that
     window the HUD says nothing — per-shot guns suppress the reload hint and #ammoMag
     just reads 0 while a fresh bolt seats on the rail. Show a subtle drawing state on
@@ -65,6 +59,12 @@ in the repo. Easiest first:
     the explosion-shake system and dropped under reduced motion; verify in Playwright
     that firing deviates pitch off the view baseline, settles exactly back to it,
     kicks harder on a heavy weapon than a pistol, and stays silent under RM.
+41. Stun self-tell. A stun grenade sets player.stunT (js/throwables.js:1205), but the
+    only consequence is look speed dropping to 15% (js/main.js) — no visual says why
+    your aim suddenly feels like wading. While player.stunT runs, show a stunned cue
+    (a subtle screen-edge desaturation or crosshair wobble plus a small icon) that
+    fades out with the effect, suppressed under reduced motion; verify in Playwright
+    that arming stunT raises the cue, draining the timer clears it, and RM keeps it quiet.
 
 Notes on my odds: items 3, 4, 7 are solid fits for me — mostly reading code,
 small targeted edits, verifiable in place. Items 2, 6, 8, 9 need more taste but are doable.

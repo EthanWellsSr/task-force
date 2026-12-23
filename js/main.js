@@ -112,9 +112,13 @@ function rankedCombatants(combatants) {
     (b.kills - a.kills) || ((a.deaths || 0) - (b.deaths || 0)) || a.name.localeCompare(b.name));
 }
 
-function weaponStateForKey(key) {
-  const w = WEAPONS[key];
-  return { def: w, mag: w.mag, reserve: w.reserve };
+// #32: one state constructor for every re-arm path — Gun Game tiers and test
+// fixtures rebuild through here too, so it must be able to carry the bottomless
+// flag (Daring David) instead of silently dropping it. opts.def swaps in an
+// attachment-resolved def; opts.bottomless threads the unlimited-ammo flag.
+function weaponStateForKey(key, opts = {}) {
+  const w = opts.def || WEAPONS[key];
+  return { def: w, mag: w.mag, reserve: w.reserve, bottomless: !!opts.bottomless };
 }
 
 function gunGameWeaponKey(c) {
