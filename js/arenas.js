@@ -1523,6 +1523,7 @@ function buildBreachworks(scene, colliders) {
     }
   });
 
+  const uprights = [];
   // Frame individual sheets without bridging the doorway and window cuts.
   k.trim(scene, add => {
     for (const mesh of scene.children) {
@@ -1552,8 +1553,11 @@ function buildBreachworks(scene, colliders) {
       const sheets = Math.ceil(span / 1.6);
       for (let i = 0; i <= sheets; i++) {
         const u = (i/sheets-.5)*(span-.1);
-        if (!touches(u,y)) batten(u,y-(underSill ? .05 : 0),.085,
-          height-(underSill ? .11 : .01),.075,0x99764c);
+        if (touches(u,y)) continue;
+        const length = height-(underSill ? .11 : .01);
+        batten(u,y-(underSill ? .05 : 0),.085,length,.075,0x99764c);
+        if (partitions.includes(mesh))
+          uprights.push({x:x+(alongX ? u : 0),z:z+(alongX ? 0 : u),alongX,length});
       }
     }
     for (const sign of [-1, 1]) {
@@ -1566,6 +1570,57 @@ function buildBreachworks(scene, colliders) {
       }
     }
   });
+
+  // Skin the narrow battens separately so the grain follows the timber
+  // and nails line up with the feet and heads of the studs.
+  if (typeof document !== 'undefined') {
+    const stock = paintLayer(768,1024,462,(ctx,random) => {
+      for (let i=0;i<12;i++) {
+        ctx.save();
+        ctx.translate(64*i,0);
+        ctx.beginPath();
+        ctx.rect(0,0,64,1024);
+        ctx.clip();
+        ctx.fillStyle = ['#91673e','#956f49','#735234','#ac8353'][i%4];
+        ctx.fillRect(0,0,64,1024);
+        for (let j=0;j<1300;j++) {
+          ctx.fillStyle = j%3 ? '#35210e2b' : '#f8dfaa46';
+          ctx.fillRect(random()*64,random()*1024,1+random(),random()**3*102);
+        }
+        const dirt = ctx.createLinearGradient(0,0,0,173);
+        dirt.addColorStop(0,'#2c1c10d9');
+        dirt.addColorStop(1,'#59391900');
+        ctx.fillStyle = dirt;
+        ctx.fillRect(0,0,64,173);
+        for (let j=0;j<75;j++) {
+          ctx.fillStyle = j%3 ? '#422309a8' : '#dab478bf';
+          ctx.fillRect(j%2 ? 0 : 64,random()*1024,(j%2 ? 1 : -1)*random()*9,random()*31);
+        }
+        for (let j=0;j<i%5;j++)
+          plyHit(ctx,random,random()*52+6,213+random()*573,6+random()*5,false);
+        for (const y of [31,87,318,610,892,984]) {
+          const x = 20+random()*24;
+          ctx.fillStyle = '#552e16ac';
+          ctx.fillRect(x-3,y,6,-random()*42);
+          ctx.fillStyle = '#291c12';
+          ctx.beginPath();
+          ctx.ellipse(x,y,6,4,0,0,Math.PI*2);
+          ctx.fill();
+          ctx.fillStyle = '#b19b77';
+          ctx.fillRect(x-3,y,6,2);
+        }
+        ctx.restore();
+      }
+    });
+    rangeFaces(stock,face => uprights.forEach(({x,z,length,alongX},i) => {
+      for (const side of [-1,1]) {
+        const offset = side*.108;
+        face(x+(alongX ? -.0425 : offset),.005,z+(alongX ? offset : -.0425),
+          alongX ? [.085,0,0] : [0,0,.085],[0,length,0],
+          ((i*5+side+1)%12+.02)/12,0,.96/12,1);
+      }
+    }));
+  }
 
   // Hardware stays on the solid side of each cut. Hinge leaves and the
   // empty latch recess remain where the practice doors were stripped.
