@@ -5056,24 +5056,30 @@ function buildDeadLease(scene, colliders) {
     ctx.scale(1,.5);
     ctx.fillStyle = '#bcb8b0';
     ctx.fillRect(0,0,512,512);
-    for (let i=0;i<220;i++) {
-      const x = random()*512, y = random()*512;
-      ctx.fillStyle = '#24180f19';
-      ctx.fillRect(x,y,1+random()*8,random()*170);
-      if (i%3) continue;
-      for (let j=0;j<60;j++) {
-        ctx.fillStyle = j%3 ? '#522b19a0' : '#251c1880';
-        ctx.fillRect(x+random()*36,y+random()*20,random()*8,random()*7);
+    // Chalked, sun-faded enamel that rusts through in scabs, not in stripes.
+    for (let i=0;i<90;i++) {
+      const x = random()*512, y = random()*512, r = 25+random()*85, g = ctx.createRadialGradient(x,y,0,x,y,r);
+      g.addColorStop(0,['#e6e2d640','#6a645a30','#8a847838'][i%3]); g.addColorStop(1,'#9a948800');
+      ctx.fillStyle = g; ctx.fillRect(x-r,y-r,2*r,2*r);
+    }
+    for (let i=0;i<34;i++) {
+      let x = random()*512, y = 512-random()**1.7*470;
+      const size = 1.5+random()**2*7;
+      for (let j=0;j<34;j++) {
+        x += (random()-.5)*size*1.6; y += (random()-.5)*size*1.2;
+        ctx.fillStyle = j<20 ? '#6e3d24b0' : '#3b2217a0';
+        ctx.beginPath(); ctx.arc(x,y,size*(.25+random()*.6),0,7); ctx.fill();
       }
+      ctx.fillStyle = '#6a3a221c'; ctx.fillRect(x-size,y,size*2,20+random()*50);
     }
     const dirt = ctx.createLinearGradient(0,320,0,512);
     dirt.addColorStop(0,'#201a1500');
     dirt.addColorStop(1,'#28221dbb');
     ctx.fillStyle = dirt;
     ctx.fillRect(0,320,512,192);
-    for (let i=0;i<26000;i++) {
-      ctx.fillStyle = i%2 ? '#44382f55' : '#e3dacc55';
-      ctx.fillRect(random()*512,random()*512,random()*3,2);
+    for (let i=0;i<9000;i++) {
+      ctx.fillStyle = i%2 ? '#44382f26' : '#e3dacc22';
+      ctx.fillRect(random()*512,random()*512,1.4,1.4);
     }
     ctx.restore();
     const haze = ctx.createLinearGradient(0,256,0,512);
@@ -5204,8 +5210,8 @@ function buildDeadLease(scene, colliders) {
     wheels.castShadow = wheels.receiveShadow = true;
     scene.add(wheels);
   }
-  sedan(405,338,0xb7b4a8); sedan(592,196,0x667988);
-  sedan(566,330,0x865e45); sedan(585,255,0x524944,true);
+  sedan(405,338,0xc2bda9); sedan(592,196,0x8d9ea6);
+  sedan(566,330,0xb0a47e); sedan(585,255,0x524944,true);
   plates.finish();
   const drumStart = scene.children.length;
   const drums = (u, v, y = 0) => raised(y, () => { for (const a of [-.42, .42]) for (const b of [-.42, .42]) k.barrel(p.x(u) + a, p.z(v) + b, a * b > 0 ? 0x4e6572 : 0x8a4a35); });
