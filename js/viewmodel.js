@@ -29,7 +29,7 @@ const VM_OPTIC = {
   f2000: { y: 0.056, z: -0.18 },
   crossbow: { y: 0.065, z: -0.16 },
   m4a1: { y: 0.059, z: -0.18 },
-  scar: { y: 0.055, z: -0.14 },
+  scar: { y: 0.063, z: -0.14 },
   ak47: { y: 0.069, z: -0.24 },
   acr: { y: 0.041, z: -0.16 },
   tar21: { y: 0.048, z: -0.1 },
@@ -61,7 +61,7 @@ const VM_GRIP = {
   mac10: { y:-.04, z:-.211 }, m60: { y:-.06, z:-.51 },
   f2000: { y: -0.07, z: -0.46 },
   m4a1: { y: -0.039, z: -0.5 },
-  scar: { y: -0.045, z: -0.42 },
+  scar: { y: -0.028, z: -0.44 },
   ak47: { y: -0.043, z: -0.52 },
   acr: { y: -0.043, z: -0.47 },
   tar21: { y: -0.066, z: -0.5 },
@@ -939,17 +939,69 @@ const VM_RECIPES = {
     o(0.018, 0.012, 0.3, bluedHi, 0, 0.074, -0.19);
     return 1.07;
   },
-  scar({ p, s, m, black }) {
-    const tan = 0x8d7c58, tanDk = 0x6f6248;
-    p(0.055, 0.1, 0.56, tan, 0, 0.005, -0.27);       // tall slab receiver
-    p(0.026, 0.026, 0.22, black, 0, 0.012, -0.65);   // barrel
-    m(0.04, 0.12, 0.085, tanDk, 0, -0.095, -0.16);   // 20-rd box mag
-    p(0.05, 0.09, 0.16, tan, 0, 0.005, 0.09);        // wide stock
-    p(0.04, 0.028, 0.1, tanDk, 0, 0.062, 0.08);      // cheek riser
-    p(0.03, 0.07, 0.035, black, 0, -0.07, -0.02);    // grip
-    s(0.014, 0.042, 0.02, black, 0, 0.062, -0.54);   // folding front sight
-    s(0.018, 0.034, 0.02, black, 0, 0.058, -0.08);
-    return 0.78;
+  scar({ p, s, m, ring, cyl, dark, mid, black }) {
+    // FN SCAR-H / MK 17 MOD 0: matte FDE aluminum-and-polymer body, black
+    // controls and furniture. The full-length flat-top rail runs unbroken from
+    // the receiver rear over the handguard to the muzzle end; the skeleton
+    // side-folding stock and the flip-up sights are what make the silhouette.
+    const tan = 0x8e8264, tanDk = 0x6b6149;
+    // Upper and lower receiver split at the takedown line, seam between.
+    p(0.052, 0.050, 0.30, tan, 0, 0.027, -0.14);     // upper receiver slab
+    p(0.050, 0.046, 0.30, tan, 0, -0.019, -0.14);    // lower receiver
+    p(0.053, 0.004, 0.29, tanDk, 0, 0.001, -0.14);   // takedown seam line
+    p(0.004, 0.028, 0.068, tanDk, 0.028, 0.020, -0.095); // ejection port door (right face)
+    p(0.010, 0.013, 0.026, black, -0.029, 0.033, -0.040); // charging handle knob, left rear
+    p(0.004, 0.008, 0.095, tanDk, -0.027, 0.031, -0.095); // its rod channel
+    for (const side of [-1, 1])                       // ambidextrous fire selector
+      p(0.008, 0.013, 0.034, black, side * 0.027, -0.008, -0.062);
+    p(0.009, 0.018, 0.022, black, -0.029, -0.030, -0.115); // mag release button (left)
+    p(0.007, 0.012, 0.016, black, -0.028, -0.002, -0.140); // bolt catch paddle above it
+    // Full-length picatinny top: tan slab with dark cross-slot lines.
+    p(0.046, 0.010, 0.59, tan, 0, 0.057, -0.28);
+    for (let i = 0; i < 26; i++) p(0.047, 0.004, 0.009, tanDk, 0, 0.063, -0.020 - i * 0.021);
+    // Boxy handguard under the rail, forward of the receiver seam.
+    p(0.050, 0.046, 0.31, tan, 0, -0.004, -0.44);
+    for (const side of [-1, 1])                       // longitudinal relief grooves
+      p(0.003, 0.007, 0.26, tanDk, side * 0.0255, -0.014, -0.44);
+    p(0.038, 0.034, 0.045, black, 0, 0.004, -0.615);  // gas block collar at the muzzle end
+    // Heavier 7.62 barrel and A4-style birdcage flash hider.
+    cyl(0.0135, 0.15, mid, 0, 0.008, -0.69);
+    cyl(0.019, 0.055, dark, 0, 0.008, -0.795);
+    p(0.006, 0.008, 0.040, black, 0, 0.023, -0.790);
+    for (const side of [-1, 1]) p(0.008, 0.006, 0.040, black, 0.017 * side, 0.008, -0.790);
+    // Straight steel 20-round STANAG-pattern box mag with floorplate lip.
+    m(0.038, 0.135, 0.082, black, 0, -0.103, -0.145);
+    m(0.042, 0.011, 0.090, dark, 0, -0.176, -0.145);
+    m(0.016, 0.016, 0.012, mid, 0, -0.166, -0.108);   // rear latch nub
+    for (const side of [-1, 1]) for (const z of [-0.166, -0.145, -0.124])
+      m(0.004, 0.096, 0.008, dark, side * 0.019, -0.110, z); // feed-rib lines
+    p(0.036, 0.092, 0.050, tan, 0, -0.075, -0.020).rotation.x = -0.26; // raked grip
+    p(0.040, 0.018, 0.052, tan, 0, -0.034, -0.008);   // beavertail flare at the top
+    p(0.034, 0.010, 0.078, tanDk, 0, -0.052, -0.068); // trigger guard bottom strap
+    p(0.006, 0.020, 0.010, black, 0, -0.040, -0.096); // trigger blade
+    // Skeleton side-folding stock: hinge housing with latch button, upper arm
+    // to the butt column, lower strut leaving two openings between them.
+    p(0.046, 0.044, 0.058, tan, 0, 0.010, 0.032);     // hinge housing on the receiver rear
+    p(0.016, 0.009, 0.022, black, 0, 0.036, 0.030);   // stock release button on top
+    p(0.038, 0.024, 0.150, tan, 0, 0.018, 0.125);     // upper arm back to the butt
+    p(0.046, 0.078, 0.042, tan, 0, -0.006, 0.215);    // butt column
+    p(0.042, 0.072, 0.013, black, 0, -0.006, 0.240);  // rubber buttpad
+    const strut = p(0.030, 0.018, 0.150, tan, 0, -0.024, 0.125);
+    strut.rotation.x = 0.10;                          // lower member rising toward the hinge
+    p(0.040, 0.016, 0.070, tan, 0, 0.038, 0.095);     // cheek piece step on the arm top
+    p(0.012, 0.016, 0.030, black, -0.030, -0.012, 0.030); // stock catch lever at the hinge
+    // Flip-up irons seated on the rail: rear aperture peep with protective
+    // cheeks at the rail's end, hooded front blade just behind the gas block.
+    s(0.032, 0.013, 0.032, black, 0, 0.064, -0.018);  // rear hinge base on the rail
+    s(0.016, 0.010, 0.010, black, 0, 0.070, -0.018);  // stem rising to the ring
+    for (const side of [-1, 1])                       // cheeks framing the aperture
+      s(0.006, 0.028, 0.010, black, side * 0.0205, 0.086, -0.018);
+    ring(0.017, 0.012, black, 0, 0.086, -0.018);      // peep aperture at the eye line
+    s(0.028, 0.013, 0.034, black, 0, 0.066, -0.585);  // front sight base on the rail
+    for (const side of [-1, 1])                       // slim protective ears leaning inward
+      s(0.005, 0.032, 0.012, black, side * 0.011, 0.084, -0.585).rotation.z = side * 0.10;
+    s(0.004, 0.028, 0.007, dark, 0, 0.070, -0.585);   // hooded blade; tip meets the aperture
+    return 0.86;
   },
   acr({ p, s, m, dark, mid }) {
     const poly = 0x454a52;
