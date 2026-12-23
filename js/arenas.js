@@ -3938,6 +3938,8 @@ function buildDeadLease(scene, colliders) {
 
   // Missing panels and loops of abandoned wiring away from light fixtures.
   const cable = new THREE.MeshLambertMaterial({color:0x211f19});
+  const collapse = sequence(194);
+  const chipped = new THREE.MeshLambertMaterial({map:tiles,color:0xb2aca0});
   for (const [u,v] of [[352,146],[387,258],[501,185],[472,132],[527,232],[335,109]]) {
     const x = Math.round(p.x(u)/1.2)*1.2+.6, z = Math.round(p.z(v)/.6)*.6+.3;
     k.box(x,H-.021,z,1.17,.036,.57,0x171d1e,nsf);
@@ -3945,6 +3947,36 @@ function buildDeadLease(scene, colliders) {
       for (const side of [-1,1]) add(x,H-.053,z+side*.29,1.2,.06,.028,0x74736c);
       add(x-.36,H-.064,z,.046,.06,.58,0x474e49);
     });
+    // Tear adjacent bays to different depths. Pivot the loose boards
+    // about their remaining edge so they meet the grid after rotation.
+    const count = v===258 || v===146 ? 4 : v===109 ? 1 : 2;
+    for (let i=1;i<=count;i++) {
+      const dz = i%2 ? 1 : -1, cz = z+dz*Math.ceil(i/2)*.6;
+      k.box(x,H-.021,cz,1.17,.036,.57,0x141919,nsf);
+      k.trim(scene,add => {
+        add(x,H-.051,cz+dz*.29,1.2,.06,.024,0x706e65);
+        add(x+.34,H-.079,cz,.061,.07,.6,0x443830);
+        for (const side of [-1,1]) add(x+side*.59,H-.063,cz,.026,.085,.6,0x75746c);
+      });
+      if (i%2===0 || count===1) {
+        const angle = .34+collapse()*.88;
+        const board = k.box(x,H-.075-.28*Math.sin(angle),cz+dz*(.28-.28*Math.cos(angle)),
+          1.13,.031,.56,CEIL,nsf);
+        board.material = chipped;
+        board.rotation.x = -dz*angle;
+      }
+    }
+    const lean = .12+collapse()*.17;
+    const spar = k.box(x-.58,H-.045-.88*Math.sin(lean),z,.026,.031,1.76,0x979181,nsf);
+    spar.rotation.x = lean;
+    for (let i=0;i<count*4;i++) {
+      const length = .05+collapse()**3*.55;
+      const shard = k.box(x+collapse()*1.72-.86,.034+i*.00018,z+collapse()*1.9-.95,
+        length,.022,length*(.26+collapse()*.45),CEIL,nsf);
+      shard.rotation.y = collapse()*Math.PI;
+      shard.material = chipped;
+    }
+    if (v===109 || v===185) continue;
     const path = new THREE.CatmullRomCurve3([
       new THREE.Vector3(x-.33,H-.04,z),new THREE.Vector3(x-.24,H-.47,z+.07),
       new THREE.Vector3(x+.09,H-.58-(u%4)*.06,z-.03),new THREE.Vector3(x+.4,H-.04,z-.16)]);
