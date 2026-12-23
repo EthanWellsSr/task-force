@@ -3628,7 +3628,8 @@ function buildDeadLease(scene, colliders) {
   const carpet = flooring(true), vinyl = flooring(false);
   floor(376, 22, 564, 118, 0x7c7468);
   floor(376, 118, 564, 177, 0x7c7468).material = vinyl;
-  floor(376, 177, 549.5, 311, 0x7c7468).material = vinyl;
+  for (const [a, b, c, d] of [[376, 177, 456, 311], [456, 177, 491.5, 193], [456, 258, 491.5, 311], [491.5, 177, 549.5, 311]])
+    floor(a, b, c, d, 0x7c7468).material = vinyl;
   floor(549.5, 177, 564, 230, CONC);
   floor(309, 57, 376, 207, 0x7c7468).material = carpet;
   floor(564, 147, 579, 177, 0x7c7468).material = vinyl;
@@ -3721,7 +3722,7 @@ function buildDeadLease(scene, colliders) {
   wall(433, 147.5, 433, 177, [[161, 2.9, 0, 2.6]]);
   p.block(455, 147.5, 485, 177, H, INNER); p.block(485, 147.5, 492, 153, H, INNER); p.block(485, 173, 492, 177, H, INNER);
   p.block(398, 193, 456, 258, H, INNER);
-  wall(456, 193, 491.5, 193, [[485.3, 1.75]]); wall(491.5, 193, 491.5, 258, []);
+  wall(456, 193, 491.5, 193, [[485.3, 1.75]]); wall(491.5, 193, 491.5, 258, [win(211), win(240)]);
   wall(456, 258, 491.5, 258, [[460.5, 1.65]]);
   p.block(398, 274.5, 433.5, 311, H, INNER);
   wall(433, 274.5, 491.5, 274.5, [[457.8, 2.6, 0, 2.6]]); wall(491.5, 274.5, 491.5, 311, []);
@@ -3730,6 +3731,27 @@ function buildDeadLease(scene, colliders) {
   wall(514.4, 192.5, 514.4, 311, [door(283.5)]); wall(514.4, 192.5, 549.5, 192.5, [door(535.7)]);
   wall(514.4, 258.4, 549.5, 258.4, [door(539.5)]);
   wall(549.5, 192.5, 549.5, 311, []);
+
+  // Weather face over an inner wall. `side` picks the face it covers.
+  function clad(u1,v1,u2,v2,side,gaps = [],off = .08) {
+    const alongX = u1!==u2, along = q => alongX ? p.x(q) : p.z(q);
+    const at = (alongX ? p.z(v1) : p.x(u1))+side*(off+.007);
+    const [a,b] = (alongX ? [u1,u2] : [v1,v2]).map(along);
+    const sheet = (s,t,y1,y2) => {
+      if (t-s<.01 || y2-y1<.01) return;
+      if (alongX) k.box((s+t)/2,(y1+y2)/2,at,t-s,y2-y1,.014,OFFICE,nsf);
+      else k.box(at,(y1+y2)/2,(s+t)/2,.014,y2-y1,t-s,OFFICE,nsf);
+    };
+    let s = a;
+    for (const [c,w,bottom = 0,top = 2.2] of gaps) {
+      const l = along(c)-w/2, r = l+w;
+      sheet(s,l,0,H); sheet(l,r,0,bottom); sheet(l,r,top,H); s = r;
+    }
+    sheet(s,b,0,H);
+  }
+  clad(456,193,456,258,1,[],0);
+  clad(456,193,491.5,193,1,[[485.3,1.75]]); clad(456,258,491.5,258,-1,[[460.5,1.65]]);
+  clad(491.5,193,491.5,258,-1,[win(211),win(240)]);
 
   // All printed finishes belong to this match. Stable local seeds leave
   // the gameplay random stream alone and keep wear consistent on replay.
@@ -3887,7 +3909,8 @@ function buildDeadLease(scene, colliders) {
     ceiling.material = h===TALL ? k.mat(CONC) : suspended;
     k.box((a + b) / 2, h + .32, (c + d) / 2, b - a + .3, .2, d - c + .3, ROOF, ns);
   };
-  roof(376, 22, 564, 118, TALL); roof(376, 118, 564, 177, H); roof(376, 177, 549.5, 311, H);
+  roof(376, 22, 564, 118, TALL); roof(376, 118, 564, 177, H); roof(376, 177, 456, 311, H);
+  roof(456, 177, 491.5, 193, H); roof(456, 258, 491.5, 311, H); roof(491.5, 177, 549.5, 311, H);
   roof(309, 57, 376, 207, H);
   roof(564, 148, 579, 177, H);
   for (const [a, b, c, d] of [[549.5, 230, 559.5, 311], [559.5, 266, 570, 311]]) p.block(a, b, c, d, .42, ROOF, { y: H, ...ns });
@@ -3899,7 +3922,7 @@ function buildDeadLease(scene, colliders) {
   };
   for (const u of [415, 470, 525]) for (const v of [58, 88]) light(u, v, TALL, 3);
   for (const [u, v] of [[342, 74], [330, 118], [355, 118], [330, 150], [355, 150], [342, 185], [387, 160], [387, 200], [387, 245], [387, 290], [410, 133], [470, 133], [535, 133], [415, 162],
-    [444, 185], [503, 165], [503, 200], [503, 245], [474, 222], [430, 266], [475, 266], [462, 293],
+    [444, 185], [503, 165], [503, 200], [503, 245], [430, 266], [475, 266], [462, 293],
     [532, 162], [564, 162], [532, 215], [532, 243], [532, 285]]) light(u, v);
   k.trim(scene,add => {
     for (const [x,y,z] of p.lamps) {
@@ -4232,7 +4255,7 @@ function buildDeadLease(scene, colliders) {
   desk(p.x(408), p.z(154), 1, 2); desk(p.x(424), p.z(154), 1, 2);
   invoices.finish();
 
-  for (const [u, v, w, d] of [[482, 232, .5, 4], [468, 210, 3, .5], [440, 124.5, 5, .6], [488, 124.5, 4, .6],
+  for (const [u, v, w, d] of [[440, 124.5, 5, .6], [488, 124.5, 4, .6],
     [394.5, 178, .5, 2.6], [394.5, 236, .5, 3], [511.5, 222, .5, 3], [496, 299, .5, 3]]) p.cabinet(p.x(u), p.z(v), w, d, LOCKER);
   // Weathered switchgear. All four cabinets retain their original hulls.
   const meters = prints(surface(512,630,(ctx,random) => {
@@ -4313,7 +4336,12 @@ function buildDeadLease(scene, colliders) {
     const mesh = scene.children.length, hull = colliders.length;
     build();
     if (!y) return;
-    for (const m of scene.children.slice(mesh)) m.position.y += y;
+    for (const m of scene.children.slice(mesh)) {
+      // Trim batches are merged by instance matrix, so lift those directly.
+      if (!m.isInstancedMesh) { m.position.y += y; continue; }
+      const lift = new THREE.Matrix4();
+      for (let i=0;i<m.count;i++) { m.getMatrixAt(i,lift); lift.elements[13] += y; m.setMatrixAt(i,lift); }
+    }
     for (const c of colliders.slice(hull)) { c.min.y += y; c.max.y += y; }
   }
   // Board seams and grain follow the crate face UVs. Offset the grain
@@ -4820,6 +4848,10 @@ function buildDeadLease(scene, colliders) {
   meadow(p.x(246),p.z(207),p.x(376),p.z(311),.011);
   meadow(p.x(246),p.z(311),p.x(549.5),D,.011);
 
+  // The courtyard has gone back to earth around its one dead tree.
+  const yard = (x,z) => .75-.55*Math.min(1,near(x,z,p.x(468),p.z(200),p.x(476),p.z(250))/3.4)+(patchy(x*.7,z*.7)-.5)*1.2;
+  meadow(p.x(456),p.z(193)+.08,p.x(491.5)-.08,p.z(258)-.08,.03,yard);
+
   // Grass blades, dense where the soil is unworn and clipped by buildings.
   const weeds = sequence(728), blades = [], bladeTint = [];
   function tuft(x,z,base,tall,count,spread) {
@@ -4843,6 +4875,76 @@ function buildDeadLease(scene, colliders) {
       tuft(x,z,base,(.1+(1-w)*(.1+weeds()*.3))*scale,10+Math.floor(weeds()*12),.24);
     }
   }
+
+  // Birches, half bare. Limbs fork from the stem, and leaf sprays hang off
+  // the outer forks only, so the crowns stay thin enough to see sky through.
+  const spray = surface(256,911,(ctx,random) => {
+    ctx.clearRect(0,0,256,256);
+    ctx.strokeStyle = '#4a4031';
+    for (let i=0;i<9;i++) {
+      const a = random()*7;
+      ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(128,128); ctx.lineTo(128+Math.cos(a)*105,128+Math.sin(a)*105); ctx.stroke();
+    }
+    for (let i=0;i<150;i++) {
+      const a = random()*7, r = 18+random()**.6*102, s = 6+random()*6, v = random();
+      ctx.save(); ctx.translate(128+Math.cos(a)*r,128+Math.sin(a)*r); ctx.rotate(random()*7);
+      ctx.fillStyle = v<.4 ? '#fffbe0' : v<.75 ? '#d5cfa8' : '#a29a74';
+      ctx.beginPath(); ctx.moveTo(0,-s); ctx.quadraticCurveTo(s*.8,0,0,s); ctx.quadraticCurveTo(-s*.8,0,0,-s); ctx.fill();
+      ctx.restore();
+    }
+  });
+  const limbs = [], sprays = [], grow = sequence(3391), Y = new THREE.Vector3(0,1,0);
+  function birch(x,z,height,leaves,y = 0) {
+    const autumn = grow();
+    const tint = new THREE.Color().setHSL(.115+autumn*.075,.34+grow()*.18,.4+grow()*.1);
+    const fork = (from,dir,len,r,depth) => {
+      const to = from.clone().addScaledVector(dir,len);
+      limbs.push([from,to,r,depth]);
+      if (depth<3) {
+        const n = depth ? 3 : 2+Math.floor(height*.7);
+        for (let i=0;i<n;i++) {
+          const t = depth ? .45+.55*(i+1)/n : .3+.68*(i+grow()*.6)/n, a = i*2.4+grow()*1.2;
+          const out = new THREE.Vector3(Math.cos(a),.75+grow()*.7,Math.sin(a)).normalize();
+          fork(from.clone().lerp(to,t),out.lerp(dir,.25).normalize(),(depth ? len*(.45+grow()*.25) : height*(.3-.17*t+grow()*.06)),r*(depth ? .5 : .55*(1.15-t)),depth+1);
+        }
+      }
+      if (depth>1 && grow()<.72) for (let i=0;i<leaves;i++)
+        sprays.push([to.clone().add(new THREE.Vector3(grow()-.5,grow()-.6,grow()-.5).multiplyScalar(height*.15)),height*(.065+grow()*.045),grow()*7,grow()*7,tint,.75+grow()*.45]);
+    };
+    fork(new THREE.Vector3(x,y-.05,z),new THREE.Vector3(grow()*.12-.06,1,grow()*.12-.06).normalize(),height*.8,.022*height,0);
+  }
+  function plant() {
+    const bark = surface(256,55,(ctx,random) => {
+      ctx.fillStyle = '#c9c4b6'; ctx.fillRect(0,0,256,256);
+      for (let i=0;i<240;i++) { ctx.fillStyle = i%4 ? '#4b453a8a' : '#2a261fd0'; ctx.fillRect(random()*256,random()*256,6+random()*40,1+random()*4); }
+    });
+    const wood = new THREE.InstancedMesh(new THREE.CylinderGeometry(.6,1,1,7),new THREE.MeshLambertMaterial({map:bark}),limbs.length);
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion();
+    limbs.forEach(([a,b,r,depth],i) => {
+      const d = b.clone().sub(a), len = d.length();
+      wood.setMatrixAt(i,m.compose(a.clone().lerp(b,.5),q.setFromUnitVectors(Y,d.normalize()),new THREE.Vector3(r,len,r)));
+      wood.setColorAt(i,new THREE.Color(depth ? 0x6d6353 : 0xb5afa0));
+    });
+    wood.castShadow = true; wood.frustumCulled = false;
+    scene.add(wood);
+    if (!sprays.length) return;
+    const crown = new THREE.InstancedMesh(new THREE.PlaneGeometry(2,2),
+      new THREE.MeshLambertMaterial({map:spray,alphaTest:.4,side:THREE.DoubleSide,emissive:0x15140c}),sprays.length);
+    crown.customDepthMaterial = new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking,map:spray,alphaTest:.4,side:THREE.DoubleSide});
+    const pose = new THREE.Object3D();
+    sprays.forEach(([at,s,a,b,tint,shade],i) => {
+      pose.position.copy(at); pose.rotation.set(a,b,0); pose.scale.setScalar(s); pose.updateMatrix();
+      crown.setMatrixAt(i,pose.matrix); crown.setColorAt(i,tint.clone().multiplyScalar(shade));
+    });
+    crown.castShadow = true; crown.frustumCulled = false;
+    scene.add(crown);
+  }
+  // Along the street, behind the walls, and one bare trunk in the courtyard.
+  for (const [u,v,h] of [[236,138,9],[229,186,11],[238,236,8.5],[231,292,10.5],[236,338,9],[229,398,11],[330,470,9],[388,476,10.5],[452,469,8.5],
+    [517,408,9.5],[545,428,11],[583,372,9],[624,166,10.5],[631,222,9],[623,282,11],[630,338,9.5],[292,104,9.5],[262,86,11],[588,132,10],[604,100,11]])
+    birch(p.x(u),p.z(v),h,3);
+  birch(p.x(476),p.z(229),6.4,0,.03);
+  k.blocker(p.x(476),1.5,p.z(229),.34,3,.34);
 
   // ---- gated bay in the car park
   p.wall(599.4, 266, 599.4, 311, 2.4, RUST, { gaps: [[288, 3]], t: .08 });
@@ -5098,6 +5200,7 @@ function buildDeadLease(scene, colliders) {
   const lot = (x,z) => { const e = Math.min(Math.abs(x-p.x(550)),Math.abs(x-p.x(613)),Math.abs(z-p.z(353)),Math.abs(z-p.z(150)));
     return Math.min(1,e*.55+(patchy(x*.6,z*.6)>.6 ? .3 : .8)); };
   sow(p.x(549.5),p.z(150),p.x(613.5),p.z(353),0,2600,lot);
+  sow(p.x(456),p.z(193),p.x(491.5),p.z(258),.03,420,yard);
   const grass = new THREE.BufferGeometry();
   grass.setAttribute('position',new THREE.Float32BufferAttribute(blades,3));
   grass.setAttribute('color',new THREE.Float32BufferAttribute(bladeTint,3));
@@ -5106,6 +5209,7 @@ function buildDeadLease(scene, colliders) {
   grass.attributes.normal.array.forEach((_,i,a) => { a[i] = i%3===1 ? 1 : 0; });
   scene.add(new THREE.Mesh(grass,new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide})));
 
+  plant();
   p.boundary(W,D,false);
   const spawns = {
     tf: p.points([[388, 52], [415, 34], [448, 40], [470, 34], [520, 36], [552, 48], [415, 90], [522, 90]]),
