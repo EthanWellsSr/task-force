@@ -3642,7 +3642,25 @@ function buildDeadLease(scene, colliders) {
     return new THREE.MeshLambertMaterial({map});
   }
   const carpet = flooring(true), vinyl = flooring(false);
-  floor(376, 22, 564, 118, 0x7c7468);
+  // Oil-black machine-shop slab: poured bays, swept tracks, dust at the edges.
+  floor(376, 22, 564, 118, 0x7c7468).material = new THREE.MeshLambertMaterial({map:surface(1024,447,(ctx,random) => {
+    ctx.fillStyle = '#8b877b'; ctx.fillRect(0,0,1024,1024);
+    const spill = (x,y,r,c) => {
+      for (const a of [-1024,0,1024]) for (const b of [-1024,0,1024]) {
+        if (x+a<-r || x+a>1024+r || y+b<-r || y+b>1024+r) continue;
+        const g = ctx.createRadialGradient(x+a,y+b,r*.15,x+a,y+b,r); g.addColorStop(0,c); g.addColorStop(1,c.slice(0,7)+'00');
+        ctx.fillStyle = g; ctx.fillRect(x+a-r,y+b-r,2*r,2*r);
+      }
+    };
+    for (let i=0;i<190;i++) spill(random()*1024,random()*1024,30+random()*130,['#4a463b58','#a29d8d48','#37342b50','#6d624c50'][i%4]);
+    for (let i=0;i<7;i++) { const x = random()*1024, y = random()*1024, s = 20+random()*70; for (let j=0;j<16;j++) spill(x+(random()-random())*s,y+(random()-random())*s,s*(.25+random()*.6),'#24211c3c'); }
+    for (let i=0;i<30000;i++) { ctx.fillStyle = ['#2f2c2438','#c9c4b233','#5c4a3638'][i%3]; ctx.fillRect(random()*1024,random()*1024,1+random()*2,1+random()*2); }
+    for (let i=0;i<1500;i++) { const s = 1+random()**4*7; ctx.fillStyle = i%3 ? '#b2ad9c90' : '#3a362caa'; ctx.fillRect(random()*1024,random()*1024,s,s*.7); }
+    ctx.strokeStyle = '#211f1ab0'; ctx.lineWidth = 2.6;
+    for (const q of [0,512]) { ctx.beginPath(); ctx.moveTo(q+1,0); ctx.lineTo(q+1,1024); ctx.moveTo(0,q+1); ctx.lineTo(1024,q+1); ctx.stroke(); }
+    ctx.lineWidth = 1.2;
+    for (let i=0;i<9;i++) { let x = random()*1024, y = random()*1024, a = random()*7; ctx.beginPath(); ctx.moveTo(x,y); for (let j=0;j<22;j++) { a += random()-.5; x += Math.cos(a)*13; y += Math.sin(a)*13; ctx.lineTo(x,y); } ctx.stroke(); }
+  },1)});
   floor(376, 118, 564, 177, 0x7c7468).material = vinyl;
   for (const [a, b, c, d] of [[376, 177, 456, 311], [456, 177, 491.5, 193], [456, 258, 491.5, 311], [491.5, 177, 549.5, 311]])
     floor(a, b, c, d, 0x7c7468).material = vinyl;
@@ -4431,16 +4449,95 @@ function buildDeadLease(scene, colliders) {
     }
   }
 
+  // Wrecked washroom on the cross corridor: stalls along the north wall,
+  // basins opposite, with the through route left clear between them.
+  function washroom() {
+    const x1 = p.x(398)+.09, x2 = p.x(433)-.09, z1 = p.z(147.5)+.09, z2 = p.z(177)-.09, random = sequence(154);
+    const tiled = (seed,floor) => prints(surface(512,seed,(ctx,r) => {
+      const n = floor ? 14 : 13, s = 512/n;
+      for (let i=0;i<n;i++) for (let j=0;j<n;j++) {
+        const gone = !floor && r()<.045+.0032*(n-j)*(n-j)*r();
+        if (gone) continue;
+        ctx.fillStyle = floor ? ((i+j)&1 ? ['#42463f','#3d413b'][Math.floor(r()*2)] : ['#6d6b60','#666459','#737166'][Math.floor(r()*3)]) : ['#90998c','#878f83','#979d8f'][Math.floor(r()*3)];
+        ctx.fillRect(i*s+1,j*s+1,s-2,s-2);
+        ctx.fillStyle = '#ffffff30'; if (!floor) ctx.fillRect(i*s+2,j*s+2,s-6,2);
+        if (r()<.13) { ctx.strokeStyle = '#33352ec0'; ctx.lineWidth = 1.3; ctx.beginPath(); ctx.moveTo((i+r())*s,j*s); ctx.lineTo((i+r())*s,(j+.5)*s); ctx.lineTo((i+r())*s,(j+1)*s); ctx.stroke(); }
+      }
+      ctx.globalCompositeOperation = 'source-atop';
+      for (let i=0;i<5200;i++) { ctx.fillStyle = i%3 ? '#28261d58' : '#b9b4a044'; ctx.fillRect(r()*512,r()*512,1+r()**3*6,1+r()*2); }
+      for (let i=0;i<44;i++) {
+        const x = r()*512, y = r()*512, q = 25+r()*90, g = ctx.createRadialGradient(x,y,0,x,y,q);
+        g.addColorStop(0,['#4a3a2468','#2b2f2458','#6b4a2a50'][i%3]); g.addColorStop(1,'#33302600'); ctx.fillStyle = g; ctx.fillRect(x-q,y-q,2*q,2*q);
+      }
+      for (let i=0;i<30;i++) { ctx.fillStyle = '#6b3f2440'; ctx.fillRect(r()*512,r()*300,2+r()*5,60+r()*190); }
+    }),floor ? 0 : .5);
+    const wallTile = tiled(931,false), floorTile = tiled(932,true);
+    // Lay whole 2 m sheets, trimmed to the run, between floor and picture rail.
+    const lay = (a,b,at,alongX,yaw) => {
+      const n = Math.max(1,Math.round((b-a)/2)), w = (b-a)/n;
+      for (let i=0;i<n;i++) { const c = a+(i+.5)*w; wallTile.place(alongX?c:at,1.02,alongX?at:c,yaw,w,2,false); }
+    };
+    lay(x1,x2,z1+.012,true,0); lay(x1,x2,z2-.012,true,Math.PI);
+    const w = p.z(162), o = p.z(161);
+    lay(z1,w-.95,x1+.012,false,Math.PI/2); lay(w+.95,z2,x1+.012,false,Math.PI/2);
+    lay(z1,o-1.6,x2-.012,false,-Math.PI/2); lay(o+1.6,z2,x2-.012,false,-Math.PI/2);
+    wallTile.finish();
+    for (let i=0;i<4;i++) for (let j=0;j<3;j++) floorTile.place(x1+(i+.5)*(x2-x1)/4,.0265,z1+(j+.5)*(z2-z1)/3,0,(x2-x1)/4,(z2-z1)/3,true);
+    floorTile.finish();
+
+    const STALL = 1.12, back = z1+1.55, white = new THREE.MeshPhongMaterial({color:0xc6c5b6,map:surfaceGrain,shininess:46,specular:0x3a3a36,side:THREE.DoubleSide});
+    const solid = (x,y,z,a,h,d,yaw=0) => { const m = k.box(x,y,z,a,h,d,0x66786f); m.rotation.y = yaw; return m; };
+    for (let i=0;i<5;i++) solid(x1+.25+i*STALL,1.13,z1+.76,.045,1.8,1.5);
+    const door = (x,z,yaw,lean=0) => { const m = new THREE.Mesh(new THREE.BoxGeometry(.66,1.66,.035),k.mat(0x66786f)); m.position.set(x,1.1,z); m.rotation.set(0,yaw,lean); m.castShadow = m.receiveShadow = true; scene.add(m); };
+    k.trim(scene,add => {
+      for (let i=0;i<5;i++) { const x = x1+.25+i*STALL; add(x,1.02,back,.07,2.04,.07,0x4b574f); if (i<4) add(x+STALL/2,2.05,back,STALL,.06,.07,0x4b574f); }
+    });
+    door(x1+.25+.36,back+.03,.06); door(x1+.25+STALL+.12,back+.3,1.32,.05); door(x1+.25+STALL*3+.2,back+.26,1.05,-.08);
+    // The third door is on the floor.
+    const fallen = new THREE.Mesh(new THREE.BoxGeometry(.66,.035,1.66),k.mat(0x66786f)); fallen.position.set(x1+3.1,.075,back+.75); fallen.rotation.set(.03,.5,0); fallen.castShadow = fallen.receiveShadow = true; scene.add(fallen);
+
+    const v2 = (a,b) => new THREE.Vector2(a,b);
+    const pan = new THREE.LatheGeometry([v2(.13,0),v2(.12,.1),v2(.1,.2),v2(.19,.34),v2(.215,.4),v2(.17,.4),v2(.13,.3),v2(0,.24)],20).scale(.86,1,1.12);
+    const basin = new THREE.LatheGeometry([v2(.05,-.2),v2(.16,-.17),v2(.25,-.03),v2(.27,.02),v2(.24,.02),v2(.2,-.06),v2(0,-.12)],20).scale(1,1,.8);
+    const put = (geometry,x,y,z,rx=0,ry=0,rz=0,material=white) => { const m = new THREE.Mesh(geometry,material); m.position.set(x,y,z); m.rotation.set(rx,ry,rz); m.castShadow = m.receiveShadow = true; scene.add(m); return m; };
+    for (let i=0;i<4;i++) {
+      const x = x1+.25+(i+.5)*STALL;
+      if (i===1) put(pan,x+.1,.2,z1+.75,1.45,.4,.2); else put(pan,x,.03,z1+.42);
+      if (i!==2) put(new THREE.BoxGeometry(.4,.3,.19),x,1.93,z1+.12,0,0,i===3?.16:0);
+      put(new THREE.CylinderGeometry(.018,.018,1.45,8),x,1.12,z1+.06,0,0,0,k.mat(0x5a4636));
+    }
+    const sinks = [[1.1,0],[2.1,0],[3.1,.32],[4.1,0]];
+    for (const [i,[a,tilt]] of sinks.entries()) {
+      const x = x1+a;
+      if (i!==1) put(basin,x,.84-(tilt?.06:0),z2-.25,tilt*.5,0,tilt);
+      else put(basin,x-.15,.14,z2-.62,2.5,.6,0);
+      put(new THREE.CylinderGeometry(.022,.022,.6,8),x,.4,z2-.14,0,0,0,k.mat(0x5a4636));
+      put(new THREE.CylinderGeometry(.013,.013,.16,8),x,1.05,z2-.1,1.1,0,0,k.mat(0x77766c));
+    }
+    k.blocker(x1+2.6,.43,z2-.24,3.6,.86,.44);
+    k.trim(scene,add => { add(x1+2.6,.18,z2-.07,4.1,.05,.05,0x5a4636); add(x1+2.6,1.26,z2-.05,3.9,.045,.09,0x8a8b80); });
+    const glass = prints(surface(256,933,(ctx,r) => {
+      const shine = ctx.createLinearGradient(0,0,256,256); shine.addColorStop(0,'#7f8c88'); shine.addColorStop(.5,'#59645f'); shine.addColorStop(1,'#818b83');
+      ctx.fillStyle = shine; ctx.fillRect(0,0,256,256);
+      for (let i=0;i<500;i++) { ctx.fillStyle = '#2c2c2470'; ctx.fillRect(r()*256,r()*256,r()*7,r()*5); }
+      ctx.strokeStyle = '#d6ddd4'; for (let i=0;i<11;i++) { ctx.beginPath(); ctx.moveTo(140,95); ctx.lineTo(140+Math.cos(i*.6)*260,95+Math.sin(i*.6)*260); ctx.stroke(); }
+      ctx.globalCompositeOperation = 'destination-out'; ctx.fillStyle = '#000';
+      ctx.beginPath(); ctx.moveTo(256,256); ctx.lineTo(256,120); ctx.lineTo(196,150); ctx.lineTo(140,95); ctx.lineTo(120,190); ctx.lineTo(60,256); ctx.fill();
+    }),.5);
+    for (const a of [1.1,3.1,4.1]) glass.place(x1+a,1.62,z2-.03,Math.PI,.5,.62);
+    glass.finish();
+  }
+
   // ---- desk wing, records and the machine floor
   for (const [u, v, long] of [[326, 126], [326, 154], [343, 159, 1], [361, 154], [358, 121, 1], [343, 128, 1], [326, 186], [361, 184]])
     desk(p.x(u), p.z(v), long ? 2.3 : 1.05, long ? 1.05 : 2.3, true);
   desk(p.x(320), p.z(74), 1, 2.2, true); desk(p.x(366), p.z(80), 1, 2);
   desk(p.x(522), p.z(206), 1, 2.2, true); desk(p.x(541), p.z(222), 1, 2.2); desk(p.x(523), p.z(242), 2.2, 1);
   desk(p.x(530), p.z(300), 2.2, 1, true); desk(p.x(543), p.z(275), 1, 2);
-  desk(p.x(408), p.z(154), 1, 2); desk(p.x(424), p.z(154), 1, 2);
+  washroom();
   // Papers blown along the corridors and out of the offices.
   const litter = sequence(4471), floors = [[309,57,376,207],[376,118,564,147],[376,177,398,311],[398,177,514,193],[398,258,491,274],
-    [491.5,193,514.4,311],[433,274.5,491.5,311],[514.4,192.5,549.5,311],[398,147.5,455,177],[485,147.5,549.5,177]];
+    [491.5,193,514.4,311],[433,274.5,491.5,311],[514.4,192.5,549.5,311],[398,147.5,455,177],[485,147.5,549.5,177],[376,22,564,118],[376,22,564,118],[376,22,564,118]];
   const clear = (x,z,r) => !colliders.some(c => c.max.y>.1 && c.min.y<.5 && c.min.x<x+r && c.max.x>x-r && c.min.z<z+r && c.max.z>z-r);
   const spot = () => {
     const [a,b,c,d] = floors[Math.floor(litter()*floors.length)];
@@ -4449,7 +4546,7 @@ function buildDeadLease(scene, colliders) {
     if (litter()<.5) { const s = litter()**2*.14, n = litter()<.5 ? s : 1-s; if (litter()<.5) u = n; else v = n; }
     return [p.x(mix(a,c,u)),p.z(mix(b,d,v))];
   };
-  for (let i=0;i<190;i++) {
+  for (let i=0;i<235;i++) {
     const [x,z] = spot();
     if (clear(x,z,.2)) invoices.place(x,.027+i*.00006,z,litter()*7,.21,.297,true);
   }
@@ -4457,7 +4554,7 @@ function buildDeadLease(scene, colliders) {
   // Fallen plaster, brick ends and tile from the walls and ceilings.
   {
     const bits = [], tint = new THREE.Color();
-    for (let i=0;i<2600;i++) {
+    for (let i=0;i<3500;i++) {
       const [x,z] = spot(), s = .013+litter()**3*.12;
       if (clear(x,z,s)) bits.push([x,z,s]);
     }
@@ -4719,12 +4816,12 @@ function buildDeadLease(scene, colliders) {
       }
     }
     for (const v of [44.5,73,103]) {
-      add(p.x(470),4.48,p.z(v),40.25,.115,.115,0x823b2c);
+      add(p.x(470),4.48,p.z(v),40.25,.115,.115,0x5e3a2c);
       for (let u=383;u<564;u+=12) add(p.x(u),4.73,p.z(v),.042,.67,.17,0x383c3b);
     }
     for (const u of [377.6,562.4]) {
       for (let i=0;i<3;i++)
-        add(p.x(u),3.58+i*.24,p.z(70),.15,.15,20.55,i===1?0x793c2c:0x414c50);
+        add(p.x(u),3.58+i*.24,p.z(70),.15,.15,20.55,i===1?0x5a3b2e:0x3f4745);
       for (let v=29;v<118;v+=14)
         add(p.x(u),3.82,p.z(v),.26,.8,.08,0x3c3730);
     }
