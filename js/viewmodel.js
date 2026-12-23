@@ -862,14 +862,11 @@ const VM_RECIPES = {
     const blued = 0x24272a, bluedHi = 0x34383b;
     const shellac = 0x7d351f, shellacDark = 0x562416;
 
-    // Milled receiver and smooth Type 3 top cover. Thin dark side insets read
-    // as the characteristic slanted lightening cuts without turning the solid
-    // low-poly receiver into a modern stamped AKM shell.
+    // Milled Type 3 receiver and smooth top cover. The milled sides are plain
+    // steel with only the selector and crosspin bosses — no lightening cuts,
+    // which belong to stamped AKM receivers this rifle is not.
     p(0.062, 0.09, 0.46, blued, 0, 0, -0.22);          // milled receiver
     p(0.054, 0.038, 0.36, bluedHi, 0, 0.052, -0.19);   // smooth top cover
-    const cutL = p(0.008, 0.035, 0.19, black, -0.059, 0.004, -0.22);
-    const cutR = p(0.008, 0.035, 0.19, black, 0.059, 0.004, -0.22);
-    cutL.rotation.x = cutR.rotation.x = -0.08;
 
     // Reddish Soviet shellac furniture: fixed stock, separate pistol grip,
     // lower handguard and the smaller upper gas-tube handguard.
