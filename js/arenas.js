@@ -3569,6 +3569,7 @@ function buildFreightlock(scene, colliders) {
 // yard with eight containers and a tank pen to the south.
 // ============================================================
 function buildDeadLease(scene, colliders) {
+  const mix = (a,b,t) => a+(b-a)*t;
   const k = new MapKit(scene, colliders);
   const p = new Blueprint(k, 430, 239.5, .215);
   const W = 40, D = 47.2, H = 3.3, TALL = 5.4;
@@ -3682,6 +3683,26 @@ function buildDeadLease(scene, colliders) {
   out(549.5, 177, 579, 177, [[560, 1.7]], H, -1);
   out(549.5, 177, 549.5, 311, [win(207, 3), win(240, 3), win(288, 3.4)], H, -1);
 
+  // ---- inner walls
+  const wall = (a, b, c, d, gaps, h = H) => p.wall(a, b, c, d, h, INNER, { gaps, t: .16 });
+  const door = c => [c, 1.55];
+  wall(376, 118, 564, 118, [[532, 3]], TALL);
+  wall(309, 90.5, 376, 90.5, [door(328)]); wall(354, 57, 354, 90.5, [door(68)]);
+  wall(376, 118, 376, 207, [door(162)]);
+  wall(376, 147.5, 564, 147.5, [[444, 1.7], [503, 1.8]]);
+  wall(398, 147.5, 398, 177, [door(162)]); wall(398, 177, 433, 177, []);
+  wall(433, 147.5, 433, 177, [[161, 2.9, 0, 2.6]]);
+  p.block(455, 147.5, 485, 177, H, INNER); p.block(485, 147.5, 492, 153, H, INNER); p.block(485, 173, 492, 177, H, INNER);
+  p.block(398, 193, 456, 258, H, INNER);
+  wall(456, 193, 491.5, 193, [[485.3, 1.75]]); wall(491.5, 193, 491.5, 258, [win(211), win(240)]);
+  wall(456, 258, 491.5, 258, [[460.5, 1.65]]);
+  p.block(398, 274.5, 433.5, 311, H, INNER);
+  wall(433, 274.5, 491.5, 274.5, [[457.8, 2.6, 0, 2.6]]); wall(491.5, 274.5, 491.5, 311, []);
+  wall(514.4, 147.5, 514.4, 177, []); wall(514.4, 177, 549.5, 177, [door(535.7)]);
+  wall(549.5, 147.5, 549.5, 177, [door(158.5)]);
+  wall(514.4, 192.5, 514.4, 311, [win(241, 2.8), door(283.5), win(299.5, 3)]); wall(514.4, 192.5, 549.5, 192.5, [door(535.7)]);
+  wall(514.4, 258.4, 549.5, 258.4, [door(539.5)]);
+
   // This kit is built per match, so its frame paint can rust with the map.
   k.mat(0xe3dece).color.setHex(0x565349);
   // Fragments still caught in the window channels. Leave the central
@@ -3726,26 +3747,6 @@ function buildDeadLease(scene, colliders) {
   shards.computeVertexNormals();
   scene.add(new THREE.Mesh(shards,new THREE.MeshPhongMaterial({color:0x95b4ba,
     emissive:0x162426,side:THREE.DoubleSide,transparent:true,opacity:.69,depthWrite:false})));
-
-  // ---- inner walls
-  const wall = (a, b, c, d, gaps, h = H) => p.wall(a, b, c, d, h, INNER, { gaps, t: .16 });
-  const door = c => [c, 1.55];
-  wall(376, 118, 564, 118, [[532, 3]], TALL);
-  wall(309, 90.5, 376, 90.5, [door(328)]); wall(354, 57, 354, 90.5, [door(68)]);
-  wall(376, 118, 376, 207, [door(162)]);
-  wall(376, 147.5, 564, 147.5, [[444, 1.7], [503, 1.8]]);
-  wall(398, 147.5, 398, 177, [door(162)]); wall(398, 177, 433, 177, []);
-  wall(433, 147.5, 433, 177, [[161, 2.9, 0, 2.6]]);
-  p.block(455, 147.5, 485, 177, H, INNER); p.block(485, 147.5, 492, 153, H, INNER); p.block(485, 173, 492, 177, H, INNER);
-  p.block(398, 193, 456, 258, H, INNER);
-  wall(456, 193, 491.5, 193, [[485.3, 1.75]]); wall(491.5, 193, 491.5, 258, [win(211), win(240)]);
-  wall(456, 258, 491.5, 258, [[460.5, 1.65]]);
-  p.block(398, 274.5, 433.5, 311, H, INNER);
-  wall(433, 274.5, 491.5, 274.5, [[457.8, 2.6, 0, 2.6]]); wall(491.5, 274.5, 491.5, 311, []);
-  wall(514.4, 147.5, 514.4, 177, []); wall(514.4, 177, 549.5, 177, [door(535.7)]);
-  wall(549.5, 147.5, 549.5, 177, [door(158.5)]);
-  wall(514.4, 192.5, 514.4, 311, [door(283.5)]); wall(514.4, 192.5, 549.5, 192.5, [door(535.7)]);
-  wall(514.4, 258.4, 549.5, 258.4, [door(539.5)]);
 
   // Weather face over an inner wall. `side` picks the face it covers.
   function clad(u1,v1,u2,v2,side,gaps = [],off = .08,h = H) {
@@ -4435,10 +4436,114 @@ function buildDeadLease(scene, colliders) {
   desk(p.x(522), p.z(206), 1, 2.2, true); desk(p.x(541), p.z(222), 1, 2.2); desk(p.x(523), p.z(242), 2.2, 1);
   desk(p.x(530), p.z(300), 2.2, 1, true); desk(p.x(543), p.z(275), 1, 2);
   desk(p.x(408), p.z(154), 1, 2); desk(p.x(424), p.z(154), 1, 2);
+  // Papers blown along the corridors and out of the offices.
+  const litter = sequence(4471), floors = [[309,57,376,207],[376,118,564,147],[376,177,398,311],[398,177,514,193],[398,258,491,274],
+    [491.5,193,514.4,311],[433,274.5,491.5,311],[514.4,192.5,549.5,311],[398,147.5,455,177],[485,147.5,549.5,177]];
+  const clear = (x,z,r) => !colliders.some(c => c.max.y>.1 && c.min.y<.5 && c.min.x<x+r && c.max.x>x-r && c.min.z<z+r && c.max.z>z-r);
+  const spot = () => {
+    const [a,b,c,d] = floors[Math.floor(litter()*floors.length)];
+    // Half of it has drifted against a wall.
+    let u = litter(), v = litter();
+    if (litter()<.5) { const s = litter()**2*.14, n = litter()<.5 ? s : 1-s; if (litter()<.5) u = n; else v = n; }
+    return [p.x(mix(a,c,u)),p.z(mix(b,d,v))];
+  };
+  for (let i=0;i<190;i++) {
+    const [x,z] = spot();
+    if (clear(x,z,.2)) invoices.place(x,.027+i*.00006,z,litter()*7,.21,.297,true);
+  }
   invoices.finish();
+  // Fallen plaster, brick ends and tile from the walls and ceilings.
+  {
+    const bits = [], tint = new THREE.Color();
+    for (let i=0;i<2600;i++) {
+      const [x,z] = spot(), s = .013+litter()**3*.12;
+      if (clear(x,z,s)) bits.push([x,z,s]);
+    }
+    const chips = new THREE.InstancedMesh(new THREE.OctahedronGeometry(1.15),new THREE.MeshLambertMaterial({map:surfaceGrain}),bits.length);
+    const pose = new THREE.Object3D();
+    bits.forEach(([x,z,s],i) => {
+      pose.position.set(x,.026+s*.3,z); pose.rotation.set(litter()*.5,litter()*7,litter()*.5);
+      pose.scale.set(s,s*(.3+litter()*.35),s*(.5+litter()*.6)); pose.updateMatrix();
+      chips.setMatrixAt(i,pose.matrix);
+      chips.setColorAt(i,tint.setHex([0xb5b2a4,0x8f8c7e,0x6f6c60,0xa7a596,0x7d5440,0x8ea08b][Math.floor(litter()*6)]));
+    });
+    chips.receiveShadow = true; chips.frustumCulled = false;
+    scene.add(chips);
+  }
 
   for (const [u, v, w, d] of [[440, 124.5, 5, .6], [488, 124.5, 4, .6],
-    [394.5, 178, .5, 2.6], [394.5, 236, .5, 3], [511.5, 222, .5, 3], [496, 299, .5, 3]]) p.cabinet(p.x(u), p.z(v), w, d, LOCKER);
+    [394.5, 178, .5, 2.6]]) p.cabinet(p.x(u), p.z(v), w, d, LOCKER);
+  // Steel racking, with bedding and burst sacks left on the shelves. The
+  // hulls match the lockers they replaced.
+  function rack(u,v,w,d) {
+    const x = p.x(u), z = p.z(v), h = 1.95;
+    k.blocker(x,h/2,z,w,h,d);
+    k.trim(scene,add => {
+      for (const a of [-1,1]) for (const b of [-1,0,1]) add(x+a*(w/2-.025),h/2,z+b*(d/2-.025),.05,h,.05,0x35372f);
+      for (const y of [.18,.75,1.32,1.9]) {
+        add(x,y,z,w,.035,d-.02,0x4d4e42);
+        for (const a of [-1,1]) add(x+a*w/2,y-.03,z,.025,.09,d,0x3a3b32);
+      }
+      for (let i=0;i<9;i++) {
+        const y = [.2,.77,1.34][i%3], l = .28+litter()*.5, t = .1+litter()*.26;
+        add(x+litter()*.08-.04,y+t/2,z+(litter()-.5)*(d-.8),w*.8,t,l,[0x6d5f45,0x77725f,0x4c5548,0x8b7a59,0x57483a][i%5]);
+      }
+    });
+    const sack = new THREE.InstancedMesh(new THREE.SphereGeometry(.5,12,8),k.mat(0xffffff),5), pose = new THREE.Object3D();
+    for (let i=0;i<5;i++) {
+      const y = [.2,.77,1.34,1.92,1.92][i];
+      pose.position.set(x,y+.1,z+(litter()-.5)*(d-1)); pose.rotation.set(0,litter()*.5,0);
+      pose.scale.set(w*1.02,.24,.75+litter()*.25); pose.updateMatrix();
+      sack.setMatrixAt(i,pose.matrix); sack.setColorAt(i,new THREE.Color([0x7d7259,0x656655,0x8a7c5f][i%3]));
+    }
+    sack.castShadow = sack.receiveShadow = true;
+    scene.add(sack);
+  }
+  rack(394.5,236,.5,3); rack(496,299,.5,3);
+  // Ply wardrobes, one door hanging, and spare boards against the wall.
+  function wardrobe(u,v,side) {
+    const x = p.x(u), z = p.z(v), wood = 0x5f4229;
+    k.box(x,1,z,.5,2,1.45,wood);
+    k.trim(scene,add => {
+      const f = x+side*.26;
+      add(x,2.02,z,.56,.05,1.52,0x4a3320); add(x,.05,z,.52,.1,1.47,0x2f2218);
+      for (const s of [-1,1]) {
+        add(f,1.03,z+s*.355,.03,1.82,.69,s>0?0x6b4a2e:0x5a3d26);
+        for (const [y,h] of [[.62,.72],[1.45,.72]]) add(f+side*.012,y,z+s*.355,.02,h,.5,s>0?0x5d3f27:0x4d3420);
+        add(f+side*.03,1.05,z+s*.07,.03,.12,.025,0x9a8a63);
+      }
+    });
+  }
+  wardrobe(511.4,221,-1); wardrobe(511.4,229,-1);
+  for (const [u,v,axis,lean,c] of [[512.8,262,'z',-.13,0x7d6243],[512.6,265,'z',-.17,0x6b5236],[377.5,199,'z',.14,0x7d6243],[440,259.2,'x',.13,0x745a3c],[525,257.4,'x',-.15,0x7d6243]]) {
+    const board = k.box(p.x(u),1.03,p.z(v),axis==='z'?.03:1.2,2.05,axis==='z'?1.2:.03,c,ns);
+    board.rotation[axis==='z'?'z':'x'] = lean;
+  }
+  // Framed director, still hung beside the doors.
+  const portrait = prints(surface(512,1951,(ctx,random) => {
+    ctx.fillStyle = '#241d16'; ctx.fillRect(0,0,512,512);
+    ctx.fillStyle = '#b9b5a4'; ctx.fillRect(34,24,444,464);
+    ctx.save(); ctx.beginPath(); ctx.rect(76,58,360,396); ctx.clip();
+    const back = ctx.createLinearGradient(0,58,0,454); back.addColorStop(0,'#83837a'); back.addColorStop(1,'#55564f');
+    ctx.fillStyle = back; ctx.fillRect(76,58,360,396);
+    ctx.fillStyle = '#1f201e'; ctx.beginPath(); ctx.ellipse(256,470,190,150,0,0,7); ctx.fill();
+    ctx.fillStyle = '#d2cfc1'; ctx.beginPath(); ctx.moveTo(218,318); ctx.lineTo(294,318); ctx.lineTo(262,420); ctx.fill();
+    ctx.fillStyle = '#23231f'; ctx.beginPath(); ctx.moveTo(247,330); ctx.lineTo(267,330); ctx.lineTo(262,424); ctx.fill();
+    ctx.fillStyle = '#a5a294'; ctx.fillRect(222,268,68,56);
+    ctx.beginPath(); ctx.ellipse(256,212,70,92,0,0,7); ctx.fill();
+    ctx.fillStyle = '#2a2926'; ctx.beginPath(); ctx.ellipse(256,150,76,46,0,Math.PI,0); ctx.fill(); ctx.fillRect(182,146,18,56); ctx.fillRect(312,146,18,56);
+    ctx.fillStyle = '#3b3934'; for (const x of [214,274]) { ctx.fillRect(x,186,30,6); ctx.fillRect(x+6,200,18,8); }
+    ctx.fillStyle = '#7d7a6d'; ctx.fillRect(250,206,12,34); ctx.fillRect(232,260,48,6);
+    ctx.restore();
+    for (let i=0;i<900;i++) { ctx.fillStyle = i%3 ? '#3a352433' : '#e8e4d52b'; ctx.fillRect(random()*512,random()*512,random()*14,random()*9); }
+    ctx.strokeStyle = '#ffffff70'; ctx.lineWidth = 2;
+    for (let i=0;i<8;i++) { ctx.beginPath(); ctx.moveTo(330,170); ctx.lineTo(330+Math.cos(i*.8)*300,170+Math.sin(i*.8)*300); ctx.stroke(); }
+  }));
+  portrait.place(p.x(514.4)-.095,1.86,p.z(274.5),-Math.PI/2,.5,.72);
+  portrait.place(p.x(376)-.095,1.86,p.z(151),-Math.PI/2,.5,.72);
+  portrait.place(p.x(398)-.014,1.86,p.z(199),-Math.PI/2,.5,.72);
+  portrait.place(p.x(478),1.86,p.z(274.5)+.095,0,.5,.72);
+  portrait.finish();
   // Weathered switchgear. All four cabinets retain their original hulls.
   const meters = prints(surface(512,630,(ctx,random) => {
     ctx.fillStyle = '#363831';
@@ -4984,7 +5089,7 @@ function buildDeadLease(scene, colliders) {
     }
   });
   const lattice = Array.from({length:4096},sequence(77));
-  const fade = t => t*t*(3-2*t), mix = (a,b,t) => a+(b-a)*t;
+  const fade = t => t*t*(3-2*t);
   function patchy(x,z) {
     const i = Math.floor(x), j = Math.floor(z), s = fade(x-i), t = fade(z-j);
     const at = (a,b) => lattice[((a&63)*64+(b&63))];
