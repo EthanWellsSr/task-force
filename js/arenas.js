@@ -3584,8 +3584,45 @@ function buildDeadLease(scene, colliders) {
   k.box(0, -.55, 0, 1200, 1, 1200, 0x5f6a52, nsf);
   k.box(0, -.5, 0, W * 2 + 8, 1, D * 2 + 8, ASPHALT);
   const floor = (u1, v1, u2, v2, color) => p.block(u1, v1, u2, v2, .024, color, nsf);
-  floor(376, 22, 564, 311, 0x7c7468); floor(309, 57, 376, 311, 0x7c7468); floor(303, 207, 309, 257, 0x7c7468);
-  floor(549, 147, 579, 177, 0x7c7468);
+  function flooring(carpet) {
+    const map = surface(512,carpet ? 320 : 402,(ctx,random) => {
+      ctx.fillStyle = carpet ? '#393f3d' : '#746e61';
+      ctx.fillRect(0,0,512,512);
+      const step = carpet ? 64 : 32;
+      for (let x=0;x<512;x+=step) for (let y=0;y<512;y+=step) {
+        const alternate = ((x+y)/step)%2;
+        ctx.fillStyle = carpet ? (alternate ? '#657475' : '#606d71') :
+          (alternate ? '#b2ab98' : '#a29f90');
+        ctx.fillRect(x+.5,y+.5,step-1,step-1);
+        ctx.fillStyle = 'rgba(40,32,24,'+random()*.11+')';
+        ctx.fillRect(x,y,step,step);
+        if (carpet) {
+          ctx.fillStyle = '#1a282b35';
+          for (let j=0;j<step;j+=2)
+            alternate ? ctx.fillRect(x+j,y,1,step) : ctx.fillRect(x,y+j,step,1);
+        }
+      }
+      for (let n=0;n<38000;n++) {
+        ctx.fillStyle = n%3 ? '#2a282336' : '#f7f3df49';
+        ctx.fillRect(random()*512,random()*512,random()*2,1);
+      }
+      for (let n=0;n<42;n++) {
+        ctx.save();
+        ctx.translate(random()*512,random()*512);
+        ctx.rotate(random()*Math.PI);
+        ctx.fillStyle = '#201b1838';
+        for (let j=0;j<6;j++) ctx.fillRect(random()*6,j,random()*14,.8);
+        ctx.restore();
+      }
+    },1.25);
+    return new THREE.MeshLambertMaterial({map});
+  }
+  const carpet = flooring(true), vinyl = flooring(false);
+  floor(376, 22, 564, 118, 0x7c7468);
+  floor(376, 118, 564, 311, 0x7c7468).material = vinyl;
+  floor(309, 57, 376, 311, 0x7c7468).material = carpet;
+  floor(303, 207, 309, 257, 0x7c7468).material = carpet;
+  floor(564, 147, 579, 177, 0x7c7468).material = vinyl;
   floor(290, 330, 492, 456, 0x74716a);
 
   // ---- outline of the grounds
