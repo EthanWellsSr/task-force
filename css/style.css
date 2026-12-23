@@ -722,6 +722,8 @@ label { display:block; font-size:10px; letter-spacing:2px; color:#b7c1c9; margin
 #endResult.lose { color:#d05040; text-shadow:0 0 40px rgba(208,80,64,.35); }
 #endResult.draw { color:#aab7c2; }
 #endScore { font-size:18px; color:#d8e0e6; margin-bottom:16px; letter-spacing:3px; }
+/* #23: the match's most-fragged fighter, called out right under the result */
+#endTopFrag { font-size:15px; letter-spacing:3px; color:#ffd23f; margin-bottom:6px; text-shadow:0 0 18px rgba(255,210,63,.25); }
 
 /* P7: end-screen XP recap */
 #endXp {

@@ -1579,6 +1579,17 @@ const UI = {
       (b.kills - a.kills) || ((a.deaths || 0) - (b.deaths || 0)) || a.name.localeCompare(b.name));
   },
 
+  // #23: the match's most-fragged fighter — kills first, K/D as the tie-break
+  // (same convention as the board sorts), name last for determinism. Nobody
+  // with at least one kill means no callout at all.
+  topFragger(combatants) {
+    const all = combatants.slice().sort((a, b) =>
+      (b.kills || 0) - (a.kills || 0) ||
+      (b.kills || 0) / Math.max(1, b.deaths || 0) - (a.kills || 0) / Math.max(1, a.deaths || 0) ||
+      a.name.localeCompare(b.name));
+    return all[0] && (all[0].kills || 0) > 0 ? all[0] : null;
+  },
+
   // One table per side, shared by the live scoreboard and the match recap.
   // shared match-stat readouts for the live scoreboard and the end recap
   accPct(c) { return c.shotsFired ? Math.round(100 * (c.hits || 0) / c.shotsFired) + '%' : '&mdash;'; },
@@ -1601,11 +1612,13 @@ const UI = {
     return 0;
   },
 
-  renderBoards(wrap, mode, combatants, scores) {
+  renderBoards(wrap, mode, combatants, scores, frag = null) {
     const ffa = mode.structure === 'ffa';
     const ladder = mode.scoreSource === 'gunLadder';
     const all = this.ranked(mode, combatants, scores);
-    const best = all[0] && all[0].kills > 0 ? all[0] : null;
+    // #23: the match recap hands in its top-fragger explicitly; the live board,
+    // which passes no override, keeps badging whoever tops the standings.
+    const best = frag || (all[0] && all[0].kills > 0 ? all[0] : null);
     // #18: header clicks re-rank the live board (desc, name tie-break); the
     // match recap always keeps the default standings order.
     const sortKey = wrap.id === 'sbBoards' ? this._sbSortCol : null;
@@ -1699,6 +1712,11 @@ const UI = {
     const me = combatants.find(c => c.isPlayer);
     const all = this.ranked(mode, combatants, scores);
     const place = all.indexOf(me) + 1;
+    // #23: TOP FRAG callout under the result, and its badge in the recap board
+    const frag = this.topFragger(combatants);
+    const tf = this.$('endTopFrag');
+    if (frag) { tf.textContent = 'TOP FRAG — ' + frag.name; tf.classList.remove('hidden'); }
+    else tf.classList.add('hidden');
     if (mode.structure === 'ffa') {
       const unit = mode.scoreSource === 'gunLadder' ? 'TIER ' : '';
       this.$('endScore').textContent = 'YOU ' + unit + (scores[me.team] || 0) + '  —  LEADER ' + unit + (scores[all[0].team] || 0);
@@ -1721,7 +1739,7 @@ const UI = {
       ['K/D', (me.kills / Math.max(1, me.deaths)).toFixed(2)], ['Headshots', commit ? commit.stats.headshots : 0], ['Accuracy', this.accPct(me)],
       ['Damage Dealt', (me.dmgDealt || 0).toLocaleString()], ['Damage Taken', (me.dmgTaken || 0).toLocaleString()]];
     this.$('endStats').innerHTML = cells.map(([label, value]) => `<div><dt>${label}</dt><dd>${value}</dd></div>`).join('');
-    this.renderBoards(this.$('endBoards'), mode, combatants, scores);
+    this.renderBoards(this.$('endBoards'), mode, combatants, scores, frag);
     // Rematch says what it replays, so the flow reads as one action, not a mystery button
     this.$('btnRematch').textContent = 'REMATCH - ' + (MAP_NAMES[mapId] || '?') + ' / ' + (mode?.name || '');
     this.$('btnNextMap').textContent = 'NEXT: ' + MAP_NAMES[this.nextMap(mapId)];
