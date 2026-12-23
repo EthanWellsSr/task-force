@@ -931,11 +931,40 @@ function buildBreachworks(scene, colliders) {
   }
   k.sandbags(p.x(460), .7, p.z(440), 17.6, 1.4, 1.2, SANDBAG);
   p.wall(537, 404, 537, 450, H, PLY, { t: .14 }); p.wall(525, 404, 537, 404, H, PLY, { t: .14 });
+  const tears = new THREE.InstancedMesh(new THREE.CircleGeometry(1,8).rotateY(Math.PI),
+    new THREE.MeshLambertMaterial(), 6*11*2);
+  tears.receiveShadow = true;
+  tears.frustumCulled = false;
+  scene.add(tears);
   k.trim(scene, add => {
     // Enamel lane plates face the approach from the north (screen right is -x).
     const digits = ['bc', 'abdeg', 'abcdg', 'bcfg', 'acdfg', 'acdefg'];
     digits.forEach((digit, i) => {
       const x = p.x(432 + i * 16), z = p.z(409);
+      const paper = p.z(434) - .071;
+      for (const side of [-1,1]) {
+        add(x+side*.37,1.81,paper-.009,.092,.076,.025,TRUSS);
+        add(x+side*.37,1.84,paper-.024,.063,.014,.01,0xbab9ad);
+      }
+      // Each lane has its own old tears and paper repair patches.
+      for (let n = 0; n < 14; n++) {
+        const angle = n*7.85 + i*1.7 + Math.sin(41*n+i), radius = .029 + .15*Math.sin(n*14+i)**2;
+        const u = x + .08*Math.cos(i*3) + radius*Math.cos(angle);
+        const v = 1.05 + .09*Math.sin(i*2) + radius*Math.sin(angle);
+        if (n >= 11) {
+          add(u,v,paper-.005,.042,.034,.006,0x8e815f);
+        } else {
+          const index = 2*(i*11+n);
+          tears.setMatrixAt(index,new THREE.Matrix4().makeScale(.014,.011,1).setPosition(u,v,paper-.003));
+          tears.setColorAt(index,new THREE.Color(0xc9b998));
+          tears.setMatrixAt(index+1,new THREE.Matrix4().makeScale(.008,.008,1).setPosition(u,v,paper-.005));
+          tears.setColorAt(index+1,new THREE.Color(0x151311));
+        }
+      }
+      // Worn bench mats and the steel lip along the firing edge.
+      add(x,1.004,z,2.32,.008,.27,0x373b34);
+      add(x,.983,z-.158,2.38,.043,.022,STEELD);
+
       add(x, .59, z - .16, .56, .65, .03, STEELD);
       add(x, .59, z - .18, .5, .59, .02, 0x232729);
       const segments = { a:[0,2], b:[1,1], c:[1,-1], d:[0,-2], e:[-1,-1], f:[-1,1], g:[0,0] };
@@ -965,6 +994,20 @@ function buildBreachworks(scene, colliders) {
       [-.85,1.82,.75,.17,0x5a4632],[0,1.56,.2,.3,0x2e2f33],[-.3,1.59,.13,.2,0x5a4632],[0,1.27,1.7,.12,0x8a2b22]])
       add(x - .03, y, z + a, .03, h, l, c);
   });
+
+  // Spent brass stays in a single static batch, independent of live effects.
+  const brass = new THREE.InstancedMesh(
+    new THREE.CylinderGeometry(.005,.007,.047,6).rotateZ(Math.PI/2),
+    new THREE.MeshPhongMaterial({ color:0xc79a49, specular:0xb79654, shininess:36 }), 6*24);
+  for (let i = 0; i < brass.count; i++) {
+    const lane = Math.floor(i/24), onMat = i%24 < 6;
+    const x = p.x(432 + lane*16) + .89*Math.sin(i*97);
+    const z = p.z(409) + (onMat ? .092*Math.cos(i*17) : -1.05+.78*Math.cos(i*31));
+    brass.setMatrixAt(i, new THREE.Matrix4().makeRotationY(i*2.37).setPosition(x,onMat ? 1.015 : .007,z));
+  }
+  brass.receiveShadow = true;
+  brass.frustumCulled = false;
+  scene.add(brass);
 
   // One weathered paint atlas for the two stations and their firing ports.
   if (typeof document !== 'undefined') {
