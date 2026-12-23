@@ -1622,6 +1622,67 @@ function buildBreachworks(scene, colliders) {
     }));
   }
 
+  // Only finish freestanding panel ends. The opposite faces at junctions
+  // and the inside edges of cut openings already have their own trim.
+  if (typeof document !== 'undefined') {
+    const edges = paintLayer(512,1024,413,(ctx,random) => {
+      for (let i=0;i<4;i++) {
+        ctx.save();
+        ctx.translate(i*128,0);
+        ctx.beginPath();
+        ctx.rect(0,0,128,1024);
+        ctx.clip();
+        ctx.fillStyle = '#926d43';
+        ctx.fillRect(0,0,128,1024);
+        for (let k=0;k<6;k++) for (const side of [0,1]) {
+          ctx.fillStyle = k%2 ? '#76512e' : '#c6a06c';
+          ctx.fillRect(side ? 125-k*3 : k*3,0,3,1024);
+        }
+        for (let j=0;j<1700;j++) {
+          ctx.fillStyle = j%3 ? '#49271133' : '#fbe3ac70';
+          ctx.fillRect(random()*128,random()*1024,1+random()*2,random()*72);
+        }
+        for (let j=0;j<7;j++) {
+          const x = j%2 ? 119 : 9, y = 44+random()*932;
+          plyHit(ctx,random,x,y,7+random()*5,true);
+          ctx.fillStyle = '#2c1c10bc';
+          ctx.fillRect(x,y,2,random()*114);
+        }
+        for (const y of [106,471,865]) {
+          ctx.fillStyle = '#462e1b';
+          ctx.beginPath();
+          ctx.ellipse(63,y,9,5,0,0,Math.PI*2);
+          ctx.fill();
+          ctx.fillStyle = '#ad9c7e';
+          ctx.fillRect(58,y,11,3);
+        }
+        ctx.restore();
+      }
+    });
+    const neighbours = [...partitions,...casings];
+    rangeFaces(edges,face => partitions.forEach((mesh,i) => {
+      const {width,height,depth} = mesh.geometry.parameters;
+      const {x,y,z} = mesh.position;
+      if (y-height/2>.01 || height<1) return;
+      const alongX = width>depth;
+      for (const sign of [-1,1]) {
+        const u = x+(alongX ? sign*width/2 : 0);
+        const v = z+(alongX ? 0 : sign*depth/2);
+        if (Math.abs(u)>=W-.1 || Math.abs(v)>=D-.1) continue;
+        if (neighbours.some(other => {
+          if (other===mesh) return false;
+          const g = other.geometry.parameters;
+          return Math.abs(u-other.position.x)<g.width/2+.025 &&
+            Math.abs(v-other.position.z)<g.depth/2+.025;
+        })) continue;
+        const offset = sign*.002;
+        face(u+(alongX ? offset : -.07),.2,v+(alongX ? -.07 : offset),
+          alongX ? [0,0,.14] : [.14,0,0],[0,height-.305,0],
+          ((i+sign+1)%4)*.25,0,.25,1);
+      }
+    }));
+  }
+
   // Hardware stays on the solid side of each cut. Hinge leaves and the
   // empty latch recess remain where the practice doors were stripped.
   function trimCuts(windows,draw) {
