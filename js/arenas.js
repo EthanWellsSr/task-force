@@ -3563,10 +3563,10 @@ function buildFreightlock(scene, colliders) {
 }
 
 // ============================================================
-// DEAD LEASE — 79 x 94 m office block and yard. Pillared warehouse at the
-// north, desk wing on the west, a ring of corridors around two sealed
-// cores, record rooms on the east, car park beyond them, and a storage
-// yard with eight containers and a tank pen to the south.
+// DEAD LEASE — 79 x 94 m derelict instrument works. Pillared warehouse at
+// the north, desk hall and raised loading dock on the west, corridors round
+// an open courtyard, records rooms on the east facing a planted car park,
+// and an overgrown yard with eight containers and a tank pen to the south.
 // ============================================================
 function buildDeadLease(scene, colliders) {
   const mix = (a,b,t) => a+(b-a)*t;
