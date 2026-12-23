@@ -2124,6 +2124,12 @@ function buildBreachworks(scene, colliders) {
       }
     });
   const drumSkin = new THREE.MeshPhongMaterial({map:drums,vertexColors:true,shininess:11,specular:0x242018});
+  // Four drums, two plugs each, three concentric layers per plug.
+  const fittings = new THREE.InstancedMesh(new THREE.CylinderGeometry(1,1,1,12),k.mat(0xffffff),24);
+  fittings.receiveShadow = true;
+  fittings.frustumCulled = false;
+  scene.add(fittings);
+
   let drumIndex = 0;
   function rangeDrum(x,z) {
     const i = drumIndex++;
@@ -2140,7 +2146,33 @@ function buildBreachworks(scene, colliders) {
         uv.setXY(j,(128+i*256+u*340)/1024,(2176+v*340)/2304);
       else uv.setY(j,(i*512+2+508*height)/2304);
     }
-    drum.rotation.y = i*1.79;
+    // Pull the shell inward at two points. Work in local cylindrical
+    // coordinates so the seam stays closed and the footprint never grows.
+    const angle = i*1.79;
+    for (let j=0;j<position.count;j++) {
+      const u = position.getX(j), v = position.getZ(j), y = position.getY(j);
+      if (y<.04 || y>1.06) continue;
+      const a = Math.atan2(u,v)+angle;
+      const dent = (bearing,level) => Math.exp(13*(Math.cos(a-bearing)-1)-9*(y-level)**2);
+      const scale = 1-.16*dent(-1.73+i*.28,.74)-.085*dent(.25+i*.65,.33);
+      position.setXYZ(j,u*scale,y,v*scale);
+    }
+    drum.geometry.computeVertexNormals();
+    for (let plug=0;plug<2;plug++) {
+      const radius = plug ? .029 : .054;
+      const a = angle+plug*Math.PI+.39;
+      const missing = !plug && i===1;
+      const tint = [0x482816,0x8a765c,missing ? 0x161411 : 0x564638];
+      for (let layer=0;layer<3;layer++) {
+        const r = radius*[1,.87,.64][layer], index = i*6+plug*3+layer;
+        const m = new THREE.Matrix4().makeScale(r,.007,r);
+        m.setPosition(x+.252*Math.sin(a),1.08+.006*layer-(missing && layer===2 ? .004 : 0),z+.252*Math.cos(a));
+        fittings.setMatrixAt(index,m);
+        fittings.setColorAt(index,new THREE.Color(tint[layer]));
+      }
+    }
+
+    drum.rotation.y = angle;
   }
 
   rangeDrum(p.x(535), p.z(300)); rangeDrum(p.x(530), p.z(305));
