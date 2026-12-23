@@ -449,6 +449,88 @@ function buildBreachworks(scene, colliders) {
   k.box(0, -.55, 0, 1200, 1, 1200, 0x5f6a52, nsf);
   k.box(0, -.5, 0, W * 2 + 4, 1, D * 2 + 4, FLOOR);
 
+  // Match-local paint layers. Do not change the shared finishes or draw
+  // from gameplay randomness when rebuilding the range.
+  function paintLayer(width, height, seed, draw) {
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const random = () => {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+    draw(canvas.getContext('2d'), random);
+    const map = new THREE.CanvasTexture(canvas);
+    map.flipY = false;
+    map.anisotropy = 4;
+    return map;
+  }
+
+  // World-sized overlay keeps cracks unique and tyre marks under the wrecks.
+  if (typeof document !== 'undefined') {
+    const map = paintLayer(1024, 2048, 541, (ctx, random) => {
+      ctx.translate(512, 1024);
+      ctx.scale(30, 30);
+      function stain(x, z, radius, colour) {
+        const wash = ctx.createRadialGradient(x,z,0,x,z,radius);
+        wash.addColorStop(0, colour);
+        wash.addColorStop(1, 'rgba(44,35,24,0)');
+        ctx.fillStyle = wash;
+        ctx.fillRect(x-radius,z-radius,radius*2,radius*2);
+      }
+      for (let i = 0; i < 420; i++)
+        stain((random()-.5)*34, (random()-.5)*64, .2+random()*2.9, '#392d2040');
+      for (let i = 0; i < 95; i++) {
+        let x = Math.round(random()*20-10)*1.5, z = Math.round(random()*40-20)*1.5;
+        const angle = random()*Math.PI*2;
+        ctx.beginPath();
+        ctx.moveTo(x,z);
+        for (let j = 0; j < 19; j++) {
+          x += .13*Math.cos(angle) + (random()-.5)*.23;
+          z += .13*Math.sin(angle) + (random()-.5)*.23;
+          ctx.lineTo(x,z);
+        }
+        ctx.lineWidth = .065;
+        ctx.strokeStyle = '#50433446';
+        ctx.stroke();
+        ctx.lineWidth = .023;
+        ctx.strokeStyle = '#211f1cb0';
+        ctx.stroke();
+      }
+      for (const [x,z] of p.points([[406,209],[467,266]])) {
+        stain(x,z,2.2,'#181614ee');
+        for (let i = 0; i < 55; i++)
+          stain(x+random()*2-1,z+random()*3-1.5,.08+random()*.65,'#201b17a0');
+        for (const side of [-1,1]) for (let i = 0; i < 7; i++) {
+          ctx.beginPath();
+          const u = x+side*.83+i*.028;
+          ctx.moveTo(u,z);
+          ctx.quadraticCurveTo(u,z+4,u-.7,z+6+random());
+          ctx.strokeStyle = '#211f1b42';
+          ctx.lineWidth = .02+random()*.025;
+          ctx.stroke();
+        }
+      }
+      // Short rubber scuffs collect where the drill turns at the stairs.
+      for (const [x,z] of p.points([[424,104],[475,392],[436,273],[521,188],[515,236],[522,284]])) {
+        for (let i = 0; i < 90; i++) {
+          ctx.save();
+          ctx.translate(x+random()*3-1.5,z+random()*3-1.5);
+          ctx.rotate(random()*Math.PI);
+          ctx.fillStyle = '#241f1850';
+          ctx.fillRect(0,0,.05+random()*.28,.015+random()*.045);
+          ctx.restore();
+        }
+      }
+    });
+    const wear = new THREE.Mesh(new THREE.PlaneGeometry(1024/30,2048/30),
+      new THREE.MeshBasicMaterial({ map, transparent:true, depthWrite:false, polygonOffset:true, polygonOffsetFactor:-1, polygonOffsetUnits:-1 }));
+    wear.rotation.x = -Math.PI/2;
+    // Plane V increases northward. Match canvas rows to world +Z.
+    map.flipY = true;
+    scene.add(wear);
+  }
+
   // ---- shell
   for (const s of [-1, 1]) {
     k.wall('z', -D - .4, D + .4, s * (W + .2), SHELL, .4, STEEL);
