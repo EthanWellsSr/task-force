@@ -1988,12 +1988,49 @@ function buildBreachworks(scene, colliders) {
   const crateSkin = new THREE.MeshLambertMaterial({map:boards});
   let crateIndex = 0;
   function rangeCrate(x,z,size,tint) {
-    const start = scene.children.length;
-    k.crate(x,z,size,tint);
-    const box = scene.children[start];
+    const serial = crateIndex++ % 8;
+    const box = k.box(x,size/2,z,size,size,size,tint);
+    // Recessed grip plates on the ends and dark steel bands across the lid.
+    // Keep all hardware in the shared trim batch.
+    const half = size/2, rail = size*.085;
+    const timber = serial%3 ? 0x84623e : 0x997550;
+    const iron = 0x383731, rust = 0x674731, stud = 0x9a8664;
+    k.trim(scene,add => {
+      for (const s of [-1,1]) {
+        for (const end of [false,true]) {
+          const face = (u,y,out,w,h,d,c) => end
+            ? add(x+s*(half+out),y,z+u,d,h,w,c)
+            : add(x+u,y,z+s*(half+out),w,h,d,c);
+          for (const y of [rail/2,size-rail/2]) face(0,y,0,size,rail,.04,timber);
+          for (const t of [-1,1]) {
+            const edge = t*(half-rail/2), band = t*half*.56;
+            face(edge,half,0,rail,size-rail*2,.04,timber);
+            face(band,half,0,.046,size,.052,iron);
+            const y = size*(.27+.025*((serial+t+1)%3));
+            face(band,y,.031,.065,.118,.018,rust);
+            for (const dy of [-.04,.04]) face(band,y+dy,.042,.061,.014,.009,stud);
+            for (const up of [-1,1]) {
+              const v = half+up*(half-.065);
+              face(t*(half-.055),v,.025,.155,.125,.018,iron);
+              face(t*(half-.039),v-up*.057,.027,.09,.099,.02,rust);
+              face(edge,v-up*.08,.042,.021,.021,.009,stud);
+              face(t*(half-.1),v,.038,.022,.022,.012,stud);
+            }
+          }
+          if (end) {
+            face(0,size-.152,.011,.286,.096,.025,iron);
+            face(0,size-.15,.027,.195,.052,.01,0x191913);
+            face(0,size-.115,.034,.224,.021,.027,0x756551);
+          }
+        }
+        add(x+s*half*.56,size,z,.046,.022,size+.04,iron);
+        for (const t of [-1,1])
+          add(x+s*(half-.055),size+.007,z+t*(half-.055),.153,.022,.153,iron);
+      }
+    });
+
     const {normal,position,uv} = box.geometry.attributes;
     box.material = crateSkin;
-    const serial = crateIndex++ % 8;
     for (let i=0;i<uv.count;i++) {
       const nx = normal.getX(i), ny = normal.getY(i), nz = normal.getZ(i);
       const u = nx ? -nx*position.getZ(i) : (nz||1)*position.getX(i);
