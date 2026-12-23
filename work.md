@@ -4,9 +4,6 @@ Scope rules I'm using: single-file or tight edits to existing modules, testable 
 opening index.html or running checks/*.cjs, no new toolchains or assets beyond what's
 in the repo. Easiest first:
 
-18. Scoreboard column sorting. Clicking the K/D/A/K-D/DMG headers re-ranks the live
-   scoreboard by that column (desc, name tie-break); keep the choice for the match and
-   reset it at match start. Verify with a Playwright click sequence against #sbBoards.
 19. Controller rumble feedback. When the player takes damage or scores a kill, pulse the active
    pad's vibrationActuator (brief dual-rumble) if one is present; no-op cleanly without a pad
    and stay silent in reduced-motion. Verify playEffect call counts against a stubbed
@@ -45,6 +42,11 @@ in the repo. Easiest first:
     (brief brightness/scale pulse); reduced motion keeps only the color flash. Verify
     with Playwright by awarding points and watching the matching segment's style change
     on #scorebar without touching the other side.
+28. Player multi-kill callout. When the player chains two or more kills within a few
+    seconds, pop a brief DOUBLE KILL / TRIPLE KILL banner near the crosshair (amber,
+    fades in ~1 s); reuse the per-combatant multi-kill counter from item 15 and stay
+    quiet under reduced motion. Verify with Playwright by scripting quick bot kills
+    and watching the banner appear, update its label, and clear.
 
 Notes on my odds: items 3, 4, 7 are solid fits for me — mostly reading code,
 small targeted edits, verifiable in place. Items 2, 6, 8, 9 need more taste but are doable.

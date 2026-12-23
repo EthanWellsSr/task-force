@@ -179,6 +179,7 @@ function startMatch(mapId, modeId = 'tdm') {
   UI.updateScores(G.mode, G.scores, G.timeLeft, G.combatants);
   document.getElementById('killfeed').innerHTML = '';
   UI.clearRewardFeed();
+  UI._sbSortCol = null; // #18: column sort choice lives for the match only
   G.firstBloodKiller = null;
   player._hasKilledMe = false; // revenge ledger is fresh every match
 

@@ -655,6 +655,9 @@ label { display:block; font-size:10px; letter-spacing:2px; color:#b7c1c9; margin
 .sb-head.ffa { background:#5a3a1c; color:#ffd09c; }
 .sb-wrap table { width:100%; border-collapse:collapse; font-size:14px; font-variant-numeric:tabular-nums; }
 .sb-wrap th { padding:7px 6px; font-size:10px; letter-spacing:1px; color:#a8b6c0; background:#0c141bf2; }
+/* #18 sortable columns */
+.sb-wrap th[data-col] { cursor:pointer; user-select:none; }
+.sb-wrap th.on { color:#ffd27a; box-shadow:inset 0 -2px 0 #ffd27a; }
 .sb-wrap td { padding:8px 6px; text-align:center; background:#101821eb; border-top:1px solid #ffffff0f; }
 .sb-wrap :is(td,th):first-child { width:36px; color:#8d9ca8; }
 .sb-wrap :is(td,th):nth-child(2) { text-align:left; }

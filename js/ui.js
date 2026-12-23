@@ -102,6 +102,8 @@ const UI = {
   selectedClass: 0,  // class chosen on spawn screen
   selectedMode: 'tdm',
   capturingBind: null,
+  _sbSortCol: null, // #18: live scoreboard column sort key; reset at every match start
+  _sbArgs: null,    // last [mode, combatants, scores] so header clicks can re-render
 
   $(id) { return document.getElementById(id); },
 
@@ -114,6 +116,14 @@ const UI = {
     this.applyCrosshair();
     this.applyHudScale();
     AudioSys.setVolume(this.settings.volume);
+    // #18: one delegated listener; header clicks re-render the live board only
+    this.$('sbBoards').addEventListener('click', e => {
+      const th = e.target.closest('th[data-col]');
+      if (!th || !this._sbArgs) return;
+      this._sbSortCol = th.dataset.col;
+      const [mode, combatants, scores] = this._sbArgs;
+      this.renderBoards(this.$('sbBoards'), mode, combatants, scores);
+    });
     // cache crosshair line elements so crosshairSpread() avoids per-frame querySelector calls
     this._chT = document.querySelector('.ch-t');
     this._chB = document.querySelector('.ch-b');
@@ -1513,24 +1523,46 @@ const UI = {
     return g || '&mdash;';
   },
 
+  // Value of the active #18 sort column for one combatant (0 when unset)
+  sbSortVal(c) {
+    switch (this._sbSortCol) {
+      case 'acc': return c.shotsFired ? c.hits / c.shotsFired : 0;
+      case 'k':   return c.kills || 0;
+      case 'd':   return c.deaths || 0;
+      case 'a':   return c.assists || 0;
+      case 'kd':  return (c.kills || 0) / Math.max(1, c.deaths || 0);
+      case 'dmg': return c.dmgDealt || 0;
+    }
+    return 0;
+  },
+
   renderBoards(wrap, mode, combatants, scores) {
     const ffa = mode.structure === 'ffa';
     const ladder = mode.scoreSource === 'gunLadder';
     const all = this.ranked(mode, combatants, scores);
     const best = all[0] && all[0].kills > 0 ? all[0] : null;
+    // #18: header clicks re-rank the live board (desc, name tie-break); the
+    // match recap always keeps the default standings order.
+    const sortKey = wrap.id === 'sbBoards' ? this._sbSortCol : null;
     const sides = ffa ? [[mode.name, 'ffa', '', all]] : mode.teams.map(team =>
       [mode.teamLabels?.[team] || team.toUpperCase(), team, scores[team] || 0, all.filter(c => c.team === team)]);
-    wrap.innerHTML = sides.map(([name, cls, score, list]) => `
-      <div class="sb-team${ffa ? ' ffa' : ''}"><div class="sb-head ${cls}"><span>${name}</span><span>${score}</span></div>
-        <table><thead><tr><th>#</th><th>NAME</th>${ladder ? '<th>TIER</th>' : ''}<th>ACC%</th><th>K</th><th>D</th><th>A</th><th>K/D</th><th>DMG</th></tr></thead>
-        <tbody>${list.map((c, i) => `<tr${c.isPlayer ? ' class="me"' : ''}><td>${i + 1}</td>
-          <td>${c.name}${c === best ? '<b class="mvp">TOP</b>' : ''}${c.isPlayer ? '<b class="me-tag">YOU</b>' : ''}<small class="sb-gun">${this.bestGun(c)}</small></td>
-          ${ladder ? `<td>${scores[c.team] || 0}</td>` : ''}
-          <td>${this.accPct(c)}</td><td>${c.kills}</td><td>${c.deaths || 0}</td><td>${c.assists || 0}</td>
-          <td>${(c.kills / Math.max(1, c.deaths || 0)).toFixed(2)}</td><td>${Math.round(c.dmgDealt || 0)}</td></tr>`).join('')}</tbody></table></div>`).join('');
+    wrap.innerHTML = sides.map(([name, cls, score, list]) => {
+      if (sortKey) list = list.slice().sort((a, b) => this.sbSortVal(b) - this.sbSortVal(a) || a.name.localeCompare(b.name));
+      const ths = [['acc', 'ACC%'], ['k', 'K'], ['d', 'D'], ['a', 'A'], ['kd', 'K/D'], ['dmg', 'DMG']]
+        .map(([c, label]) => `<th data-col="${c}"${sortKey === c ? ' class="on"' : ''}>${label}</th>`).join('');
+      return `
+        <div class="sb-team${ffa ? ' ffa' : ''}"><div class="sb-head ${cls}"><span>${name}</span><span>${score}</span></div>
+          <table><thead><tr><th>#</th><th>NAME</th>${ladder ? '<th>TIER</th>' : ''}${ths}</tr></thead>
+          <tbody>${list.map((c, i) => `<tr${c.isPlayer ? ' class="me"' : ''}><td>${i + 1}</td>
+            <td>${c.name}${c === best ? '<b class="mvp">TOP</b>' : ''}${c.isPlayer ? '<b class="me-tag">YOU</b>' : ''}<small class="sb-gun">${this.bestGun(c)}</small></td>
+            ${ladder ? `<td>${scores[c.team] || 0}</td>` : ''}
+            <td>${this.accPct(c)}</td><td>${c.kills}</td><td>${c.deaths || 0}</td><td>${c.assists || 0}</td>
+            <td>${(c.kills / Math.max(1, c.deaths || 0)).toFixed(2)}</td><td>${Math.round(c.dmgDealt || 0)}</td></tr>`).join('')}</tbody></table></div>`;
+    }).join('');
   },
 
   buildScoreboard(mode, combatants, scores) {
+    this._sbArgs = [mode, combatants, scores]; // #18: header clicks re-render from these
     this.$('sbTitle').textContent = MAP_NAMES[MAIN.matchInfo().mapId] + ' / ' + mode.name;
     this.$('sbTitle').parentElement.classList.toggle('narrow', mode.structure === 'ffa');
     this.renderBoards(this.$('sbBoards'), mode, combatants, scores);
