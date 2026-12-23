@@ -782,19 +782,25 @@ const VM_RECIPES = {
     return 0.72;
   },
   m4a1({ p, s, m, shell, ring, cyl, dark, mid, black }) {
-    // Split the upper and lower receiver at the takedown pin line.
-    cyl(.027,.43,dark,0,.016,-.219);
-    p(.051,.052,.284,dark,0,-.017,-.142);
-    p(.054,.036,.107,mid,0,-.044,-.18);
-    p(.059,.008,.112,dark,0,-.062,-.18);
+    // Upper and lower receiver split at the takedown pin line. The upper
+    // carries the rail, ejection port door and forward assist; the lower the
+    // magwell, trigger guard, selector and magazine release.
+    p(.05,.042,.284,dark,0,.028,-.142);          // upper receiver slab
+    p(.051,.052,.284,dark,0,-.017,-.142);        // lower receiver
+    p(.053,.004,.28,mid,0,.006,-.142);           // seam line between the two
+    p(.054,.036,.107,mid,0,-.044,-.18);          // magazine well
+    p(.059,.008,.112,dark,0,-.062,-.18);         // magwell flare at the floorplate line
+    p(.004,.026,.075,black,.049,.026,-.100);     // ejection port door (right face)
+    const fa = cyl(.010,.024,mid,.052,.028,-.058); fa.rotation.set(0,0,Math.PI/2); // forward assist knob across the right face
+    p(.016,.010,.012,mid,0,.032,.004);           // charging handle latch at the rear face
+    p(.006,.018,.030,mid,-.052,.008,-.092);      // safety selector lever (left face)
+    const mr = cyl(.008,.016,mid,-.028,-.030,-.148); mr.rotation.set(0,0,Math.PI/2); // mag release button (left of the magwell)
     // Full-length flat-top rail, rear face to the handguard joint: the real
     // upper carries rail its whole length, not a stub over mid-receiver.
     p(.045,.012,.44,black,0,.047,-.216);
     for(let i=0;i<20;i++) p(.048,.006,.012,mid,0,.056,-.030-i*.02);
-    p(.076,.012,.02,black,0,.034,-.014);
-    p(.016,.023,.045,mid,-.03,.003,-.122);
-    for (const z of [-.025,-.106,-.247])
-      cyl(.006,.057,mid,0,-.014,z).rotation.y=Math.PI/2;
+    for (const z of [-.025,-.106,-.247])         // takedown/pivot pins across both faces
+      cyl(.006,.108,mid,0,-.014,z).rotation.z=Math.PI/2;
     shell(black,[[-.676,.052,.055,.002],[-.662,.063,.067,.001],
       [-.451,.073,.077,0],[-.427,.065,.067,0]]);
     for(let i=0;i<12;i++) cyl(.034+i*.00045,.008,dark,0,0,-.655+i*.017);
@@ -815,6 +821,7 @@ const VM_RECIPES = {
     p(.027,.024,.095,dark,0,-.041,.092).rotation.x=.38;
     p(.033,.107,.045,black,0,-.082,-.042,true).rotation.x=-.24;
     p(.012,.009,.081,black,0,-.075,-.099);
+    p(.006,.026,.010,mid,0,-.058,-.085);         // trigger blade inside the guard loop
     // Fold-down backup irons for the bare flat-top: a hinge block at the
     // rail's rear end plus a thin upright head with a round peep hole — the
     // flip-sight layout real M4s carry when no optic is mounted. The A2 front
