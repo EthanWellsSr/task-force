@@ -664,6 +664,16 @@ label { display:block; font-size:10px; letter-spacing:2px; color:#b7c1c9; margin
   45% { opacity:1; }
   100% { opacity:1; }
 }
+/* #42: out-of-combat regen tell — while HP climbs back on its own, a soft green
+   REGENERATING tag rides the health value and one brief pulse lands on the bar
+   at each engagement's threshold crossing (added only when motion is allowed) */
+#vitals.regenerating #healthValue::after { content:"REGENERATING"; margin-left:10px; font-size:10px; letter-spacing:1px; color:#80e7c4; }
+#healthBar.healpulse { animation:regenPulse .5s ease-out 1; }
+@keyframes regenPulse {
+  0% { filter:brightness(1); box-shadow:none; }
+  30% { filter:brightness(1.75); box-shadow:0 0 8px rgba(128,231,196,.5); }
+  100% { filter:brightness(1); box-shadow:none; }
+}
 @media(max-width:820px) {
   .team-score .tname { display:none; }
   #killfeed { top:85px; max-width:42vw; }

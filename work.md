@@ -4,13 +4,6 @@ Scope rules I'm using: single-file or tight edits to existing modules, testable 
 opening index.html or running checks/*.cjs, no new toolchains or assets beyond what's
 in the repo. Easiest first:
 
-42. Out-of-combat regen tell. After 4 s without taking damage HP silently refills at
-    42/s (js/main.js) — the bar just climbs with no word for it, so a player who backs
-    off to heal can't tell regen started from a pickup or perk effect. On the first heal
-    tick after an engagement ends, flash #healthBar once (soft green pulse) and keep a
-    small "REGENERATING" tint while healing continues; suppressed under reduced motion;
-    verify in Playwright that damage suppresses it, crossing the sinceDamage threshold
-    fires the cue once per engagement, and healing back to full ends it.
 43. Attachment unlock progress chip. Locked rows in the attachment picker show a bare
     "LVL n" lock chip with no sense of distance — a weapon one level short reads the
     same as one five levels out. Give each locked chip its per-weapon XP progress toward
@@ -74,6 +67,14 @@ in the repo. Easiest first:
     wade is supposed to be about. Cap the stun haze near the 0.65 ceiling reduced
     motion already uses so the threat stays readable; verify in Playwright that
     opacity never exceeds the cap during a stun and reaches zero once stunT expires.
+51. Streak-loss tell on death. Dying mid-streak silently zeros _streakKills
+    (js/combat.js:218) — one kill from a care package, dead, and nothing says the
+    progress was wiped; the spawn screen reads "KILLED BY" and stops there. When a
+    death resets a non-zero streak, fire one brief red flash on the streak tag plus
+    a short "STREAK LOST" line that fades with the spawn screen; color-only under
+    reduced motion; verify in Playwright that dying with _streakKills > 0 fires
+    exactly one cue per death, a streakless death stays quiet, and banked rewards
+    are untouched.
 
 Notes on my odds: items 3, 4, 7 are solid fits for me — mostly reading code,
 small targeted edits, verifiable in place. Items 2, 6, 8, 9 need more taste but are doable.

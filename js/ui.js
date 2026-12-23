@@ -1233,6 +1233,17 @@ const UI = {
       hb.style.background = p.hp > 55 ? '#80e7c4' : p.hp > 25 ? '#ffbc50' : '#ff735e';
       this.$('vignette').style.opacity = p.hp < 100 ? Math.min(0.9, (100 - p.hp) / 90) * (p.hp < 40 ? 1 : 0.6) : 0;
     }
+    // #42: out-of-combat regen heals 42/s once player.sinceDamage passes 4 — in
+    // silence, so a retreated player can't tell it from a pickup or perk. While
+    // healing runs, tag the health block REGENERATING and fire one soft pulse on
+    // the bar at each engagement's threshold crossing; damage or a full heal ends
+    // the cue, and reduced motion suppresses both halves outright.
+    const healing = p.alive && p.hp > 0 && p.hp < 100 && p.sinceDamage > 4;
+    if (c.healing !== healing) {
+      c.healing = healing;
+      this.$('vitals').classList.toggle('regenerating', healing && !this.settings.reducedMotion);
+      if (healing) this.regenStartPulse(); // RM early-returns inside
+    }
     // #38: the vitals strip's stamina line had never been wired up — draw it
     // from player.stamina, and mark the exhaustion lockout: amber held while
     // winded, one soft flash at the moment sprint hard-locks out.
@@ -1371,6 +1382,21 @@ const UI = {
     el.classList.remove('pulse');
     void el.offsetWidth; // restart the flash on every lockout edge
     el.classList.add('pulse');
+  },
+
+  // #42: regen just started (sinceDamage crossed the threshold below full HP) —
+  // one brief soft green pulse on the health bar marks the moment; the sustained
+  // REGENERATING tag is a class, this only ticks the start. The self-clearing
+  // timeout keeps the class from lingering into the next engagement; reduced
+  // motion stays fully silent.
+  regenStartPulse() {
+    if (this.settings.reducedMotion) return;
+    const el = this.$('healthBar');
+    el.classList.remove('healpulse');
+    void el.offsetWidth; // restart the pulse on every threshold crossing
+    el.classList.add('healpulse');
+    clearTimeout(this._regenPulseT);
+    this._regenPulseT = setTimeout(() => el.classList.remove('healpulse'), 550);
   },
 
   // XP earned in quick succession adds up in one popup beside the crosshair.
