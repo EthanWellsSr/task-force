@@ -906,17 +906,41 @@ function buildBreachworks(scene, colliders) {
     }
   });
 
-  // Suspended lighting is independent of the window glazing.
-  const lamps = new THREE.Group();
-  k.trim(lamps, add => {
-    for (let i = 0; i < 9; i++) {
-      const z = -D + (i + .5) * bay;
-      for (const x of [-9, 0, 9]) add(x, 7.96, z, .31, .05, 2.6, 0xfff2cc);
+  // Suspended fluorescent fittings. Static tube colours keep the hall
+  // steady during play. Leave the position above the tower canopy vacant.
+  function eachFixture(draw) {
+    for (let row=0;row<9;row++) for (let col=-1;col<=1;col++) {
+      if (row===4 && col===0) continue;
+      draw(col*8.75,-D+(row+.5)*bay,row*3+col+1);
     }
-  });
+  }
+  const lamps = new THREE.Group();
+  k.trim(lamps, add => eachFixture((x,z,id) => {
+    for (const side of [-1,1]) {
+      const failed = (id*3+side)%11===0;
+      const glow = (id+side)%5===0 ? 0xd2d9ce : 0xfff1cb;
+      add(x+side*.095,7.955,z,.077,.065,2.51,failed ? 0x64645c : glow);
+    }
+  }));
   lamps.children[0].material = new THREE.MeshBasicMaterial();
   lamps.children[0].frustumCulled = false;
   scene.add(lamps);
+
+  k.trim(scene,add => eachFixture((x,z,id) => {
+    const housing = id%4 ? 0x424440 : 0x5c4532;
+    add(x,8.08,z,.42,.18,2.8,housing);
+    add(x,7.988,z,.36,.017,2.57,0x938b73);
+    for (const side of [-1,1]) {
+      add(x,8.8,z+side,.035,1.32,.035,TRUSS);
+      add(x,8.22,z+side,.106,.13,.092,STEELD);
+      add(x,7.966,z+side*1.29,.383,.129,.083,0x655a49);
+      add(x+side*.18,7.907,z,.026,.029,2.64,TRUSS);
+    }
+    for (let n=-3;n<=3;n++) {
+      if (id%6===1 && n===1) continue;
+      add(x,7.892,z+n*.365,.38,.017,.022,0x363739);
+    }
+  }));
 
   k.trim(scene, add => {
     for (const s of [-1, 1]) {
@@ -941,10 +965,6 @@ function buildBreachworks(scene, colliders) {
       const z = -D + i * bay;
       for (const y of [8.4, 9.38]) add(0, y, z, W * 2, .18, .22, TRUSS);
       for (const x of [-W + .3, W - .3]) add(x, 8.85, z, .55, 1.4, .3, STEELD);
-      if (i < 9) for (const x of [-9, 0, 9]) {
-        add(x, 8.08, z + bay / 2, .42, .18, 2.8, TRUSS);
-        for (const offset of [-1, 1]) add(x, 8.75, z + bay / 2 + offset, .035, 1.2, .035, TRUSS);
-      }
     }
     for (const x of [-12, -8.75, -5.5, 0, 5.5, 8.75, 12]) add(x, 9.49, 0, .16, .2, D * 2, TRUSS);
   });
