@@ -926,8 +926,8 @@ const VM_RECIPES = {
     p(0.013, 0.036, 0.013, bluedHi, 0, -0.060, -0.088);      // trigger blade
     p(0.027, 0.030, 0.009, blued, 0, -0.066, -0.115);        // guard front riser
     p(0.027, 0.008, 0.060, blued, 0, -0.082, -0.085);        // guard bottom bar
-    k(0.075, 0.014, 0.018, bluedHi, 0.06, 0.045, -0.12); // carrier/handle arm
-    k(0.024, 0.022, 0.028, black, 0.096, 0.045, -0.12);  // charging knob
+    k(0.048, 0.013, 0.017, bluedHi, 0.047, 0.045, -0.12); // carrier/handle arm
+    k(0.016, 0.019, 0.023, black, 0.074, 0.048, -0.12);   // charging knob, angled up a touch
 
     // Type 3 tangent rear sight: forward-mounted leaf, sliding range collar,
     // shallow open notch, battle setting plus eight visible scale ticks.
