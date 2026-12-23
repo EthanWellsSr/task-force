@@ -1948,6 +1948,18 @@ const UI = {
     const res = this.$('endResult');
     res.textContent = win === null ? 'DRAW' : win ? 'VICTORY' : 'DEFEAT';
     res.className = win === null ? 'draw' : win ? 'win' : 'lose';
+    // #48: level-up callout — only committed matches that lifted career level;
+    // the text cue always renders, the pulse class is added off reduced motion.
+    const lu = this.$('endLevelUp');
+    lu.classList.remove('pulse');
+    if (commit && commit.leveledUp) {
+      lu.textContent = 'LEVEL UP — LVL ' + commit.oldLevel + ' → LVL ' + commit.newLevel;
+      lu.classList.remove('hidden');
+      if (!this.settings.reducedMotion) { void lu.offsetWidth; lu.classList.add('pulse'); }
+    } else {
+      lu.classList.add('hidden');
+      lu.textContent = '';
+    }
     const me = combatants.find(c => c.isPlayer);
     const all = this.ranked(mode, combatants, scores);
     const place = all.indexOf(me) + 1;

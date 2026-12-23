@@ -893,6 +893,17 @@ label { display:block; font-size:10px; letter-spacing:2px; color:#b7c1c9; margin
 #endResult.win { color:#ff863d; text-shadow:0 0 40px rgba(255,134,61,.4); }
 #endResult.lose { color:#d05040; text-shadow:0 0 40px rgba(208,80,64,.35); }
 #endResult.draw { color:#aab7c2; }
+/* #48: a committed match that lifted career level pins one amber callout
+   beside the result — text always renders, the one-shot pulse is only added
+   off reduced motion (and the media query strips it even if the class slips
+   through). */
+#endLevelUp { font-size:15px; letter-spacing:3px; color:#ffbc50; margin-bottom:6px; text-shadow:0 0 18px rgba(255,188,80,.25); }
+#endLevelUp.pulse { animation:lvlUpPulse .9s ease-out 1; }
+@keyframes lvlUpPulse {
+  0% { transform:scale(1.25); filter:brightness(1.7); }
+  100% { transform:scale(1); filter:brightness(1); }
+}
+@media (prefers-reduced-motion:reduce) { #endLevelUp.pulse { animation:none; } }
 #endScore { font-size:18px; color:#d8e0e6; margin-bottom:16px; letter-spacing:3px; }
 /* #23: the match's most-fragged fighter, called out right under the result */
 #endTopFrag { font-size:15px; letter-spacing:3px; color:#ffd23f; margin-bottom:6px; text-shadow:0 0 18px rgba(255,210,63,.25); }

@@ -4,14 +4,6 @@ Scope rules I'm using: single-file or tight edits to existing modules, testable 
 opening index.html or running checks/*.cjs, no new toolchains or assets beyond what's
 in the repo. Easiest first:
 
-48. End-screen level-up callout. commitMatch recomputes the career level from
-    total XP — multi-level jumps included (js/profile.js) — but the recap never
-    mentions it, so an earned rank passes silently into the next queue. When a
-    committed match lifts the level above its pre-match value, show one amber
-    "LEVEL UP — LVL n → m" callout on the end screen beside the result; suppressed
-    under reduced motion (text stays, any pulse drops); verify in Playwright that
-    seeding XP just below a threshold and committing earns exactly the right callout,
-    a losing-XP or flat match shows none, and the rank name line stays consistent.
 49. Mid-match attachment unlock notice. Attachments gate on per-weapon levels
     (Profile.weaponSpecificXp feeds the picker's lock rows), but crossing an
     unlock threshold mid-match is silent — the new part just sits there until
@@ -89,6 +81,18 @@ in the repo. Easiest first:
     that a deployed enemy CUAV shows a plausible countdown ticking down, an
     expired jam never shows one, and a friendly-side deployer never sees the
     tag at all.
+
+57. Match-point tell on the scorebar. The score segments fill toward the goal
+    (--won in updateScores, js/ui.js) and pulse when a side scores (#27), but
+    nothing marks the moment a team or FFA leader sits one point from victory —
+    74/75 reads exactly like 40/75 at a glance, so the deciding push arrives
+    unannounced. When a score-limited mode's leading side reaches goal - 1 and
+    the match is still live, pin a small amber "MATCH POINT" tag on that side's
+    segment (both sides can hold it in FFA); drop it the instant either side
+    crosses or the goal changes; text-only so reduced motion needs no path;
+    verify in Playwright that setting the leader one below the limit raises the
+    tag, crossing it clears the tag, a lower score stays quiet, and gun game's
+    ladder never shows one.
 
 
 Notes on my odds: items 3, 4, 7 are solid fits for me — mostly reading code,
