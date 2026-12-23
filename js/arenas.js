@@ -3609,7 +3609,7 @@ function buildDeadLease(scene, colliders) {
       for (let n=0;n<14;n++) {
         const x = 48+random()*416, y = 48+random()*416;
         const oil = ctx.createRadialGradient(x,y,3,x,y,45);
-        oil.addColorStop(0,'#241f1990');
+        oil.addColorStop(0,'#241f1930');
         oil.addColorStop(1,'#322e2200');
         ctx.fillStyle = oil;
         ctx.fillRect(x-45,y-45,90,90);
@@ -3803,6 +3803,55 @@ function buildDeadLease(scene, colliders) {
       add(p.x(470),TALL-.46,p.z(v),40.3,.07,.62,0x3c4342);
     }
   });
+
+  // Recessed-looking light wells under the solid roof. Keep the existing
+  // overhead cover, with frosted glazing and chipped steel mullions below.
+  const glazing = surface(256,97,(ctx,random) => {
+    ctx.fillStyle = '#a7b9c1';
+    ctx.fillRect(0,0,256,256);
+    for (let j=0;j<4;j++) {
+      ctx.rotate(Math.PI/2);
+      ctx.translate(0,-256);
+      const edge = ctx.createLinearGradient(0,0,0,40);
+      edge.addColorStop(0,'#202b30b5');
+      edge.addColorStop(1,'#55626900');
+      ctx.fillStyle = edge;
+      ctx.fillRect(0,0,256,40);
+      ctx.fillStyle = '#35434233';
+      for (let i=0;i<360;i++) ctx.fillRect(random()*256,random()**3*50,random()*4,random()*8);
+    }
+  });
+  const skyPane = new THREE.MeshLambertMaterial({map:glazing,emissive:0x657786});
+  const pane = new THREE.PlaneGeometry(1,1).rotateX(Math.PI/2);
+  k.trim(scene,add => {
+    for (const [u,v,h,w,d] of [[342,135,H,6,2],[342,168,H,6,2],[387,221,H,2,5],
+      [503,223,H,2,6],[463,286,H,5,2],[416,73,TALL,4,5],[525,73,TALL,4,5]]) {
+      const x = p.x(u), z = p.z(v);
+      const glass = new THREE.Mesh(pane,skyPane);
+      glass.scale.set(w,1,d);
+      glass.position.set(x,h-.018,z);
+      scene.add(glass);
+      for (let i=0;i<=w;i++)
+        add(x-w/2+i,h-.085,z,.07,.14,d+.08,0x343e41);
+      for (let i=0;i<=d;i++)
+        add(x,h-.09,z-d/2+i,w+.08,.14,.07,0x485053);
+    }
+  });
+
+  // Missing panels and loops of abandoned wiring away from light fixtures.
+  const cable = new THREE.MeshLambertMaterial({color:0x211f19});
+  for (const [u,v] of [[352,146],[387,258],[501,185],[472,132],[527,232],[335,109]]) {
+    const x = Math.round(p.x(u)/1.2)*1.2+.6, z = Math.round(p.z(v)/.6)*.6+.3;
+    k.box(x,H-.021,z,1.17,.036,.57,0x171d1e,nsf);
+    k.trim(scene,add => {
+      for (const side of [-1,1]) add(x,H-.053,z+side*.29,1.2,.06,.028,0x74736c);
+      add(x-.36,H-.064,z,.046,.06,.58,0x474e49);
+    });
+    const path = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(x-.33,H-.04,z),new THREE.Vector3(x-.24,H-.47,z+.07),
+      new THREE.Vector3(x+.09,H-.58-(u%4)*.06,z-.03),new THREE.Vector3(x+.4,H-.04,z-.16)]);
+    scene.add(new THREE.Mesh(new THREE.TubeGeometry(path,16,.014,5,false),cable));
+  }
 
   // Sawtooth skylights over the warehouse and the desk wing.
   k.trim(scene, add => {
