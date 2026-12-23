@@ -4690,26 +4690,35 @@ function buildDeadLease(scene, colliders) {
   }),.45);
   for (const [u,v,tint] of [[460,63,0x5b625b],[485,63,0x556163],[460,94,0x67604f],[486,94,0x454d4a]]) {
     const x = p.x(u), z = p.z(v), side = v===63 ? 1 : -1;
-    k.box(x,.75,z,2.3,1.5,2.3,tint);
-    k.box(x,1.75,z,1.3,.5,1.3,0x4b514c);
+    // Two turned boxes make an octagonal hull round each casing.
+    for (const turn of [0,Math.PI/4]) { p.turned(x,z,2.3,.95+.02,turn,1.5); p.turned(x,z,.97,2.3,turn,1.5); p.turned(x,z,1.7,1.7,turn,1.5); }
+    p.turned(x,z,1.3,1.3,0,.5,1.5);
+    const round = (geometry,y,c) => {
+      const m = new THREE.Mesh(geometry,k.mat(c)); m.position.set(x,y,z); m.castShadow = m.receiveShadow = true; scene.add(m);
+    };
+    round(new THREE.CylinderGeometry(1.17,1.17,1.42,40),.79,tint);
+    round(new THREE.CylinderGeometry(1.36,1.42,.16,40),.08,0x2d3130);
+    for (const y of [.2,1.46]) round(new THREE.CylinderGeometry(1.24,1.24,.09,40),y,0x3c423e);
+    round(new THREE.CylinderGeometry(.66,.72,.46,28),1.73,0x4b514c);
+    round(new THREE.CylinderGeometry(.72,.72,.05,28),1.98,0x313531);
+    round(new THREE.CylinderGeometry(.16,.2,.2,16),2.08,0x2b2f2d);
+    const fins = new THREE.InstancedMesh(new THREE.BoxGeometry(.075,1.15,.09),k.mat(0x363b36),28), bolts = new THREE.InstancedMesh(new THREE.CylinderGeometry(.03,.03,.05,6),k.mat(0x5e5547),24), pose = new THREE.Object3D();
+    for (let i=0;i<28;i++) {
+      const a = i/28*Math.PI*2, front = Math.cos(a)*side>.9;
+      pose.position.set(x+Math.sin(a)*1.19,.83,z+Math.cos(a)*1.19); pose.rotation.set(0,a,0); pose.scale.setScalar(front?.001:1); pose.updateMatrix(); fins.setMatrixAt(i,pose.matrix);
+    }
+    pose.scale.setScalar(1);
+    for (let i=0;i<24;i++) { const a = i/24*Math.PI*2; pose.position.set(x+Math.sin(a)*1.13,1.525,z+Math.cos(a)*1.13); pose.rotation.set(0,a,0); pose.updateMatrix(); bolts.setMatrixAt(i,pose.matrix); }
+    fins.castShadow = fins.receiveShadow = true; scene.add(fins,bolts);
     meters.place(x,1.75,z+side*.677,side>0?0:Math.PI,.86,.34);
     danger.place(x,1.04,z+side*1.219,side>0?0:Math.PI,.29,.29);
     k.trim(scene,add => {
-      add(x,.08,z,2.6,.16,2.6,0x2d3130);
-      add(x,1.5,z,2.4,.08,2.4,0x3c423e);
-      add(x,1.99,z,1.37,.05,1.37,0x313531);
-      add(x,1.75,z+side*.657,.9,.38,.032,0x222628);
-      add(x,.81,z+side*1.177,.78,1.13,.066,0x282d2b);
+      add(x,1.75,z+side*.6,.9,.38,.14,0x222628);
+      add(x,.81,z+side*1.12,.78,1.13,.17,0x282d2b);
       add(x,.81,z+side*1.201,.73,1.08,.03,0x71746a);
       for (let i=0;i<7;i++) add(x,.4+i*.048,z+side*1.225,.53,.022,.024,0x313630);
       for (const sign of [-1,1]) {
-        for (let i=0;i<9;i++) {
-          add(x+sign*1.17,.81,z-.96+i*.24,.08,1.15,.085,0x363b36);
-          if (sign!==side || Math.abs(i-4)>1)
-            add(x-.96+i*.24,.81,z+sign*1.17,.085,1.15,.08,0x363b36);
-        }
         for (let j=0;j<3;j++) add(x+sign*.31,.35+j*.44,z+side*1.222,.033,.033,.025,0x292925);
-        for (let i=0;i<5;i++) add(x+sign*.654,1.64+i*.055,z,.024,.028,.98,0x202625);
         add(x+sign*.5,1.75,z+side*.663,.064,.065,.032,sign<0?0x812c1d:0x374433);
       }
     });
