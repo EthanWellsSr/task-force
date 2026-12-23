@@ -271,6 +271,7 @@ const player = {
   reloadT: 0, reloadDuration: 0, reloadWasEmpty: false,
   switchT: 0, fireCooldown: 0, burstQueue: 0,
   adsHeld: false, adsToggle: false, adsAmt: 0, bloom: 0,
+  recoilPunch: 0, // #40: per-shot camera-only rotational kick, decays to zero
   zoomLevel: 4, // live variable-scope zoom (x), reset to 4x on each ADS entry
   meleeT: 0, sinceDamage: 99, respawnT: 0, spawnProtectT: 0,
   speedNow: 0, onGround: true,
@@ -1151,6 +1152,13 @@ function updateCameraAndViewmodel(dt) {
   swayT += dt;
 
   let yaw = player.yaw, pitch = player.pitch;
+  // #40: the per-shot punch rides the camera only — it decays back to exactly
+  // the look baseline (~120 ms), so full-auto feels weighty without ever moving
+  // the point of aim like the recoil climb does. Distinct from the _shake below.
+  if (player.recoilPunch > 0) {
+    player.recoilPunch *= Math.pow(.5, dt / .04);
+    if (player.recoilPunch < .0001) player.recoilPunch = 0; // land exactly on baseline
+  }
   // Fixed and variable high-power scopes sway; holding the sprint/steady bind
   // while ADS suppresses it. ACOG and low-power optics do not sway.
   if (player.adsAmt > 0.8 && def.scopeOverlay && !UI.actionDown('sprint', keys)) {
@@ -1158,7 +1166,7 @@ function updateCameraAndViewmodel(dt) {
     pitch += Math.sin(swayT * 2.3 + 1) * 0.002;
   }
   G.camera.position.set(player.pos.x, player.pos.y + eyeHeight(), player.pos.z);
-  G.camera.rotation.set(pitch, yaw, 0);
+  G.camera.rotation.set(pitch + player.recoilPunch, yaw, 0);
 
   // #29: explosion shake — decaying rotational kick, phases off G.time so the
   // wobble reads as impact rather than a slow drift

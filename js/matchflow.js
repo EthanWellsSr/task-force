@@ -269,7 +269,7 @@ function deploy() {
   player.stunT = 0;
   player.flashT = 0; // P48: death blinks the whiteout off
   player.recentDamagers.length = 0; // #16d: fresh life, no carried-over damagers
-  player.adsAmt = 0; player.adsToggle = false; player.bloom = 0;
+  player.adsAmt = 0; player.adsToggle = false; player.bloom = 0; player.recoilPunch = 0;
   player.hp = 100;
   player.spawnProtectT = 3; // #18a: 3 s of spawn invuln, cancelled by firing/throwing
   player.stamina = 1;

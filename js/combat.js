@@ -293,6 +293,11 @@ function firePlayerShot(w) {
   player.pitch = Math.min(1.53, player.pitch + def.recoil * (.8 + Math.random() * .4));
   player.yaw += def.recoil * 0.35 * (Math.random() - 0.5);
   player.bloom = Math.min(0.05, player.bloom + def.bloom);
+  // #40: on top of the aim climb and viewmodel kick, one short camera-only
+  // rotational punch — sharp, scaled by the weapon's recoil stat, and gone in
+  // ~120 ms instead of moving the point of aim. Reduced motion keeps every
+  // existing cue; this layer never runs there.
+  if (!UI.settings.reducedMotion) player.recoilPunch = Math.min(.05, player.recoilPunch + def.recoil * 2.2);
 
   // muzzle world position
   if (vmGun) {

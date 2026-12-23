@@ -4,14 +4,6 @@ Scope rules I'm using: single-file or tight edits to existing modules, testable 
 opening index.html or running checks/*.cjs, no new toolchains or assets beyond what's
 in the repo. Easiest first:
 
-40. Firing recoil punch. Weapons carry a per-weapon `recoil` stat but firing never
-    kicks the camera — the only aim feedback is crosshair bloom, which fades the
-    moment you stop shooting (spread recovery in js/main.js), so full-auto feels
-    weightless on screen. Add a small rotational punch to the camera at each shot,
-    scaled by the weapon's recoil stat and decaying over ~120 ms, kept distinct from
-    the explosion-shake system and dropped under reduced motion; verify in Playwright
-    that firing deviates pitch off the view baseline, settles exactly back to it,
-    kicks harder on a heavy weapon than a pistol, and stays silent under RM.
 41. Stun self-tell. A stun grenade sets player.stunT (js/throwables.js:1205), but the
     only consequence is look speed dropping to 15% (js/main.js) — no visual says why
     your aim suddenly feels like wading. While player.stunT runs, show a stunned cue
@@ -72,6 +64,15 @@ in the repo. Easiest first:
     under reduced motion (text stays, any pulse drops); verify in Playwright that
     seeding XP just below a threshold and committing earns exactly the right callout,
     a losing-XP or flat match shows none, and the rank name line stays consistent.
+49. Mid-match attachment unlock notice. Attachments gate on per-weapon levels
+    (Profile.weaponSpecificXp feeds the picker's lock rows), but crossing an
+    unlock threshold mid-match is silent — the new part just sits there until
+    someone opens the loadout screen. When weapon XP commits past any attachment
+    unlock level for the gun in hand, raise a one-time amber notice (reward feed
+    line or small banner naming the attachment); verify in Playwright that
+    seeding XP just under a threshold and scoring earns exactly one notice per
+    newly unlocked part, below-threshold scoring stays quiet, and each threshold
+    fires once only.
 
 Notes on my odds: items 3, 4, 7 are solid fits for me — mostly reading code,
 small targeted edits, verifiable in place. Items 2, 6, 8, 9 need more taste but are doable.
