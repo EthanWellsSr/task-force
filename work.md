@@ -89,14 +89,16 @@ in the repo. Easiest first:
     render on both rows with their numbers, a fresh profile shows zeros, and
     hand-edited junk bests coerce to zero instead of rendering NaN.
 
-59. Revenge tag on the killfeed. Dying hands js/combat.js the fatal shot's
-    originator (the spawn screen already reads "KILLED BY" from it), but putting
-    that same enemy down later in the match is silent — no acknowledgement that
-    the grudge settled. When registerKill's killer matches whoever last killed
-    the player, raise one amber reward-feed line ("REVENGE — <name>"), once per
-    offender and re-armed by a fresh match; verify in Playwright that killing
-    your last killer fires exactly one line, a different enemy stays quiet, and
-    startMatch re-arms revenge against the new last killer.
+59. Armed C4 tell. A remote charge sticks silently once it leaves the hand —
+    a throw that lands behind cover gives no live cue that a detonation waits
+    on the same key, and C4's help text is a one-time line, not state (#46
+    gave the tomahawk an amber THROWN chip beside the ammo block for exactly
+    this). While a player-owned remote charge is live (in flight or stuck),
+    pin a static amber "C4 ARMED — [detonate]" chip beside the ammo block;
+    clear it the instant the charge detonates, despawns with the owner's death
+    (P43), or the match resets. Static so reduced motion changes nothing;
+    verify in Playwright that throwing C4 raises exactly one chip, detonating
+    clears it, dying mid-throw clears it, and an idle loadout stays quiet.
 
 
 Notes on my odds: items 3, 4, 7 are solid fits for me — mostly reading code,
