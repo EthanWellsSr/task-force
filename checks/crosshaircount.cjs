@@ -22,7 +22,9 @@ async function run() {
 
     // Park bots by hand like the multikill check does, but scan open
     // directions from the player's real eye (the camera is parked at the
-    // origin until a frame runs updateCameraAndViewmodel).
+    // origin until a frame runs updateCameraAndViewmodel). pickSpawn jitters
+    // each deploy with randomness, so an enclosed spawn can leave every yaw
+    // blocked — retry up to 12 deploys before giving up.
     const setup = await page.evaluate(() => {
       const eye = () => new THREE.Vector3(DEBUG.player.pos.x, DEBUG.player.pos.y + eyeHeight(), DEBUG.player.pos.z);
       window.__placeBot = (b, yaw, dist) => {
@@ -46,26 +48,29 @@ async function run() {
           color: getComputedStyle(chip).color,
         };
       };
-      MAIN.startMatch('freightlock', 'tdm');
-      MAIN.deploy();
-      DEBUG.player.spawnProtectT = 1e9;
-      DEBUG.G.state = 'paused';
-      const enemies = G.bots.filter(x => x.team !== DEBUG.player.team);
-      if (enemies.length < 2) return { bots: enemies.length };
-      window.__a = enemies[0];
-      window.__b = enemies[1];
-      // deploy leaves the roster dead; spawn() revives each bot first, then
-      // park both along one verified-open corridor at 6 m and 14 m
-      const yawA = window.__openYaw(15);
-      const yawB = window.__openYaw(8);
-      if (yawA === null || yawB === null) return { bots: enemies.length, open: false };
-      window.__a.spawn();
-      window.__a.spawnProtectT = 0;
-      window.__placeBot(window.__a, yawA, 14);
-      window.__b.spawn();
-      window.__b.spawnProtectT = 0;
-      window.__placeBot(window.__b, yawB, 6);
-      return { bots: enemies.length };
+      for (let attempt = 0; attempt < 12; attempt++) {
+        MAIN.startMatch('freightlock', 'tdm');
+        MAIN.deploy();
+        DEBUG.player.spawnProtectT = 1e9;
+        DEBUG.G.state = 'paused';
+        const enemies = G.bots.filter(x => x.team !== DEBUG.player.team);
+        if (enemies.length < 2) return { bots: enemies.length };
+        // deploy leaves the roster dead; spawn() revives each bot first, then
+        // park both along two verified-open corridors at 14 m and 6 m
+        const yawA = window.__openYaw(15);
+        const yawB = window.__openYaw(8);
+        if (yawA === null || yawB === null) continue; // enclosed spawn: retry
+        window.__a = enemies[0];
+        window.__b = enemies[1];
+        window.__a.spawn();
+        window.__a.spawnProtectT = 0;
+        window.__placeBot(window.__a, yawA, 14);
+        window.__b.spawn();
+        window.__b.spawnProtectT = 0;
+        window.__placeBot(window.__b, yawB, 6);
+        return { bots: enemies.length, attempts: attempt + 1 };
+      }
+      return { bots: G.bots.filter(x => x.team !== DEBUG.player.team).length, open: false };
     });
     assert.ok(setup.bots >= 2 && setup.open !== false, 'fewer than two enemy bots or no open sight line available');
 
