@@ -847,8 +847,79 @@ function buildBreachworks(scene, colliders) {
   for (const u of [512, 536]) k.box(p.x(u), .42, p.z(212), 1.5, .84, .8, WOOD);
   k.box(p.x(520), .42, p.z(262), 2, .84, .9, WOOD);
 
-  // ---- briefing strip: benches and lockers against the end wall
-  for (const u of [360, 398, 440, 482, 515]) {
+  // ---- briefing strip: benches and notice boards against the end wall
+  const stations = [360, 398, 440, 482, 515];
+  if (typeof document !== 'undefined') {
+    // All five boards share one match-owned canvas. Keep headings large
+    // enough to pick out from the assembly line.
+    const titles = ['ROLL CALL', 'KIT ISSUE', 'RANGE STATUS', 'LANE ROSTER', 'AFTER ACTION'];
+    const map = paintLayer(768, 240*stations.length, 123, (ctx, random) => {
+      titles.forEach((title,i) => {
+        ctx.save();
+        ctx.translate(0,i*240);
+        ctx.fillStyle = '#263b36';
+        ctx.fillRect(0,0,768,240);
+        ctx.fillStyle = '#efdfb3';
+        ctx.font = 'bold 43px monospace';
+        ctx.fillText(title,26,61);
+        ctx.fillRect(25,78,434,3);
+        ctx.font = 'bold 19px monospace';
+        ctx.fillText('TRAINING WING    /    BW–0'+(i+1),26,113);
+        ctx.fillStyle = i === 2 ? '#b7492e' : '#536359';
+        ctx.fillRect(26,135,364,68);
+        ctx.fillStyle = '#fff0c9';
+        ctx.font = 'bold 36px monospace';
+        ctx.fillText(['SECTION B','CHECKED OUT','RANGE HOT','LANES 01–06','DEBRIEF'][i],43,181);
+        for (let j = 0; j < 3; j++) {
+          ctx.save();
+          ctx.translate(509+j*88,34+random()*39);
+          ctx.rotate((random()-.5)*.26);
+          ctx.fillStyle = '#131911ac';
+          ctx.fillRect(-48,5,115,144);
+          ctx.fillStyle = j === 1 ? '#bdad87' : '#dfd8bf';
+          ctx.fillRect(-52,0,115,144);
+          ctx.fillStyle = '#585748';
+          ctx.fillRect(-39,18,68,9);
+          for (let n = 0; n < 9; n++) ctx.fillRect(-39,39+n*10,43+random()*48,3);
+          ctx.fillStyle = '#9d3220';
+          ctx.fillRect(-5,-3,10,11);
+          ctx.restore();
+        }
+        for (let n = 0; n < 1600; n++) {
+          ctx.fillStyle = n%2 ? '#f7e6c91a' : '#130f0c26';
+          ctx.fillRect(random()*768,random()*240,random()*10,random()*3);
+        }
+        ctx.restore();
+      });
+    });
+    map.flipY = true;
+    const notices = new THREE.MeshLambertMaterial({map});
+    stations.forEach((u,i) => {
+      const geometry = new THREE.PlaneGeometry(3.49,1.02);
+      const uv = geometry.attributes.uv;
+      for (let j = 0; j < uv.count; j++)
+        uv.setY(j,(stations.length-1-i+uv.getY(j))/stations.length);
+      const face = new THREE.Mesh(geometry, notices);
+      face.position.set(p.x(u),1.75,p.z(55)+.055);
+      face.receiveShadow = true;
+      scene.add(face);
+    });
+  }
+  k.trim(scene, add => {
+    for (const u of stations) {
+      const x = p.x(u), z = p.z(55);
+      for (const side of [-1,1]) {
+        add(x+side*1.49,1.13,z-.08,.08,2.25,.09,TRUSS);
+        add(x+side*1.77,1.75,z+.06,.06,1.11,.05,STEELD);
+        add(x,1.75+side*.53,z+.06,3.49,.055,.06,STEELD);
+        add(x+side*1.68,1.29,z+.06,.035,.035,.025,0xc2bcaa);
+      }
+      add(x,1.2,z+.12,2.6,.035,.18,TRUSS);
+      add(x-.5,1.23,z+.16,.15,.03,.03,0xdfdac3);
+      add(x+.76,1.25,z+.14,.23,.065,.12,0x877559);
+    }
+  });
+  for (const u of stations) {
     k.box(p.x(u), .45, p.z(58), 3.6, .9, .8, WOOD);
     k.box(p.x(u), 1.75, p.z(55), 3.6, 1.1, .1, BOARD, ns);
   }
