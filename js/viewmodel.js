@@ -873,8 +873,16 @@ const VM_RECIPES = {
 
     // Reddish Soviet shellac furniture: fixed stock, separate pistol grip,
     // lower handguard and the smaller upper gas-tube handguard.
-    p(0.056, 0.095, 0.3, shellac, 0, -0.008, 0.15);    // fixed wood stock
-    p(0.058, 0.088, 0.045, shellacDark, 0, -0.005, 0.31); // steel buttplate edge
+    // Fixed stock shaped like the real thing: a slim wrist at the receiver,
+    // a swell into the comb and the angled steel buttplate. The assembly ends
+    // by z +0.25 so it never crosses the camera near plane at full ADS, and
+    // its profile sinks below the bore line toward the heel — where a real
+    // Type 3 stock sits against the cheek — keeping the sight picture clear
+    // instead of parking a wood wall in screen center.
+    p(0.042, 0.066, 0.13, shellac, 0, -0.020, 0.05);   // wrist neck
+    p(0.048, 0.068, 0.13, shellac, 0, -0.023, 0.105);  // mid swell
+    p(0.052, 0.072, 0.12, shellac, 0, -0.028, 0.18);   // butt flare, heel drops
+    p(0.052, 0.072, 0.02, blued, 0, -0.042, 0.236).rotation.x = -0.12; // steel buttplate
     const grip = p(0.042, 0.105, 0.055, shellacDark, 0, -0.082, -0.035);
     grip.rotation.x = -0.18;
     p(0.068, 0.07, 0.27, shellac, 0, -0.015, -0.52);   // lower handguard
