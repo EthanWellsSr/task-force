@@ -910,9 +910,17 @@ const VM_RECIPES = {
       m(0.055, 0.009, 0.084, black, 0, -0.25, -0.27);
     }
 
-    // Selector and right-side charging handle move as a group only during an
-    // empty reload. Tactical reloads leave the chambered round untouched.
-    p(0.008, 0.018, 0.22, bluedHi, 0.065, 0.022, -0.16); // selector lever
+    // Real controls: the big left-side safety paddle every AK shooter knows,
+    // the paddle mag release beside the magazine, and a trigger inside its
+    // guard bow. The right side carries only the reciprocating charging
+    // handle, which works as a group during an empty reload only.
+    p(0.014, 0.028, 0.016, bluedHi, -0.035, -0.010, -0.118); // selector pivot boss
+    p(0.006, 0.017, 0.072, bluedHi, -0.040, -0.028, -0.084).rotation.x = 0.25; // safety lever
+    p(0.008, 0.030, 0.011, bluedHi, -0.041, -0.043, -0.056); // thumb paddle at its end
+    p(0.009, 0.026, 0.028, bluedHi, -0.034, -0.040, -0.150); // mag release paddle
+    p(0.013, 0.036, 0.013, bluedHi, 0, -0.060, -0.088);      // trigger blade
+    p(0.027, 0.030, 0.009, blued, 0, -0.066, -0.115);        // guard front riser
+    p(0.027, 0.008, 0.060, blued, 0, -0.082, -0.085);        // guard bottom bar
     k(0.075, 0.014, 0.018, bluedHi, 0.06, 0.045, -0.12); // carrier/handle arm
     k(0.024, 0.022, 0.028, black, 0.096, 0.045, -0.12);  // charging knob
 
