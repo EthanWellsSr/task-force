@@ -285,6 +285,7 @@ function deploy() {
   UI.show('hud');
   lockPointer();
   UI.clearDamageWedges(); // #20: a fresh life starts with clean chevrons
+  UI.clearDamageFloats(); // #21: ... and clean damage numbers
 }
 
 // forcedWin (optional): true/false forces the result regardless of score —

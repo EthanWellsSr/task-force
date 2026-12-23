@@ -868,6 +868,8 @@ class Bot {
     if (attacker && attacker.team !== this.team)
       attacker.dmgDealt = (attacker.dmgDealt || 0) + dmg;
     this.hp -= dmg;
+    // #21: only the player's own hits pop numbers — bot-vs-bot chatter would flood it.
+    if (attacker && attacker.isPlayer) UI.damageFloat(this, dmg, !!headshot);
     this.world.api.recordDamage(this, attacker); // #16d: assist tracking
     // getting shot reveals the attacker
     if (attacker && attacker.team !== this.team && attacker.alive) {

@@ -4,10 +4,6 @@ Scope rules I'm using: single-file or tight edits to existing modules, testable 
 opening index.html or running checks/*.cjs, no new toolchains or assets beyond what's
 in the repo. Easiest first:
 
-21. Floating damage numbers. When a hit lands, pop the damage value above the victim's
-   screen position (crits in yellow); merge hits within ~300ms into one total. Wire
-   combat.js hit events into a ui.js overlay that projects world positions and clears
-   on respawn; verify with Playwright that a burst of shots produces merged floats.
 22. Low-ammo amber. When the active magazine drops under roughly a quarter of its size,
     amber-light the ammo counter and play a short dry click once per magazine (re-arm on
     reload or weapon swap); verify Gun Game ladder steps and scavenger pickups don't
@@ -43,11 +39,12 @@ in the repo. Easiest first:
     a small shake state read by the render loop, and verify in Playwright that
     shaking is non-zero right after a scripted close blast and settles back to
     zero with no pad involvement.
-30. First blood callout. The match's first enemy kill sets G.firstBloodKiller but
-    nothing ever reads it; the moment the flag lands, pop a brief FIRST BLOOD
-    banner near the crosshair (amber, fades in ~1 s) and stay quiet under reduced
-    motion. Verify with Playwright that scripting the first enemy kill pops the
-    banner, a second kill does not re-trigger it, and a rematch clears the flag.
+30. Gun game tier banner. The ladder swaps your weapon silently on every tier-up and
+    on knife/tomahawk/throwing-knife demotions (advanceGunGame, js/main.js); flash a
+    short crosshair banner naming the new gun on any change — amber for an upgrade,
+    red for a demotion, special styling when the ladder completes — quiet under reduced
+    motion; verify with Playwright by scripting advanceGunGame for the player and
+    checking the banner text against GUN_LADDER before it clears.
 
 Notes on my odds: items 3, 4, 7 are solid fits for me — mostly reading code,
 small targeted edits, verifiable in place. Items 2, 6, 8, 9 need more taste but are doable.

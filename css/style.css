@@ -391,6 +391,21 @@ label { display:block; font-size:10px; letter-spacing:2px; color:#b7c1c9; margin
 #dmgIndicator {
   position:absolute; left:50%; top:50%; width:120px; height:120px; margin:-60px 0 0 -60px;
 }
+/* #21: floating damage numbers over hit victims */
+#dmgFloats { position:absolute; inset:0; overflow:hidden; pointer-events:none; }
+.dfloat {
+  position:absolute; transform:translate(-50%,-50%); white-space:nowrap;
+  font-size:17px; font-weight:700; color:#ffddc2;
+  text-shadow:0 1px 3px rgba(0,0,0,.85);
+  animation:dfloat .9s ease-out forwards;
+}
+.dfloat.crit { color:#ffd23f; }
+@keyframes dfloat {
+  0% { opacity:0; transform:translate(-50%,-50%) translateY(8px) scale(.9); }
+  15% { opacity:1; }
+  70% { opacity:1; }
+  100% { opacity:0; transform:translate(-50%,-50%) translateY(-30px); }
+}
 /* #20: one stacked wedge per hit direction, rotated inline by ui.js */
 #dmgIndicator .dmgw { position:absolute; inset:0; opacity:0; transition:opacity .5s; }
 #dmgIndicator .dmgw::before {

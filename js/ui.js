@@ -1510,6 +1510,50 @@ const UI = {
     while (box.firstChild) box.removeChild(box.firstChild);
   },
 
+  // #21: damage you deal pops a floating number over the victim's screen position
+  // at hit time; hits within ~300 ms merge into one running total, headshot chains
+  // turn amber. The position projects once — the number rides its own fade.
+  damageFloat(victim, dmg, headshot = false) {
+    const box = this.$('dmgFloats');
+    if (!box) return;
+    const now = performance.now();
+    const f = victim._dmgFloat;
+    if (f && f.el.parentNode && now - f.t < 300) {
+      f.total += dmg; f.t = now;
+      f.crit = f.crit || !!headshot; // any headshot in the chain goes amber
+      f.el.textContent = Math.round(f.total);
+      f.el.classList.toggle('crit', f.crit);
+      f.el.style.animation = 'none'; // restart the rise/fade for the merged total
+      void f.el.offsetWidth;
+      f.el.style.animation = '';
+      clearTimeout(f.rmT);
+      f.rmT = setTimeout(() => { if (f.el.parentNode) f.el.parentNode.removeChild(f.el); }, 1000);
+      return;
+    }
+    const v = victim.pos.clone();
+    v.y += 1.6; // float above the head, not inside the chest
+    v.project(G.camera);
+    if (v.z < -1 || v.z > 1) return; // behind the camera: nothing worth showing
+    const pad = 30;
+    const el = document.createElement('div');
+    el.className = 'dfloat' + (headshot ? ' crit' : '');
+    el.textContent = Math.round(dmg);
+    el.style.left = Math.min(Math.max((v.x * .5 + .5) * window.innerWidth, pad), window.innerWidth - pad) + 'px';
+    el.style.top = Math.min(Math.max((-v.y * .5 + .5) * window.innerHeight, pad), window.innerHeight - pad) + 'px';
+    box.appendChild(el);
+    victim._dmgFloat = {
+      el, total: dmg, t: now, crit: !!headshot,
+      rmT: setTimeout(() => { if (el.parentNode) el.parentNode.removeChild(el); }, 1000),
+    };
+  },
+
+  // #21: respawn clears in-flight numbers; stale merge records fail the
+  // parentNode guard above and simply spawn fresh next time.
+  clearDamageFloats() {
+    const box = this.$('dmgFloats');
+    while (box.firstChild) box.removeChild(box.firstChild);
+  },
+
   crosshairSpread(px, visible) {
     this._chT.style.transform = `translate(0px,${-px}px)`;
     this._chB.style.transform = `translate(0px,${px}px)`;
