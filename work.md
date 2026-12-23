@@ -4,16 +4,6 @@ Scope rules I'm using: single-file or tight edits to existing modules, testable 
 opening index.html or running checks/*.cjs, no new toolchains or assets beyond what's
 in the repo. Easiest first:
 
-53. Bullet-whiz near-miss tell. Enemy misses leave no audio trace beyond the
-    shot report itself — the bot fire path (js/bots.js) scatters a miss aim
-    point and runs one tracer to it, so a round cracking past your ear sounds
-    identical to one landing thirty meters away. When an enemy's muzzle→stop
-    segment passes within ~1 m of the player's head without hitting, play one
-    short directional flyby crack panned by azimuth (AudioSys); a hit keeps the
-    existing damage chevrons and never doubles up, and the cue is audio-only so
-    reduced motion needs no path; verify in Playwright that a forced miss with
-    zero scatter fires exactly one whiz per shot, a far-away miss stays silent,
-    and a landed hit plays no whiz at all.
 54. UAV uptime chip. A friendly UAV paints red enemy diamonds on the minimap for
     20 s (G.uavUntil, set in js/streaks.js), but nothing on screen says how much
     of that window is left — a comms jam gets its own COMMS JAMMED tag (#jamTag)
@@ -105,6 +95,18 @@ in the repo. Easiest first:
     nothing; verify in Playwright that dropping a synthetic cloud around the
     player raises exactly one tag, stepping out of its radius clears it, and no
     cloud leaves the tag dark.
+
+62. Live accuracy chip during a match. The per-match hit counters are live —
+    shotsFired ticks in js/main.js and hits per trigger pull in js/combat.js,
+    reset each match by js/matchflow.js — but they only surface afterwards via
+    UI.accPct on the scoreboard, so mid-fight a spray that is flying wide gives
+    no read at all. While the player has fired at least one shot this match, pin
+    one small static chip beside the streak tag reading "ACC <pct>%" from those
+    counters, updating as shots land or miss; hide it before the first shot and
+    on match reset so a fresh lobby never shows a stale number; text is static
+    so reduced motion changes nothing; verify in Playwright that firing four
+    rounds with one registered hit raises a chip reading 25%, an untouched player
+    stays chip-less, and clearing the counters hides it again.
 
 
 Notes on my odds: items 3, 4, 7 are solid fits for me — mostly reading code,

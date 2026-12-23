@@ -314,6 +314,27 @@ const AudioSys = {
     src.start(t); src.stop(t + 0.24);
   },
 
+  // #53 bullet-whiz: a round cracking past the ear — tight noise flyby swept
+  // high→low with a fast attack, panned by azimuth. No distance handling: the
+  // call site only fires it within ~1 m of the head, so it is always close.
+  bulletWhiz(pan = 0) {
+    if (!this.ensure()) return;
+    const t = this.ctx.currentTime;
+    const out = this._dest(pan);
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.noiseBuf;
+    const bp = this.ctx.createBiquadFilter();
+    bp.type = 'bandpass'; bp.Q.value = 2.5;
+    bp.frequency.setValueAtTime(3600, t);
+    bp.frequency.exponentialRampToValueAtTime(650, t + 0.11);
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.3, t + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.15);
+    src.connect(bp); bp.connect(g); g.connect(out);
+    src.start(t); src.stop(t + 0.2);
+  },
+
   // grenade bouncing off the world: dull metallic tick, inaudible far away
   grenadeBounce(dist = 0, pan = 0) {
     if (!this.ensure()) return;

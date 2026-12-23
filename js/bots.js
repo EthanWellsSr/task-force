@@ -30,6 +30,11 @@ const BOT_MOVE = {
   proneMult: 0.35,
 };
 
+// Scratch vectors for the #53 bullet-whiz segment math — reused per shot so
+// burst fire doesn't allocate fresh ones each round
+const _whizHead = new THREE.Vector3(), _whizSeg = new THREE.Vector3(),
+      _whizTmp = new THREE.Vector3(), _whizClosest = new THREE.Vector3();
+
 function entityChestY(ent) {
   if (ent && typeof ent.bodyHeight === 'function') return ent.pos.y + Math.max(0.38, ent.bodyHeight() * 0.68);
   if (ent && typeof ent.proneAmt === 'number') {
@@ -1190,6 +1195,23 @@ class Bot {
     AudioSys.shot(w.audio || w.model, this.pos.distanceTo(this.world.api.playerPos()),
       this.world.api.audioPan(this.pos), w.suppressed); // P55: scaffolding — bot defs carry no attachments today
     this.world.api.noteShot(this);
+
+    // #53 bullet-whiz: an enemy miss whose tracer cracks within ~1 m of the
+    // player's head gets one directional flyby — audio-only (reduced motion
+    // needs no path), panned by azimuth, and a landed hit never doubles up.
+    if (!hit && this.team !== this.world.api.playerTeam &&
+        typeof player !== 'undefined' && player.alive) {
+      _whizHead.set(player.pos.x, player.pos.y + eyeHeight(), player.pos.z);
+      _whizSeg.copy(end).sub(muzzle);
+      let s = 0;
+      if (_whizSeg.lengthSq() > 1e-6) {
+        _whizTmp.set(_whizHead.x - muzzle.x, _whizHead.y - muzzle.y, _whizHead.z - muzzle.z);
+        s = THREE.MathUtils.clamp(_whizTmp.dot(_whizSeg) / _whizSeg.lengthSq(), 0, 1);
+      }
+      _whizClosest.copy(muzzle).addScaledVector(_whizSeg, s);
+      if (_whizClosest.distanceTo(_whizHead) < 1.0)
+        AudioSys.bulletWhiz(this.world.api.audioPan(_whizClosest));
+    }
 
     if (hit) {
       this.hits = (this.hits || 0) + 1; // match stats — accuracy numerator
