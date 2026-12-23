@@ -880,6 +880,85 @@ function buildBreachworks(scene, colliders) {
         add(tx + sx * (.2 + .32 * i), 4.64, tz + td + 1.15, .15, .23, .025, 0xe2ad43);
     }
   });
+  // Repairs sit against the solid returns below the stairs. Keep the
+  // diagonal framing out of the open bays and the drop to the landing mark.
+  const braces = [];
+  function brace(a,b,width,tint) {
+    const delta = new THREE.Vector3(...b).sub(new THREE.Vector3(...a));
+    const pose = new THREE.Object3D();
+    pose.position.set(...a).addScaledVector(delta,.5);
+    pose.scale.set(width,delta.length(),width);
+    pose.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),delta.normalize());
+    pose.updateMatrix();
+    braces.push([pose.matrix,tint]);
+  }
+  k.trim(scene,add => {
+    const oak = 0x715034, patch = 0xa37e52, plate = 0x463e35, bolt = 0x9d927c;
+    // Both levels have a bearer under the outside edge. Caps on the
+    // plywood guards follow the existing rail lengths including the gap.
+    for (const s of [-1,1]) {
+      const x = tx+s*1.85, z = tz+s*2.5;
+      add(tx,7.62,z,3.8,.19,.18,oak);
+      add(tx+s*.85,4.53,tz+2.89,1.68,.14,1.08,oak);
+      add(x,7.21,tz,.1,.1,5.02,plate);
+      for (const t of [-1,1]) {
+        const corner = tz+t*2.5;
+        brace([x,6.71,corner],[x,7.59,corner-t*.88],.115,oak);
+        brace([x,6.71,corner],[x-s*.89,7.59,corner],.115,oak);
+        add(x,6.73,corner,.206,.21,.206,plate);
+        add(x,6.73,corner,.23,.051,.051,bolt);
+        add(x,.07,corner,.34,.105,.34,plate);
+        for (const u of [-.126,.126]) add(x+u,.133,corner,.04,.04,.045,bolt);
+      }
+    }
+    for (const [x,z,w,d] of [[-tw,.5,.15,5.9],[-.85,-td,1.8,.15],
+      [0,-.8,.15,2.8],[tw,td+.55,.15,1.1]]) {
+      add(tx+x,5.765,tz+z,w,.085,d,patch);
+      add(tx+x,4.885,tz+z,w,.16,d,oak);
+    }
+    for (const v of [-2.24,-1.1,.1,1.3,2.39]) {
+      add(tx-.85,4.53,tz+v,1.82,.145,.105,oak);
+      add(tx-tw,5.29,tz+v,.16,.89,.095,oak);
+      for (const y of [4.99,5.61]) add(tx-tw,y,tz+v,.174,.035,.041,bolt);
+    }
+    // Braced plywood underneath the return flight and half landing.
+    for (const [x,z,span,side] of [[tx,tz-td,3.5,false],[tx+1.6,tz+.72,3.34,true]]) {
+      const part = (u,y,out,w,h,d,tint) => side
+        ? add(x+out,y,z+u,d,h,w,tint)
+        : add(x+u,y,z-out,w,h,d,tint);
+      for (const y of [.14,2.28]) part(0,y,.024,span,.19,.067,oak);
+      for (const u of [-span/2+.08,0,span/2-.08]) {
+        part(u,1.19,.032,.145,2.36,.078,u===0 ? patch : oak);
+        for (const y of [.23,2.18]) {
+          part(u,y,.078,.165,.32,.026,plate);
+          for (const dy of [-.09,.09]) part(u,y+dy,.097,.043,.043,.019,bolt);
+        }
+      }
+      for (const s of [-1,1]) {
+        const from = s*(span/2-.17), to = s*.08;
+        const point = (u,y) => side ? [x+.014,y,z+u] : [x+u,y,z-.014];
+        brace(point(from,.22),point(to,2.19),.096,s>0 ? oak : 0x896540);
+      }
+    }
+    // Trace the outside stringer below the stair noses.
+    for (const s of [-1,1]) {
+      const x = tx+s*1.615, y = s<0 ? 0 : 2.4;
+      const z = tz+(s<0 ? td : -.95);
+      brace([x,y+.08,z+s*.1],[x,y+2.2,z+s*3.015],.115,oak);
+      for (let i=0;i<6;i++) {
+        add(x,y+.12+i*.4,z+s*(.15+i*.55),.14,.047,.047,bolt);
+      }
+    }
+  });
+  const framing = new THREE.InstancedMesh(new THREE.BoxGeometry(),k.mat(0xffffff),braces.length);
+  braces.forEach(([matrix,tint],i) => {
+    framing.setMatrixAt(i,matrix);
+    framing.setColorAt(i,new THREE.Color(tint));
+  });
+  framing.receiveShadow = true;
+  framing.userData.trim = true;
+  scene.add(framing);
+
   if (typeof document !== 'undefined') {
     const planks = paintLayer(960,960,414,deckBoards);
     planks.wrapS = planks.wrapT = THREE.RepeatWrapping;
