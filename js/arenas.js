@@ -3574,7 +3574,7 @@ function buildDeadLease(scene, colliders) {
   const W = 40, D = 47.2, H = 3.3, TALL = 5.4;
   const CONC = 0x8a8a84, OFFICE = 0xa19f92, INNER = 0xb8b4a8, BRICK = 0x8b6f5e,
         LOCKER = 0x5a6a72, CRATE = 0x6f5f3f, ASPHALT = 0x5c5a50, FLOOR = 0x8a857c,
-        ROOF = 0x6d6a63, CEIL = 0xa8a59a, RUST = 0x7a5a48;
+        ROOF = 0x6d6a63, CEIL = 0xa8a59a, RUST = 0x7a5a48, DOCK = .9, SLAB = 0x98958a;
   const ns = { solid: false }, nsf = { solid: false, shadow: false };
   scene.background = new THREE.Color(0xc3c6bb);
   scene.fog = new THREE.Fog(0xc3c6bb, 60, 165);
@@ -3630,12 +3630,7 @@ function buildDeadLease(scene, colliders) {
   floor(376, 118, 564, 177, 0x7c7468).material = vinyl;
   floor(376, 177, 549.5, 311, 0x7c7468).material = vinyl;
   floor(549.5, 177, 564, 230, CONC);
-  floor(309, 57, 376, 257, 0x7c7468).material = carpet;
-  floor(349, 257, 376, 311, 0x7c7468).material = carpet;
-  floor(309, 257, 349, 311, CONC);
-  floor(303, 125, 309, 207, CONC);
-  floor(303, 257, 309, 329, CONC);
-  floor(303, 207, 309, 257, 0x7c7468).material = carpet;
+  floor(309, 57, 376, 207, 0x7c7468).material = carpet;
   floor(564, 147, 579, 177, 0x7c7468).material = vinyl;
 
   // ---- outline of the grounds
@@ -3664,9 +3659,8 @@ function buildDeadLease(scene, colliders) {
   out(564, 22, 564, 118, [], TALL, -1); out(564, 118, 564, 148, [], H, -1);
   out(309, 57, 376, 57, [win(330), win(343)], H, 1);
   out(309, 57, 309, 207, [win(106), win(137), win(168)], H, 1);
-  out(303, 207, 309, 207, [], H, 1); out(303, 207, 303, 257, [win(232)], H, 1);
-  out(303, 257, 349, 257, [win(326)], H, -1); out(349, 257, 349, 311, [win(284)], H, 1);
-  out(349, 311, 434, 311, [[357.5, 3.2, 0, 2.7], win(387)], H, -1);
+  out(309, 207, 376, 207, [[350, 3.2, 0, 2.6]], H, -1); out(376, 207, 376, 311, [[219, 2]], H, 1);
+  out(376, 311, 434, 311, [win(387)], H, -1);
   out(491.5, 311, 570, 311, [], H, -1); out(570, 266, 570, 311, []);
   out(564, 148, 579, 148, [], H, 1); out(579, 148, 579, 177, [], H, -1);
   out(549.5, 177, 579, 177, [[560, 1.7]], H, -1);
@@ -3721,8 +3715,7 @@ function buildDeadLease(scene, colliders) {
   const door = c => [c, 1.55];
   wall(376, 118, 564, 118, [[532, 3]], TALL);
   wall(309, 90.5, 376, 90.5, [door(328)]); wall(354, 57, 354, 90.5, [door(68)]);
-  wall(376, 118, 376, 311, [door(162), [219, 2]]);
-  wall(309, 207, 376, 207, [[350, 3.2, 0, 2.6]]);
+  wall(376, 118, 376, 207, [door(162)]);
   wall(376, 147.5, 564, 147.5, [[444, 1.7], [503, 1.8]]);
   wall(398, 147.5, 398, 177, [door(162)]); wall(398, 177, 433, 177, []);
   wall(433, 147.5, 433, 177, [[161, 2.9, 0, 2.6]]);
@@ -3895,7 +3888,7 @@ function buildDeadLease(scene, colliders) {
     k.box((a + b) / 2, h + .32, (c + d) / 2, b - a + .3, .2, d - c + .3, ROOF, ns);
   };
   roof(376, 22, 564, 118, TALL); roof(376, 118, 564, 177, H); roof(376, 177, 549.5, 311, H);
-  roof(309, 57, 376, 207, H); roof(303, 207, 376, 257, H); roof(349, 257, 376, 311, H);
+  roof(309, 57, 376, 207, H);
   roof(564, 148, 579, 177, H);
   for (const [a, b, c, d] of [[549.5, 230, 559.5, 311], [559.5, 266, 570, 311]]) p.block(a, b, c, d, .42, ROOF, { y: H, ...ns });
   k.mat(0xdceaf0).emissive.setHex(0xc0d1db);
@@ -3905,8 +3898,7 @@ function buildDeadLease(scene, colliders) {
     p.lamps.push([p.x(u), h - .2, p.z(v)]);
   };
   for (const u of [415, 470, 525]) for (const v of [58, 88]) light(u, v, TALL, 3);
-  for (const [u, v] of [[342, 74], [330, 118], [355, 118], [330, 150], [355, 150], [342, 185], [325, 232], [358, 232],
-    [362, 285], [387, 160], [387, 200], [387, 245], [387, 290], [410, 133], [470, 133], [535, 133], [415, 162],
+  for (const [u, v] of [[342, 74], [330, 118], [355, 118], [330, 150], [355, 150], [342, 185], [387, 160], [387, 200], [387, 245], [387, 290], [410, 133], [470, 133], [535, 133], [415, 162],
     [444, 185], [503, 165], [503, 200], [503, 245], [474, 222], [430, 266], [475, 266], [462, 293],
     [532, 162], [564, 162], [532, 215], [532, 243], [532, 285]]) light(u, v);
   k.trim(scene,add => {
@@ -4080,10 +4072,10 @@ function buildDeadLease(scene, colliders) {
   }),.45);
   const rubble = sequence(514);
   k.trim(scene,add => {
-    for (const [u,v,angle,offset] of [[376,151,-1,.08],[376,173,1,.08],[376,231,1,.08],
+    for (const [u,v,angle,offset] of [[376,151,-1,.08],[376,173,1,.08],[376,231,1,.163],
       [398,200,-1,0],[398,251,-1,0],[419,258,0,0],[456,214,1,0],[514.4,212,-1,.08],
       [514.4,275,-1,.08],[549.5,218,-1,.08],[449,274.5,2,.08],[376,128,1,.08],
-      [341,207,2,.08],[362,207,0,.08],[396,311,0,.15],[502,311,0,.15],
+      [331,207,2,.163],[366,207,0,.15],[396,311,0,.15],[502,311,0,.15],
       [521,118,0,.08],[541,118,2,.08],[431,22,0,.15],[309,145,-1,.15]]) {
       const yaw = angle*Math.PI/2, c = Math.cos(yaw), s = Math.sin(yaw);
       const x = p.x(u)+s*(offset+.009), z = p.z(v)+c*(offset+.009);
@@ -4142,7 +4134,7 @@ function buildDeadLease(scene, colliders) {
   dispatch.place(p.x(398)-.012,1.83,p.z(211),-Math.PI/2,2.13,1.13);
   remnants.place(p.x(456)+.012,1.82,p.z(242),Math.PI/2,1.5,.91);
   remnants.place(p.x(514.4)-.09,1.8,p.z(234),-Math.PI/2,1.34,.86);
-  remnants.place(p.x(366),1.83,p.z(207)-.09,Math.PI,1.75,.99);
+  remnants.place(p.x(366),1.83,p.z(207)-.166,Math.PI,1.75,.99);
   remnants.place(p.x(444),1.78,p.z(274.5)+.09,0,1.44,.95);
   remnants.place(p.x(527),1.9,p.z(192.5)+.09,0,1.46,1.02);
   dispatch.finish();
@@ -4234,8 +4226,6 @@ function buildDeadLease(scene, colliders) {
   // ---- desk wing, records and the machine floor
   for (const [u, v, long] of [[326, 126], [326, 154], [343, 159, 1], [361, 154], [358, 121, 1], [343, 128, 1], [326, 186], [361, 184]])
     desk(p.x(u), p.z(v), long ? 2.3 : 1.05, long ? 1.05 : 2.3, true);
-  for (const [u, v, long] of [[320, 230], [335, 229], [365, 234, 1], [318, 247, 1], [362, 278]])
-    desk(p.x(u), p.z(v), long ? 2.2 : 1, long ? 1 : 2.2);
   desk(p.x(320), p.z(74), 1, 2.2, true); desk(p.x(366), p.z(80), 1, 2);
   desk(p.x(522), p.z(206), 1, 2.2, true); desk(p.x(541), p.z(222), 1, 2.2); desk(p.x(523), p.z(242), 2.2, 1);
   desk(p.x(530), p.z(300), 2.2, 1, true); desk(p.x(543), p.z(275), 1, 2);
@@ -4318,6 +4308,14 @@ function buildDeadLease(scene, colliders) {
   meters.finish();
   danger.finish();
   k.box(p.x(481), .5, p.z(79.5), 9.4, 1, .35, CONC);
+  // Build anything ground-based, then lift its meshes and hulls onto a deck.
+  function raised(y,build) {
+    const mesh = scene.children.length, hull = colliders.length;
+    build();
+    if (!y) return;
+    for (const m of scene.children.slice(mesh)) m.position.y += y;
+    for (const c of colliders.slice(hull)) { c.min.y += y; c.max.y += y; }
+  }
   // Board seams and grain follow the crate face UVs. Offset the grain
   // naturally by sampling at each crate's world position.
   k.mat(CRATE).map = surface(512,445,(ctx,random) => {
@@ -4358,14 +4356,14 @@ function buildDeadLease(scene, colliders) {
     ctx.fillText('↑↑  85 кг',15,220);
     for (let i=0;i<450;i++) ctx.clearRect(random()*256,random()*256,random()*11,random()*5);
   }),.5);
-  function freightCrate(u,v,size) {
+  function freightCrate(u,v,size,y = 0) {
     const x = p.x(u), z = p.z(v), h = size/2;
-    k.crate(x,z,size,CRATE);
+    raised(y,() => k.crate(x,z,size,CRATE));
     const yaw = (u+v)%4*Math.PI/2;
-    shippingLabel.place(x,size+.004,z,yaw,.34,.23,true);
+    shippingLabel.place(x,y+size+.004,z,yaw,.34,.23,true);
     for (const a of [yaw,yaw+Math.PI])
-      shippingLabel.place(x+Math.sin(a)*(h+.006),size*.62,z+Math.cos(a)*(h+.006),a,.32,.21);
-    k.trim(scene,add => {
+      shippingLabel.place(x+Math.sin(a)*(h+.006),y+size*.62,z+Math.cos(a)*(h+.006),a,.32,.21);
+    raised(y,() => k.trim(scene,add => {
       for (const s of [-1,1]) for (const t of [-1,1]) {
         const dx = s*h*.91, dz = t*h*.91;
         for (const y of [size*.044,size*.956]) {
@@ -4375,7 +4373,7 @@ function buildDeadLease(scene, colliders) {
         add(x+s*h*.56,size+.014,z+t*h*.68,.079,.023,.105,0x625d4e);
         add(x+s*h*.56,size+.028,z+t*h*.68,.058,.009,.055,0x393b35);
       }
-    });
+    }));
   }
 
   for (const [u, v, s] of [[555, 66, 1.3], [556, 75, 1.2], [554, 84, 1.3], [383, 32, 1.2], [390, 30, 1], [547, 113, 1.1]]) freightCrate(u,v,s);
@@ -4428,6 +4426,68 @@ function buildDeadLease(scene, colliders) {
     }),.4);
     stencil.place(p.x(u),2.82,p.z(22)+.16,0,3.7,3.7);
     stencil.finish();
+  }
+
+  // Exposed slab: open joints, damp, moss in the cracks and years of spills.
+  k.mat(SLAB).map = surface(1024,391,(ctx,random) => {
+    ctx.fillStyle = '#c3beb1';
+    ctx.fillRect(0,0,1024,1024);
+    for (let i=0;i<150;i++) {
+      const x = random()*1024, y = random()*1024, r = 30+random()*150;
+      const g = ctx.createRadialGradient(x,y,r*.2,x,y,r);
+      g.addColorStop(0,['#3f3b2e42','#efe9d83a','#4a4f3548','#2a272036'][i%4]);
+      g.addColorStop(1,'#6b665900');
+      ctx.fillStyle = g; ctx.fillRect(x-r,y-r,2*r,2*r);
+    }
+    for (let i=0;i<36000;i++) {
+      ctx.fillStyle = ['#4b473b4a','#fffbee4a','#7772645a'][i%3];
+      ctx.fillRect(random()*1024,random()*1024,1+random()*3,1+random()*2);
+    }
+    for (const a of [0,512]) for (const flip of [false,true]) for (let t=0;t<1024;t+=5) {
+      const w = 3+random()*5, o = a+2+random()*3-1.5;
+      ctx.fillStyle = random()<.4 ? '#4b5230' : '#37342a';
+      flip ? ctx.fillRect(o,t,w,6) : ctx.fillRect(t,o,6,w);
+    }
+    for (let i=0;i<13;i++) {
+      let x = random()*1024, y = random()*1024, a = random()*7;
+      for (let j=0;j<60;j++) {
+        ctx.fillStyle = j%4 ? '#35322a' : '#545a36';
+        ctx.fillRect(x,y,2+random()*2.5,2+random()*2.5);
+        a += random()*.9-.45; x += Math.cos(a)*5; y += Math.sin(a)*5;
+      }
+    }
+  });
+  // ---- loading dock. An open slab at lorry-bed height wraps the back of the
+  // offices, with steps down to the yard, the corridor and the desk hall.
+  {
+    const x1 = p.x(303), x2 = p.x(349), x3 = p.x(376)-.15, z1 = p.z(207)+.15, z2 = p.z(257), z3 = p.z(311);
+    const hall = [p.x(350)-1.6,p.x(350)+1.6,z1+1.35], side = [x3-1.35,p.z(219)-1,p.z(219)+1];
+    const slab = (a,c,b,d) => k.box((a+b)/2,DOCK/2,(c+d)/2,b-a,DOCK,d-c,SLAB);
+    slab(x1,z1,hall[0],z2); slab(hall[0],hall[2],hall[1],z2); slab(hall[1],z1,side[0],z2);
+    slab(side[0],z1,x3,side[1]); slab(side[0],side[2],x3,z2); slab(x2,z2,x3,z3);
+    p.stairs(p.x(357.5),z3+1.35,'-z',3,DOCK/3,3.2,SLAB,0,.45);
+    p.stairs(p.x(350),z1,'+z',3,DOCK/3,3.2,SLAB,0,.45);
+    p.stairs(x3,p.z(219),'-x',3,DOCK/3,2,SLAB,0,.45);
+    p.deck([[309,214],[309,232],[309,244],[322,218],[322,234],[321,251],[337,222],[337,238],[340,251],[350,224],[350,240],
+      [361,222],[361,238],[361,252],[362,262],[362,276],[362,290],[362,303],[354,280],[354,296],[370,232],[370,262],[370,282],[370,300]],DOCK);
+    // Angle-iron nosing, tyre buffers, and a pipe rail beside the steps.
+    k.trim(scene,add => {
+      const edge = (a,c,b,d) => add((a+b)/2,DOCK-.055,(c+d)/2,Math.max(.05,b-a),.13,Math.max(.05,d-c),0x5b4131);
+      edge(x1-.015,z1,x1-.015,z2); edge(x1,z2+.015,x2,z2+.015); edge(x2-.015,z2,x2-.015,z3);
+      edge(p.x(357.5)+1.6,z3+.015,x3,z3+.015); edge(x2,z3+.015,p.x(357.5)-1.6,z3+.015);
+      for (const x of [-25.6,-22.7,-19.8]) for (const y of [.3,.55]) add(x,y,z2+.1,.72,.21,.2,0x1b1c1b);
+      for (const z of [-4.6,-1.4]) for (const y of [.3,.55]) add(x1-.1,y,z,.2,.21,.72,0x1b1c1b);
+      const rail = (x,z,l,along) => { for (const y of [.5,1]) add(x,DOCK+y,z,along?l:.05,.05,along?.05:l,0x6d4a34);
+        for (let i=0;i<=2;i++) add(x+(along?(i/2-.5)*l:0),DOCK+.5,z+(along?0:(i/2-.5)*l),.055,1,.055,0x59402f); };
+      rail(x2+.12,z3-2.6,4.4,false); rail(p.x(357.5)+2.3,z3-.12,1.2,true);
+      // Pallets under the stacked freight.
+      for (const [u,v] of [[314,216],[333,214.5],[368,292]]) {
+        const x = p.x(u), z = p.z(v);
+        for (let i=0;i<6;i++) add(x-.62+i*.248,DOCK+.135,z,.19,.03,1.36,0x86745a);
+        for (const s of [-.6,0,.6]) add(x,DOCK+.06,z+s,1.4,.12,.1,0x6b5b45);
+      }
+    });
+    freightCrate(314,216,1.2,DOCK+.15); freightCrate(333,214.5,1.1,DOCK+.15); freightCrate(368,292,1.2,DOCK+.15); freightCrate(318.5,222.5,.8,DOCK);
   }
 
   // ---- west yard: lean-to, wreck, skip and stacked drums
@@ -4597,8 +4657,8 @@ function buildDeadLease(scene, colliders) {
   sedan(566,330,0x865e45); sedan(585,255,0x524944,true);
   plates.finish();
   const drumStart = scene.children.length;
-  const drums = (u, v) => { for (const a of [-.42, .42]) for (const b of [-.42, .42]) k.barrel(p.x(u) + a, p.z(v) + b, a * b > 0 ? 0x4e6572 : 0x8a4a35); };
-  drums(304, 168); drums(289, 335); drums(311, 262); drums(372, 262); drums(330, 262); drums(536, 335); drums(484, 420);
+  const drums = (u, v, y = 0) => raised(y, () => { for (const a of [-.42, .42]) for (const b of [-.42, .42]) k.barrel(p.x(u) + a, p.z(v) + b, a * b > 0 ? 0x4e6572 : 0x8a4a35); });
+  drums(304, 168); drums(289, 335); drums(312, 251, DOCK); drums(330, 251, DOCK); drums(354, 268, DOCK); drums(371.5, 247, DOCK); drums(300, 262); drums(536, 335); drums(484, 420);
 
   // Keep the shared drum batch. Reproject its lathe by height to avoid
   // stretching a narrow strip of paint across each broad steel panel.
@@ -4651,7 +4711,7 @@ function buildDeadLease(scene, colliders) {
     for (let j=0;j<4;j++) {
       const offset = j<2 ? .245 : -.23, radius = (j<2 ? .061 : .042)*(j%2 ? .67 : 1);
       bungs.setMatrixAt(i*4+j,new THREE.Matrix4().makeScale(radius,.021,radius)
-        .setPosition(mesh.position.x+offset*Math.cos(angle),1.085+(j%2)*.014,mesh.position.z-offset*Math.sin(angle)));
+        .setPosition(mesh.position.x+offset*Math.cos(angle),mesh.position.y+1.085+(j%2)*.014,mesh.position.z-offset*Math.sin(angle)));
       bungs.setColorAt(i*4+j,new THREE.Color(j%2 ? 0x746656 : 0x322e2a));
     }
   });
@@ -4756,7 +4816,8 @@ function buildDeadLease(scene, colliders) {
     scene.add(mesh);
     return mesh;
   }
-  meadow(p.x(246),p.z(124.5),p.x(309),p.z(311),.011);
+  meadow(p.x(246),p.z(124.5),p.x(309),p.z(207),.011);
+  meadow(p.x(246),p.z(207),p.x(376),p.z(311),.011);
   meadow(p.x(246),p.z(311),p.x(549.5),D,.011);
 
   // Grass blades, dense where the soil is unworn and clipped by buildings.
@@ -4915,7 +4976,7 @@ function buildDeadLease(scene, colliders) {
   wheels.forEach(([x,y,z],i) => valves.setMatrixAt(i,new THREE.Matrix4().makeTranslation(x,y,z)));
   caps.receiveShadow = valves.receiveShadow = true;
   scene.add(caps,valves);
-  k.sandbags(p.x(357.5), .5, p.z(318.5), 2.2, 1, .8, 0x8f8060);
+  k.sandbags(p.x(336), .5, p.z(330), 2.2, 1, .8, 0x8f8060);
   for (const [u, v, s] of [[300, 440, 1.3], [306, 436, 1], [445, 440, 1.2], [372, 444, 1.1], [448, 345, 1.1]]) freightCrate(u,v,s);
   shippingLabel.finish();
 
@@ -5031,7 +5092,8 @@ function buildDeadLease(scene, colliders) {
   }
 
   // Sown once every hull is standing, so nothing grows through cover.
-  sow(p.x(246),p.z(126),p.x(309),p.z(330),.01,3600);
+  sow(p.x(246),p.z(126),p.x(307.5),p.z(330),.01,3600);
+  sow(p.x(303),p.z(258),p.x(349),p.z(312),.01,1100);
   sow(p.x(282),p.z(318),p.x(494),p.z(456),.01,6400);
   const lot = (x,z) => { const e = Math.min(Math.abs(x-p.x(550)),Math.abs(x-p.x(613)),Math.abs(z-p.z(353)),Math.abs(z-p.z(150)));
     return Math.min(1,e*.55+(patchy(x*.6,z*.6)>.6 ? .3 : .8)); };
@@ -5054,8 +5116,8 @@ function buildDeadLease(scene, colliders) {
   const bounds = { x: W, z: D }, S = Math.PI, E = HALF_TURN;
   return {
     name: 'DEAD LEASE', glow: .72, bounds, spawns, graph: p.graph(bounds, 2.7, spawns), rooms: p.rooms, lamps: p.lamps,
-    signs: [at(444, 148.2, 0, null, 'EXIT  ↓'), at(357.5, 310, S, null, 'EXIT  ↓'), at(457.8, 273.9, S, null, 'EXIT  ↓'),
-      at(560, 176.3, S, null, 'EXIT  ↓'), at(350, 206.2, S, '01', 'ACCOUNTS'), at(376.7, 162, E, '02', 'SALES'),
+    signs: [at(444, 148.2, 0, null, 'EXIT  ↓'), at(350, 206.2, S, null, 'EXIT  ↓'), at(457.8, 273.9, S, null, 'EXIT  ↓'),
+      at(560, 176.3, S, null, 'EXIT  ↓'), at(375.3, 219, -E, '01', 'ACCOUNTS'), at(376.7, 162, E, '02', 'SALES'),
       at(535.7, 178, 0, '03', 'RECORDS'), at(535.7, 191.8, S, '04', 'ARCHIVE'), at(513.6, 283.5, -E, '05', 'STORAGE'),
       at(532, 118.8, 0, '06', 'PLANT')],
     clock: at(397.4, 225, -E),
