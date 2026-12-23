@@ -1828,6 +1828,44 @@ function buildBreachworks(scene, colliders) {
       }
     });
   const cloth = new THREE.MeshLambertMaterial({map:burlap});
+  // Only a few sacks have split. Half-turns expose a darned face or a
+  // frayed hole, while the rest keep the uninterrupted weave.
+  const tornCloth = typeof document === 'undefined' ? cloth :
+    new THREE.MeshLambertMaterial({map:paintLayer(1024,384,892,(ctx,random) => {
+      ctx.drawImage(burlap.image,0,0);
+      ctx.save();
+      ctx.translate(246,192);
+      ctx.rotate(-.09);
+      ctx.fillStyle = '#423623';
+      ctx.fillRect(-46,-36,98,78);
+      ctx.fillStyle = '#999268';
+      ctx.fillRect(-45,-35,96,74);
+      for (let i=0;i<510;i++) {
+        ctx.fillStyle = i%2 ? '#fffad12e' : '#40321936';
+        ctx.fillRect(random()*92-44,random()*71-34,2,3);
+      }
+      ctx.fillStyle = '#eee0b9';
+      for (let i=-40;i<=45;i+=8) for (const s of [-1,1]) {
+        ctx.fillRect(i,s*32,5,2);
+        ctx.fillRect(s*42,i*.72,2,5);
+      }
+      ctx.restore();
+      for (const [x,y,r] of [[735,194,16],[774,173,8],[791,206,6]]) {
+        for (let n=0;n<82;n++) {
+          const a = random()*Math.PI*2;
+          ctx.fillStyle = n%3 ? '#fff2bc' : '#684c2c';
+          ctx.fillRect(x+Math.cos(a)*r*1.3,y+Math.sin(a)*r,random()*9-4,random()*13-6);
+        }
+        ctx.fillStyle = '#372614';
+        ctx.beginPath();
+        ctx.ellipse(x,y,r*1.27,r,-.3,0,2*Math.PI);
+        ctx.fill();
+        ctx.fillStyle = '#d7b479';
+        for (let n=0;n<70;n++)
+          ctx.fillRect(x+(random()-.5)*r*2,y-r*.88-random()**3*41,2,2);
+      }
+    })});
+
   function rangeBags(x,y,z,w,h,d,tint) {
     const start = scene.children.length;
     k.sandbags(x,y,z,w,h,d,tint);
@@ -1848,6 +1886,10 @@ function buildBreachworks(scene, colliders) {
       uv.setXY(i,around,.5+v*.48+(uv.getY(i)-.5)*.52);
     }
     const pose = new THREE.Object3D(), matrix = new THREE.Matrix4();
+    const damaged = new THREE.InstancedMesh(sacks.geometry,tornCloth,Math.ceil(sacks.count/5));
+    damaged.castShadow = damaged.receiveShadow = true;
+    const spills = [];
+    let intact = 0, worn = 0;
     for (let i=0;i<sacks.count;i++) {
       sacks.getMatrixAt(i,matrix);
       matrix.decompose(pose.position,pose.quaternion,pose.scale);
@@ -1856,10 +1898,35 @@ function buildBreachworks(scene, colliders) {
       pose.rotation.z = Math.sin(i*71+z)*.027;
       pose.scale.z *= .965+.032*Math.sin(i*34);
       pose.updateMatrix();
-      sacks.setMatrixAt(i,pose.matrix);
+      const split = i%5===Math.floor(2.5+2.45*Math.sin(Math.floor(i/5)*73+x));
+      const target = split ? damaged : sacks, index = split ? worn++ : intact++;
+      target.setMatrixAt(index,pose.matrix);
+      if (split && level<.46) {
+        const side = Math.cos(pose.rotation.y)>0 ? -1 : 1;
+        spills.push([pose.position.x, z+side*d*.49,side]);
+      }
       const fabric = [tint,0xaca17d,0x90896b,0xb9a884,0x9a9174][(i*7+Math.floor(w))%5];
-      sacks.setColorAt(i,new THREE.Color(fabric).multiplyScalar(.72+.35*level+.09*Math.cos(i*74)));
+      target.setColorAt(index,new THREE.Color(fabric).multiplyScalar(.72+.35*level+.09*Math.cos(i*74)));
     }
+    sacks.count = intact;
+    damaged.count = worn;
+    scene.add(damaged);
+    if (!spills.length) return;
+    const grains = new THREE.InstancedMesh(new THREE.SphereGeometry(1,12,6),k.mat(0xffffff),spills.length*24);
+    spills.forEach(([u,v,side],i) => {
+      for (let n=0;n<24;n++) {
+        const t = n/24, a = 2.4*n+u;
+        const r = n<6 ? .122-.013*n : .004+.005*Math.abs(Math.sin(a));
+        pose.position.set(u+Math.sin(a)*t*.43,.002,v+side*(.045+t*(.24+.13*Math.cos(a))));
+        pose.rotation.set(0,a*.1,0);
+        pose.scale.set(r,r*.24,r*.81);
+        pose.updateMatrix();
+        grains.setMatrixAt(i*24+n,pose.matrix);
+        grains.setColorAt(i*24+n,new THREE.Color(n%3 ? 0xb39664 : 0xa6895c));
+      }
+    });
+    grains.receiveShadow = true;
+    scene.add(grains);
   }
 
   k.crate(p.x(367), p.z(301), 1.2, CRATE); k.crate(p.x(375), p.z(304), 1, CRATE);
