@@ -4805,14 +4805,129 @@ function buildDeadLease(scene, colliders) {
     freightCrate(314,216,1.2,DOCK+.15); freightCrate(333,214.5,1.1,DOCK+.15); freightCrate(368,292,1.2,DOCK+.15); freightCrate(318.5,222.5,.8,DOCK);
   }
 
+  // Scorched plate: rust bloom over soot, with a little of the old paint left.
+  function scorched(seed,base) {
+    return new THREE.MeshPhongMaterial({side:THREE.DoubleSide,shininess:7,specular:0x14110f,map:surface(512,seed,(ctx,random) => {
+      ctx.fillStyle = base; ctx.fillRect(0,0,512,512);
+      const blot = (x,y,r,c) => {
+        for (const a of [-512,0,512]) for (const b of [-512,0,512]) {
+          if (x+a<-r || x+a>512+r || y+b<-r || y+b>512+r) continue;
+          const g = ctx.createRadialGradient(x+a,y+b,0,x+a,y+b,r); g.addColorStop(0,c); g.addColorStop(1,c.slice(0,7)+'00');
+          ctx.fillStyle = g; ctx.fillRect(x+a-r,y+b-r,2*r,2*r);
+        }
+      };
+      for (let i=0;i<110;i++) blot(random()*512,random()*512,14+random()*46,['#8a522f3c','#55514940','#6b4a3440','#a09a8c50'][i%4]);
+      for (let i=0;i<14;i++) blot(random()*512,random()*512,70+random()*110,'#1a181768');
+      // Paint lifts in islands with a bright rust edge.
+      for (let i=0;i<150;i++) {
+        let x = random()*512, y = random()*512;
+        for (let j=0;j<26;j++) {
+          x += random()*9-4.5; y += random()*9-4.5;
+          ctx.fillStyle = j%4 ? '#6a402bb0' : '#a4643cb0';
+          ctx.beginPath(); ctx.arc(x,y,.8+random()*3.4,0,7); ctx.fill();
+        }
+      }
+      for (let i=0;i<7000;i++) {
+        ctx.fillStyle = ['#b98a6430','#1a161440','#6d3b2350','#cfc6b228'][i%4];
+        const s = .8+random()*1.6; ctx.fillRect(random()*512,random()*512,s,s);
+      }
+    })});
+  }
+  // Fuel tanker burnt out beside the dock, barrel split and tyres gone.
+  function tanker(x,z,yaw) {
+    p.turned(x,z,2.5,8,yaw,2.9);
+    const g = new THREE.Group(), random = sequence(298), hide = scorched(611,'#a39c86'), cab = scorched(612,'#54463b');
+    g.userData.vehicleHeight = 2.9;
+    g.position.set(x,0,z); g.rotation.y = yaw; scene.add(g);
+    const add = (geometry,material) => {
+      const mesh = new THREE.Mesh(geometry,material);
+      mesh.castShadow = mesh.receiveShadow = true; g.add(mesh); return mesh;
+    };
+    const RINGS = 40, SIDES = 36, xyz = [], uv = [], index = [], burn = [], tone = new THREE.Color(), soot = new THREE.Color(0x211d1a), rust = new THREE.Color(0xa56a44);
+    // The rear half of the barrel burst upward on the dock side.
+    const torn = (a,t) => Math.hypot((t-.62)*4.4,(a-.62)*1.25)+.09*Math.sin(a*17+t*31)+.07*Math.sin(a*29-t*23);
+    for (let i=0;i<=RINGS;i++) for (let j=0;j<=SIDES;j++) {
+      const t = i/RINGS, a = j/SIDES*Math.PI*2, near = Math.min(a,Math.PI*2-a), w = torn(a>Math.PI?a-Math.PI*2:a,t);
+      const lip = w<.95 ? (.95-w)*.5 : 0, dent = .03*Math.sin(a*3+t*9)+.02*Math.sin(t*37+a*5);
+      const end = Math.min(1,.86+Math.min(t,1-t)*4.5), r = (1+lip-dent)*end;
+      xyz.push(Math.sin(a)*1.16*r,Math.min(2.86,1.84+Math.cos(a)*.93*r),-.95+t*4.85);
+      // Heat blackens the shell around the split, then turns it to bare rust.
+      const heat = w+.22*Math.sin(a*5+t*13)+.16*Math.sin(a*11-t*21);
+      tone.setHex(0xffffff).lerp(rust,Math.min(1,Math.max(0,(3-heat)/1.3))).lerp(soot,Math.min(1,Math.max(0,(1.9-heat)/1.1))*.92);
+      burn.push(tone.r,tone.g,tone.b);
+      uv.push(j/SIDES*3,t*2.4);
+      if (i<RINGS && j<SIDES && torn((j+.5)/SIDES*Math.PI*2>Math.PI?(j+.5)/SIDES*Math.PI*2-Math.PI*2:(j+.5)/SIDES*Math.PI*2,(i+.5)/RINGS)>.62) {
+        const n = i*(SIDES+1)+j; index.push(n,n+SIDES+1,n+1,n+1,n+SIDES+1,n+SIDES+2);
+      }
+    }
+    const barrel = new THREE.BufferGeometry();
+    barrel.setAttribute('position',new THREE.Float32BufferAttribute(xyz,3));
+    barrel.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+    barrel.setAttribute('color',new THREE.Float32BufferAttribute(burn,3));
+    barrel.setIndex(index); barrel.computeVertexNormals();
+    const shell = hide.clone(); shell.vertexColors = true;
+    add(barrel,shell);
+    for (const end of [-.95,3.9]) add(new THREE.SphereGeometry(1,24,8,0,Math.PI*2,0,Math.PI/2).rotateX(end<0?-Math.PI/2:Math.PI/2).scale(.998,.8,.16).translate(0,1.84,end),hide);
+    // Cab, drawn as a skeleton: open glass, sprung bonnet, no doors.
+    const bar = (a,b,c,w,h,d,rx=0,rz=0) => { const m = add(new THREE.BoxGeometry(w,h,d),cab); m.position.set(a,b,c); m.rotation.set(rx,0,rz); };
+    bar(0,1.18,-2.05,2.3,.95,1.5); bar(0,.93,-3.35,1.7,.5,1.15); bar(0,1.33,-3.32,1.62,.06,1.2,.2,.05);
+    bar(0,2.55,-2.03,2.2,.07,1.42,0,.025); bar(0,2.1,-1.33,2.2,.95,.06);
+    for (const s of [-1,1]) {
+      bar(s*1.06,2.1,-2.72,.08,.95,.08,.1); bar(s*1.06,2.1,-2,.07,.95,.07); bar(s*.98,1,-3.3,.42,.12,1.3,.06); bar(s*.98,.78,-3.94,.3,.3,.06);
+    }
+    bar(0,2.1,-2.75,.06,.92,.06,.1); bar(0,.62,-4,2.34,.24,.14,0,.03); bar(0,1.72,-2.4,1.9,.12,.4); bar(.5,1.6,-1.7,.55,.7,.12,-.2); bar(-.55,1.5,-1.75,.55,.6,.12,-.5);
+    for (const s of [-1,1]) bar(s*.45,.68,.1,.16,.24,7.7);
+    for (const c of [-.5,.7,1.9,3.1]) bar(0,.86,c,2.1,.16,.16);
+    for (const s of [-1,1]) { bar(s*1.12,.95,1.35,.05,.32,4.2); bar(s*.98,.62,.35,.4,.42,1.1); }
+    bar(0,2.8,.2,.62,.12,.62); bar(.95,1.6,3.93,.05,1.9,.05); bar(.6,1.6,3.93,.05,1.9,.05);
+    for (let i=0;i<6;i++) bar(.775,.85+i*.32,3.93,.34,.04,.04);
+    // Rolled seams and the filler hatch on what is left of the shell.
+    for (const c of [-.55,.45,3.35]) add(new THREE.TorusGeometry(1,.028,5,40).scale(1.17,.94,1.6).translate(0,1.84,c),cab);
+    const rim = new THREE.InstancedMesh(new THREE.CylinderGeometry(.4,.4,.24,18).rotateZ(Math.PI/2),cab,10), pose = new THREE.Object3D();
+    let n = 0;
+    for (const c of [-3.2,1.75,3]) for (const s of [-1,1]) for (const o of c<0?[0]:[0,.3]) {
+      pose.position.set(s*(1.05-o),.4,c); pose.rotation.set(0,c<0?.3:0,0); pose.updateMatrix(); rim.setMatrixAt(n++,pose.matrix);
+    }
+    rim.castShadow = true; g.add(rim);
+  }
+  // Open skip, heaped with block, plaster and splintered board.
+  function skip(x,z,yaw) {
+    p.turned(x,z,2.1,4.4,yaw,1.5);
+    const g = new THREE.Group(), random = sequence(250), steel = scorched(613,'#a8863c');
+    g.position.set(x,0,z); g.rotation.y = yaw; scene.add(g);
+    const bar = (a,b,c,w,h,d,m=steel,r=[0,0,0]) => {
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);
+      mesh.position.set(a,b,c); mesh.rotation.set(...r); mesh.castShadow = mesh.receiveShadow = true; g.add(mesh);
+    };
+    for (const s of [-1,1]) {
+      bar(s*.99,.78,0,.06,1.42,3.7);
+      bar(0,.8,s*2,2,1.46,.06,steel,[s*.2,0,0]);
+      bar(s*1.02,1.47,0,.13,.09,4.35); bar(0,1.47,s*2.14,2.1,.09,.13);
+      for (const c of [-1.5,-.5,.5,1.5]) bar(s*1.03,.8,c,.05,1.3,.12);
+      for (const c of [-1.1,1.1]) bar(s*1.08,1.1,c,.12,.12,.12);
+    }
+    bar(0,.14,0,1.9,.12,3.3); bar(0,1.02,0,1.9,.4,3.9,k.mat(0x77705f));
+    const heap = new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),k.mat(0xffffff),130), pose = new THREE.Object3D(), tint = new THREE.Color();
+    for (let i=0;i<130;i++) {
+      const a = random()*1.7-.85, c = random()*3.6-1.8, dome = (1-(a/.95)**2)*(1-(c/2)**2), long = i%9===0;
+      pose.position.set(a*(long?.5:1),1.2+dome*.24*random(),c*(long?.6:1));
+      pose.rotation.set(random()*.8-.4,random()*7,random()*.8-.4);
+      const s = .08+random()*.24;
+      long ? pose.scale.set(.13,.03,1.1+random()*.7) : pose.scale.set(s*1.5,s*.7,s);
+      pose.updateMatrix(); heap.setMatrixAt(i,pose.matrix);
+      heap.setColorAt(i,tint.setHex(long ? 0x7a6142 : [0x9a9788,0x7b4c3a,0x82806f,0xb0ad9e,0x5f5c50][i%5]));
+    }
+    heap.castShadow = heap.receiveShadow = true; g.add(heap);
+  }
+
   // ---- west yard: lean-to, wreck, skip and stacked drums
   p.block(256.5, 151, 283, 195, 2.7, RUST);
   k.trim(scene, add => {
     for (let i = 0; i < 13; i++) add(p.x(257 + i * 2.15), 2.74, p.z(173), .09, .09, 9.6, 0x564034);
     add(p.x(270), 1.2, p.z(195.2), 2.6, 2.3, .06, 0x3b3733);
   });
-  p.truck(p.x(291), p.z(298), Math.PI / 2 + .16, 0x56604f);
-  p.turnedBox(p.x(273), p.z(250), 2.1, 1.5, 4.4, -.72, 0x5a4a38);
+  tanker(p.x(291), p.z(298), Math.PI / 2 + .16);
+  skip(p.x(273), p.z(250), -.72);
   // Keep the sedan hulls used by bullets, vaults and navigation. Loft
   // the visible bodies through clipped corners and a narrower roofline.
   const patina = surface(512,781,(ctx,random) => {
@@ -5303,7 +5418,7 @@ function buildDeadLease(scene, colliders) {
     });
   }
 
-  const paint = [0x4a6a8a, 0x8a4a35, 0x4f7048, 0x9c8636, 0x8a4a35, 0x565a5c, 0x4a6a8a, 0x3d6b64];
+  const paint = [0x7b4233, 0x9a8a68, 0x5b6a58, 0x8a7a55, 0x743c2e, 0x67716a, 0x9a8a68, 0x56645c];
   [[389.5, 377], [407.5, 376], [427.7, 374.5], [466.5, 377], [390.5, 417], [408.5, 417], [429, 415], [467, 414.5]]
     .forEach(([u,v],i) => cargoBox(u,v,i));
   weights.finish();
