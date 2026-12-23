@@ -618,6 +618,30 @@ function buildBreachworks(scene, colliders) {
     scene.add(wear);
   }
 
+  // Batch faces with the same texture without changing collision geometry.
+  function rangeFaces(texture, draw) {
+    const pos = [], uv = [], indices = [];
+    draw((x,y,z,across,along,u,v,du,dv) => {
+      const base = pos.length/3;
+      for (const [a,b] of [[0,0],[1,0],[1,1],[0,1]]) {
+        for (let i=0;i<3;i++) pos.push([x,y,z][i]+across[i]*a+along[i]*b);
+        uv.push(u+a*du,v+b*dv);
+      }
+      indices.push(base,base+1,base+2,base,base+2,base+3);
+    });
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+    geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+    geometry.setIndex(indices);
+    geometry.computeVertexNormals();
+    const material = new THREE.MeshLambertMaterial({map:texture,side:THREE.DoubleSide,
+      polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2});
+    const mesh = new THREE.Mesh(geometry,material);
+    mesh.receiveShadow = true;
+    scene.add(mesh);
+    return material;
+  }
+
   // ---- shell
   for (const s of [-1, 1]) {
     k.wall('z', -D - .4, D + .4, s * (W + .2), SHELL, .4, STEEL);
@@ -625,6 +649,62 @@ function buildBreachworks(scene, colliders) {
     k.blocker(s * (W + .8), 7, 0, 1, 14, D * 2 + 4);
     k.blocker(0, 7, s * (D + .8), W * 2 + 4, 14, 1);
   }
+  // Face each bay into the hall so printed details read correctly from
+  // either side. Offsets are measured inward from the collision wall.
+  function wallBays(draw) {
+    let id = 0;
+    for (const sign of [-1,1]) for (const end of [false,true]) {
+      const half = end ? W : D, count = end ? 4 : 9, width = 2*half/count;
+      for (let i=0;i<count;i++) {
+        const mid = -half+(i+.5)*width;
+        const panel = (face,bottom,height,offset,span,...uv) => {
+          if (end) face(mid+sign*span/2,bottom,sign*(D-offset),[-sign*span,0,0],[0,height,0],...uv);
+          else face(sign*(W-offset),bottom,mid-sign*span/2,[0,0,sign*span],[0,height,0],...uv);
+        };
+        draw(panel,width,id++);
+      }
+    }
+  }
+  if (typeof document !== 'undefined') {
+    const skirting = paintLayer(1024,1024,231,(ctx,random) => {
+      for (let row=0;row<8;row++) {
+        ctx.save();
+        ctx.translate(0,row*128);
+        ctx.beginPath();
+        ctx.rect(0,0,1024,128);
+        ctx.clip();
+        const grime = ctx.createLinearGradient(0,0,0,128);
+        grime.addColorStop(0,'#302921');
+        grime.addColorStop(.5,'#55564b');
+        grime.addColorStop(1,'#3a413e');
+        ctx.fillStyle = grime;
+        ctx.fillRect(0,0,1024,128);
+        ctx.fillStyle = '#d79a37';
+        ctx.fillRect(0,110,1024,18);
+        for (let x=0;x<1024;x+=256) {
+          ctx.fillStyle = '#242823';
+          ctx.fillRect(x,0,3,128);
+          for (const u of [x+11,x+245]) for (const y of [14,99]) {
+            ctx.fillStyle = '#241d16';
+            ctx.fillRect(u-3,y-3,7,7);
+            ctx.fillStyle = '#979587';
+            ctx.fillRect(u-2,y,5,2);
+          }
+        }
+        for (let n=0;n<3000;n++) {
+          const u = random()*1024, v = n%4 ? random()*128 : 110+random()*18;
+          ctx.fillStyle = ['#311e146a','#b6b0944b','#4d3422ac'][n%3];
+          ctx.fillRect(u,v,random()**4*22+1,random()*3+1);
+        }
+        for (let n=0;n<3;n++) metalHits(ctx,random,70+random()*880,43+random()*58,6,57,3.2);
+        ctx.restore();
+      }
+    });
+    rangeFaces(skirting,face => wallBays((panel,width,id) => {
+      panel(face,.004,1.071,.093,width-.39,0,((id*5)%8+.006)/8,1,.988/8);
+    }));
+  }
+
   // Keep the roof open from above for aerial cameras. The two continuous
   // roof lights cast bands of daylight across the course.
   const roof = 9.6, bay = D * 2 / 9;
@@ -725,31 +805,6 @@ function buildBreachworks(scene, colliders) {
   wall(398, 352, 398, 380, [], 1.15);
   wall(429, 350, 437, 350); wall(483, 350, 497, 350);
   wall(497, 386, 544, 386);
-
-  // The walking surfaces use a separate grain direction from the uprights.
-  // Batch the faces without changing the solid deck or the vault heights.
-  function timberFaces(texture, draw) {
-    const pos = [], uv = [], indices = [];
-    draw((x,y,z,across,along,u,v,du,dv) => {
-      const base = pos.length/3;
-      for (const [a,b] of [[0,0],[1,0],[1,1],[0,1]]) {
-        for (let i=0;i<3;i++) pos.push([x,y,z][i]+across[i]*a+along[i]*b);
-        uv.push(u+a*du,v+b*dv);
-      }
-      indices.push(base,base+1,base+2,base,base+2,base+3);
-    });
-    const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
-    geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
-    geometry.setIndex(indices);
-    geometry.computeVertexNormals();
-    const material = new THREE.MeshLambertMaterial({map:texture,side:THREE.DoubleSide,
-      polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2});
-    const mesh = new THREE.Mesh(geometry,material);
-    mesh.receiveShadow = true;
-    scene.add(mesh);
-    return material;
-  }
 
   function deckBoards(ctx,random) {
     // Six metres of staggered stock. Replaced boards are lighter than
@@ -861,7 +916,7 @@ function buildBreachworks(scene, colliders) {
         ctx.restore();
       }
     });
-    timberFaces(patches,face => {
+    rangeFaces(patches,face => {
       for (const s of [-1,1]) {
         const x = p.x(s>0 ? 439 : 460), z = p.z(s>0 ? 145.6 : 350.4);
         for (const side of [-1,1]) for (const front of [-1,1]) {
@@ -1041,7 +1096,7 @@ function buildBreachworks(scene, colliders) {
   if (typeof document !== 'undefined') {
     const planks = paintLayer(960,960,414,deckBoards);
     planks.wrapS = planks.wrapT = THREE.RepeatWrapping;
-    timberFaces(planks, face => {
+    rangeFaces(planks, face => {
       const deck = (x,y,z,w,d) => face(x,y,z+d,[w,0,0],[0,0,-d],x/6,-(z+d)/6,w/6,d/6);
       // Leave both stair notches clear, including the upper switchback.
       for (const sign of [1,-1]) {
@@ -1089,7 +1144,7 @@ function buildBreachworks(scene, colliders) {
         ctx.restore();
       }
     });
-    const marks = timberFaces(traffic,face => {
+    const marks = rangeFaces(traffic,face => {
       for (const s of [1,-1]) {
         const x = p.x(s>0 ? 416 : 483), z = p.z(s>0 ? 110 : 386);
         face(x,2.004,z+s*2.88,[s*7.2,0,0],[0,0,s*2.88],0,s>0 ? 0 : .5,1,.5);
@@ -1139,7 +1194,7 @@ function buildBreachworks(scene, colliders) {
         ctx.restore();
       }
     });
-    timberFaces(steps, face => {
+    rangeFaces(steps, face => {
       function flight(x,y,z,sign,width,count,offset) {
         for (let i=0;i<count;i++) {
           const front = z+sign*.55*i, height = y+.4*i;
@@ -1189,7 +1244,7 @@ function buildBreachworks(scene, colliders) {
       }
     });
     labels.flipY = true;
-    timberFaces(labels,face => {
+    rangeFaces(labels,face => {
       face(tx+.22,1.47,tz+2.402,[1.26,0,0],[0,.42,0],0,.668,1,.33);
       face(tx-1.45,2.405,tz-1.5,[1.05,0,0],[0,0,-.35],0,.335,1,.33);
       face(tx-.28,4.805,tz+2.94,[-1.14,0,0],[0,0,.38],0,.002,1,.33);
