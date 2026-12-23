@@ -1491,11 +1491,23 @@ const UI = {
   },
 
   damageDirection(angle) {
-    const el = this.$('dmgIndicator');
-    el.style.transform = `rotate(${angle}rad)`;
-    el.style.opacity = 1;
-    clearTimeout(this._diT);
-    this._diT = setTimeout(() => { el.style.opacity = 0; }, 600);
+    // #20: one wedge per recent hit direction — stacked (cap three) so hits
+    // from different sides stay distinguishable, each fading on its own clock.
+    const box = this.$('dmgIndicator');
+    while (box.children.length >= 3) box.removeChild(box.firstElementChild);
+    const w = document.createElement('div');
+    w.className = 'dmgw';
+    w.style.transform = `rotate(${angle}rad)`;
+    box.appendChild(w);
+    w.style.opacity = '0.9';
+    setTimeout(() => { w.style.opacity = '0'; }, 350);
+    setTimeout(() => { if (w.parentNode) w.parentNode.removeChild(w); }, 950);
+  },
+
+  // #20: respawn clears stale hit wedges immediately instead of waiting out fade.
+  clearDamageWedges() {
+    const box = this.$('dmgIndicator');
+    while (box.firstChild) box.removeChild(box.firstChild);
   },
 
   crosshairSpread(px, visible) {

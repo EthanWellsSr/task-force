@@ -284,6 +284,7 @@ function deploy() {
   G.state = 'playing';
   UI.show('hud');
   lockPointer();
+  UI.clearDamageWedges(); // #20: a fresh life starts with clean chevrons
 }
 
 // forcedWin (optional): true/false forces the result regardless of score —

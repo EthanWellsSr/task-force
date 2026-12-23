@@ -4,12 +4,6 @@ Scope rules I'm using: single-file or tight edits to existing modules, testable 
 opening index.html or running checks/*.cjs, no new toolchains or assets beyond what's
 in the repo. Easiest first:
 
-20. Damage-direction HUD chevrons. When hit by an enemy outside your view, arc a
-   red wedge toward the attacker's last known position; combat.js keeps a
-   recentDamagers ledger but no positions — record the attacker's pos at hit time
-   and render fading edge wedges in ui.js that clear on respawn. Verify with a
-   Playwright run that gets shot from behind: wedge appears, points rearward, and
-   is gone after the next spawn.
 21. Floating damage numbers. When a hit lands, pop the damage value above the victim's
    screen position (crits in yellow); merge hits within ~300ms into one total. Wire
    combat.js hit events into a ui.js overlay that projects world positions and clears
@@ -49,6 +43,11 @@ in the repo. Easiest first:
     a small shake state read by the render loop, and verify in Playwright that
     shaking is non-zero right after a scripted close blast and settles back to
     zero with no pad involvement.
+30. First blood callout. The match's first enemy kill sets G.firstBloodKiller but
+    nothing ever reads it; the moment the flag lands, pop a brief FIRST BLOOD
+    banner near the crosshair (amber, fades in ~1 s) and stay quiet under reduced
+    motion. Verify with Playwright that scripting the first enemy kill pops the
+    banner, a second kill does not re-trigger it, and a rematch clears the flag.
 
 Notes on my odds: items 3, 4, 7 are solid fits for me — mostly reading code,
 small targeted edits, verifiable in place. Items 2, 6, 8, 9 need more taste but are doable.
