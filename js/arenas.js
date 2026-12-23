@@ -1257,6 +1257,64 @@ function buildBreachworks(scene, colliders) {
     scars.depthWrite = false;
   }
 
+  // Screw offcuts over some of the damaged areas. Older repairs have
+  // acquired a second generation of holes and dark streaks under the screws.
+  if (typeof document !== 'undefined') {
+    const offcuts = paintLayer(1024,768,428,(ctx,random) => {
+      for (let i=0;i<12;i++) {
+        ctx.save();
+        ctx.translate(i%4*256,Math.floor(i/4)*256);
+        ctx.beginPath();
+        ctx.rect(0,0,256,256);
+        ctx.clip();
+        ctx.fillStyle = ['#ae8251','#937049','#c19964','#87613d','#b59562'][i%5];
+        ctx.fillRect(0,0,256,256);
+        for (let j=0;j<1750;j++) {
+          ctx.fillStyle = j%3 ? '#421e0b29' : '#ffe2a846';
+          ctx.fillRect(random()*256,random()*256,random()**3*112+2,1+random());
+        }
+        for (let j=0;j<6;j++) {
+          ctx.strokeStyle = '#49240e6c';
+          ctx.beginPath();
+          ctx.ellipse(random()*256,random()*256,17,4,0,0,2*Math.PI);
+          ctx.stroke();
+        }
+        if (i%3===0) {
+          ctx.fillStyle = '#382b1ca6';
+          ctx.fillRect(0,125,256,4);
+          ctx.fillStyle = '#e6bd82';
+          ctx.fillRect(0,129,256,2);
+        }
+        for (const x of [14,242]) for (const y of [16,92,163,240]) {
+          ctx.fillStyle = '#6632116e';
+          ctx.fillRect(x-2,y,4,-random()*36);
+          ctx.fillStyle = '#352711';
+          ctx.beginPath();
+          ctx.arc(x,y,5,0,Math.PI*2);
+          ctx.fill();
+          ctx.fillStyle = '#b6a484';
+          ctx.fillRect(x-3,y-2,6,2);
+        }
+        if (i%3!==1) for (let n=0;n<3+i%5;n++)
+          plyHit(ctx,random,49+random()*148,40+random()*166,3+random()*3,false);
+        ctx.restore();
+      }
+    });
+    const random = scatterSeed(752);
+    k.trim(scene,add => {
+      rangeFaces(offcuts,face => eachSheet(({at,across,centre,level,damage,h}) => {
+        if (random()>.48) return;
+        const side = random()<.5 ? -1 : 1;
+        const w = damage*(.56+.4*random()), height = h*(.54+.4*random());
+        const tile = Math.floor(random()*12);
+        const [dx,,dz] = across(w);
+        add(...at(centre,level,side*.084),dx || .028,height,dz || .028,0x5b4026);
+        face(...at(centre-w/2,level-height/2,side*.1),across(w),[0,height,0],
+          tile%4/4,Math.floor(tile/4)/3,.25,1/3);
+      }));
+    });
+  }
+
   function deckBoards(ctx,random) {
     // Six metres of staggered stock. Replaced boards are lighter than
     // the surrounding wood. Twin rows of rusty nails follow the joists.
