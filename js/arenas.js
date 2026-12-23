@@ -1156,10 +1156,16 @@ function buildBreachworks(scene, colliders) {
   k.box(4, 5, -52, 30, 10, 14, 0x66707c, nsf);
 
   // ---- partitions, straight from the plan
-  const H = 2.7, partitions = [], casings = [];
+  const H = 2.7, partitions = [], casings = [], cuts = [];
   function wall(a,b,c,d,gaps,h=H) {
     const start = scene.children.length;
     p.wall(a,b,c,d,h,PLY,{gaps,t:.14});
+    for (const [u,width,sill=0,top=2.2] of gaps || []) {
+      const alongX = b===d;
+      const x = p.x(alongX ? u : a), z = p.z(alongX ? b : u);
+      const at = (v,y,out) => alongX ? [x+v,y,z+out] : [x+out,y,z+v];
+      cuts.push({at,alongX,width,sill,top});
+    }
     for (const mesh of scene.children.slice(start)) {
       if (mesh.material === k.mat(PLY)) partitions.push(mesh);
       else casings.push(mesh);
@@ -1527,12 +1533,28 @@ function buildBreachworks(scene, colliders) {
       const batten = (u, v, w, h, extra, tint) => alongX
         ? add(x + u, v, z, w, h, depth + extra, tint)
         : add(x, v, z + u, width + extra, h, w, tint);
-      if (span < .3 || height < .6) continue;
-      batten(0, y + height / 2 - .05, span + .008, .11, .045, 0x805d3a);
+      if (span < .3) continue;
+      if (height < .6) {
+        batten(0,y+height/2-.05,span,.11,.045,0x805d3a);
+        continue;
+      }
+      // The casings already cap the window sills and doorway edges.
+      const touches = (u,v) => casings.some(frame => {
+        const {x:fx,y:fy,z:fz} = frame.position;
+        const {width:w,height:h,depth:d} = frame.geometry.parameters;
+        return Math.abs(fx-x-(alongX ? u : 0))<=w/2 &&
+          Math.abs(fz-z-(alongX ? 0 : u))<=d/2 && Math.abs(fy-v)<=h/2;
+      });
+      const underSill = touches(0,y+height/2-.05);
+      if (!underSill)
+        batten(0, y + height / 2 - .05, span + .008, .11, .045, 0x805d3a);
       if (y - height / 2 < .01) batten(0, .1, span + .012, .2, .05, 0x66513b);
       const sheets = Math.ceil(span / 1.6);
-      for (let i = 0; i <= sheets; i++)
-        batten((i / sheets - .5) * (span - .1), y, .085, height - .01, .075, 0x99764c);
+      for (let i = 0; i <= sheets; i++) {
+        const u = (i/sheets-.5)*(span-.1);
+        if (!touches(u,y)) batten(u,y-(underSill ? .05 : 0),.085,
+          height-(underSill ? .11 : .01),.075,0x99764c);
+      }
     }
     for (const sign of [-1, 1]) {
       const x = p.x(sign > 0 ? 446 : 453), z = p.z(sign > 0 ? 110 : 386);
@@ -1541,6 +1563,46 @@ function buildBreachworks(scene, colliders) {
       for (const offset of [-2.32, 2.32]) {
         add(x + offset, 1, z - sign * .035, .16, 2, .12, 0x896640);
         add(x + offset, 1.45, z - sign * .04, .165, .56, .13, paint);
+      }
+    }
+  });
+
+  // Hardware stays on the solid side of each cut. Hinge leaves and the
+  // empty latch recess remain where the practice doors were stripped.
+  function trimCuts(windows,draw) {
+    k.trim(scene,add => {
+      cuts.forEach(({at,alongX,width,sill,top},i) => {
+        if (!!sill!==windows) return;
+        const part = (u,y,out,w,h,d,colour) =>
+          add(...at(u,y,out),alongX ? w : d,h,alongX ? d : w,colour);
+        draw(part,width/2,sill,top,i);
+      });
+    });
+  }
+  trimCuts(false,(part,half,sill,top,i) => {
+    const hinge = i%2 ? -1 : 1;
+    const iron = 0x4c4033, rust = 0x704328, bolt = 0xa89677;
+    for (const s of [-1,1]) {
+      const edge = s*(half+.065);
+      part(edge,.152,0,.112,.298,.226,iron);
+      for (const face of [-1,1]) {
+        part(edge,.207,face*.117,.032,.032,.014,bolt);
+        part(edge,top-.022,face*.115,.108,.363,.032,rust);
+        part(s*(half-.033),top+.06,face*.116,.308,.09,.031,iron);
+        for (const [u,y] of [[edge,top-.14],[edge,top+.06],[s*(half-.14),top+.06]])
+          part(u,y,face*.137,.033,.033,.016,bolt);
+      }
+      if (s===hinge) {
+        for (const y of [.44,1.16,1.89]) {
+          part(edge,y,.111,.104,.162,.022,iron);
+          for (const dy of [-.045,.045]) for (const du of [-.028,.028])
+            part(edge+du,y+dy,.124,.016,.016,.008,0x201e1b);
+          part(s*(half+.023),y,.13,.034,.151,.032,rust);
+        }
+      } else {
+        part(edge,1.03,.11,.102,.245,.022,0x817057);
+        part(edge,1.03,.123,.052,.104,.007,0x211d19);
+        for (const dy of [-.09,.09]) part(edge,1.03+dy,.123,.018,.018,.007,iron);
       }
     }
   });
