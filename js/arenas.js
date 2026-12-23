@@ -3807,7 +3807,7 @@ function buildDeadLease(scene, colliders) {
       ctx.fillRect(random()*1024,head+random()*(1024-head),1+random()*4,1+random()*3);
     }
     // Soot and rust runs. Canvas y grows upward on the wall.
-    for (const [y,n,reach] of [[3.3*m,70,1.3*m],[5.4*m,60,2*m],[head,46,1.1*m]]) for (let i=0;i<n;i++) {
+    for (const [y,n,reach] of [[4.15*m,84,1.7*m],[6*m,60,2*m],[head,46,1.1*m]]) for (let i=0;i<n;i++) {
       const x = random()*1024, w = 3+random()*24, h = reach*(.2+random()**2);
       const run = ctx.createLinearGradient(0,y,0,y-h), rust = random()<.24;
       run.addColorStop(0,rust ? '#6e3f1fa0' : '#2f2c2378');
@@ -4040,11 +4040,117 @@ function buildDeadLease(scene, colliders) {
     scene.add(new THREE.Mesh(new THREE.TubeGeometry(path,16,.014,5,false),cable));
   }
 
-  // Sawtooth skylights over the warehouse and the desk wing.
-  k.trim(scene, add => {
-    for (let i = 0; i < 6; i++) add(p.x(391 + i * 31), TALL + .95, p.z(70), 3.4, 1.1, 18, i % 2 ? 0x59646b : 0x657079);
-    for (let i = 0; i < 6; i++) add(p.x(342), H + .85, p.z(70 + i * 23), 12, .9, 2.4, i % 2 ? 0x59646b : 0x657079);
+  // Parapets lift the roofline over the wall heads. Decoration only.
+  const parapet = (u1,v1,u2,v2,h = H,rise = .85) => {
+    const x1 = p.x(u1), x2 = p.x(u2), z1 = p.z(v1), z2 = p.z(v2), t = .33;
+    const w = Math.abs(x2-x1)+t, d = Math.abs(z2-z1)+t, x = (x1+x2)/2, z = (z1+z2)/2;
+    k.box(x,h+rise/2,z,w,rise,d,OFFICE,ns);
+    k.box(x,h+rise+.05,z,w+.1,.1,d+.1,0x6a675c,ns);
+  };
+  for (const run of [[376,208,376,311],[376,311,549.5,311],[549.5,177,549.5,311],[549.5,177,579,177],[579,148,579,177],[564,148,579,148],
+    [456,193,491.5,193],[456,258,491.5,258],[456,193,456,258],[491.5,193,491.5,258]]) parapet(...run);
+  for (const run of [[376,22,564,22],[564,22,564,118],[376,118,564,118],[376,22,376,118]]) parapet(...run,TALL,.7);
+  for (const run of [[309,57,376,57],[309,57,309,90]]) parapet(...run,H,.6);
+
+  // Five sheet-metal gables over the desk hall, open to the west yard.
+  const sheet = surface(512,87,(ctx,random) => {
+    for (let x=0;x<512;x++) {
+      const v = 150+62*Math.sin(x*Math.PI/8);
+      ctx.fillStyle = `rgb(${v},${v*.97},${v*.9})`; ctx.fillRect(x,0,1,512);
+    }
+    for (const y of [0,256]) { ctx.fillStyle = '#332d2590'; ctx.fillRect(0,y,512,4); }
+    for (let i=0;i<150;i++) {
+      const x = random()*512, y = random()*512, h = 30+random()**2*230;
+      const g = ctx.createLinearGradient(0,y,0,y+h);
+      g.addColorStop(0,random()<.6 ? '#70401fb0' : '#3c382e90'); g.addColorStop(1,'#70401f00');
+      ctx.fillStyle = g; ctx.fillRect(x,y,4+random()*26,h);
+    }
+    for (let i=0;i<9000;i++) { ctx.fillStyle = i%2 ? '#5b361f55' : '#e9e4d42e'; ctx.fillRect(random()*512,random()*512,1+random()*5,1+random()*3); }
   });
+  {
+    const xyz = [], uv = [], index = [], xa = p.x(309)-.45, xb = p.x(376)+.1, z0 = p.z(90), step = (p.z(207)-z0)/5, up = 1.25, y = H+.42;
+    const quad = (...pts) => { const b = xyz.length/3; pts.forEach(([a,c]) => { xyz.push(...a); uv.push(...c); });
+      index.push(b,b+1,b+2); if (pts.length>3) index.push(b,b+2,b+3); };
+    for (let i=0;i<5;i++) {
+      const a = z0+i*step, m = a+step/2, b = a+step, l = Math.hypot(step/2,up);
+      quad([[xa,y,a],[xa/3,0]],[[xa,y+up,m],[xa/3,l/3]],[[xb,y+up,m],[xb/3,l/3]],[[xb,y,a],[xb/3,0]]);
+      quad([[xa,y+up,m],[xa/3,0]],[[xa,y,b],[xa/3,l/3]],[[xb,y,b],[xb/3,l/3]],[[xb,y+up,m],[xb/3,0]]);
+      for (const x of [xa+.3,xb]) quad([[x,y,a],[a/3,0]],[[x,y,b],[b/3,0]],[[x,y+up,m],[m/3,up/3]]);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position',new THREE.Float32BufferAttribute(xyz,3));
+    g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+    g.setIndex(index); g.computeVertexNormals();
+    const gables = new THREE.Mesh(g,new THREE.MeshLambertMaterial({map:sheet,color:0xb3aea0,side:THREE.DoubleSide}));
+    gables.castShadow = gables.receiveShadow = true;
+    scene.add(gables);
+    k.trim(scene,add => {
+      for (let i=0;i<=5;i++) add((xa+xb)/2,y+.02,z0+i*step,xb-xa,.1,.28,0x5b554a);
+      for (let i=0;i<5;i++) add((xa+xb)/2,y+up+.03,z0+(i+.5)*step,xb-xa,.07,.3,0x77705f);
+      add(xa+.12,y-.04,(z0*2+step*5)/2,.12,.2,step*5,0x4c473d);
+    });
+  }
+
+  // Rooftop plant near the edges, where it breaks the skyline from the yards.
+  k.trim(scene,add => {
+    const chiller = (u,v,y,s = 1) => {
+      const x = p.x(u), z = p.z(v), w = 1.7*s, h = 1.25*s;
+      add(x,y+.15,z,w*.8,.3,w*.8,0x3a3932); add(x,y+.3+h/2,z,w,h,w,0x66756f); add(x,y+.32+h,z,w+.08,.08,w+.08,0x4a544f);
+      for (const [a,b] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+        add(x+a*w/2,y+.35+h/2,z+b*w/2,a?.03:w*.82,h*.76,a?w*.82:.03,0x23292a);
+        for (let i=0;i<7;i++) add(x+a*(w/2+.02),y+.42+i*h*.115,z+b*(w/2+.02),a?.03:w*.8,.035,a?w*.8:.03,0x7d8a83);
+        add(x+a*(w/2+.03),y+.35+h/2,z+b*(w/2+.03),a?.03:.07,h*.8,a?.07:.03,0x59655f);
+      }
+    };
+    for (const [u,v,s] of [[386,303,1.1],[409,302,.95],[539,300,1.1],[541,262,.9],[540,199,1.15],[384,236,1],[500,302,1],[448,228,.9]]) chiller(u,v,H+.4,s);
+    for (const [u,v,s] of [[390,108,1.2],[550,106,1.2],[552,40,1]]) chiller(u,v,TALL+.4,s);
+    // Galvanised duct runs, boxed joints and stub vents.
+    const duct = (u1,v1,u2,v2,y = H+.95) => {
+      const x1 = p.x(u1), x2 = p.x(u2), z1 = p.z(v1), z2 = p.z(v2), l = Math.hypot(x2-x1,z2-z1), along = x1!==x2;
+      add((x1+x2)/2,y,(z1+z2)/2,along?l:.75,.62,along?.75:l,0x7b7a6e);
+      for (let i=0;i<=l/1.5;i++) { const t = i*1.5/l; add(x1+(x2-x1)*t,y,z1+(z2-z1)*t,along?.07:.83,.7,along?.83:.07,0x55544a);
+        if (i%2) add(x1+(x2-x1)*t,y-.45,z1+(z2-z1)*t,.12,.4,.12,0x3d3b33); }
+    };
+    duct(539,206,539,292); duct(384,242,384,296); duct(392,303,404,303); duct(516,300,534,300);
+    for (const [u,v] of [[420,296],[466,186],[508,284],[522,222],[432,190]]) { add(p.x(u),H+.9,p.z(v),.42,1,.42,0x6d6a5e); add(p.x(u),H+1.45,p.z(v),.7,.12,.7,0x4a473e); }
+    // Aerials on the desk hall and over the freight mouth.
+    for (const [u,v,h] of [[371,64,4.2],[497,306,3.6],[545,184,3.8]]) {
+      const x = p.x(u), z = p.z(v), y = H+.4;
+      add(x,y+h/2,z,.06,h,.06,0x38362f);
+      for (let i=0;i<5;i++) add(x,y+h-.12-i*.27,z,.035,.035,1.35-i*.17,0x38362f);
+      add(x,y+h-.6,z,1.5,.04,.04,0x38362f);
+    }
+  });
+
+  // Freestanding roof letters facing the car park. Each is a stack of cut-out
+  // layers, dark behind and flaked blue enamel in front.
+  if (typeof document !== 'undefined') {
+    const canvas = document.createElement('canvas'), random = sequence(1986);
+    canvas.width = 2048; canvas.height = 256;
+    const ctx = canvas.getContext('2d');
+    ctx.font = 'italic 900 218px Arial'; ctx.textBaseline = 'middle';
+    const word = 'ЭЛЕКТРОПРИБОР', full = ctx.measureText(word).width;
+    ctx.save(); ctx.scale(2000/full,1); ctx.fillStyle = '#fff'; ctx.lineWidth = 12; ctx.strokeStyle = '#8b8f8f';
+    ctx.fillText(word,10,136); ctx.strokeText(word,10,136); ctx.restore();
+    ctx.globalCompositeOperation = 'source-atop';
+    for (let i=0;i<5200;i++) { ctx.fillStyle = ['#6b3f22','#a5a79f','#4d3a2b','#d6dad8'][i%4]+(i%3 ? '70' : 'b0'); ctx.fillRect(random()*2048,random()*256,1+random()*12,1+random()*9); }
+    for (let i=0;i<160;i++) { ctx.fillStyle = '#5a331b66'; ctx.fillRect(random()*2048,random()*200,2+random()*7,20+random()*90); }
+    const map = new THREE.CanvasTexture(canvas);
+    map.anisotropy = 4;
+    const x = p.x(549.5), z1 = p.z(292), z2 = p.z(200), len = z1-z2;
+    for (let i=0;i<7;i++) {
+      const front = i===6, layer = new THREE.Mesh(new THREE.PlaneGeometry(len,1.75),
+        new THREE.MeshLambertMaterial({map,alphaTest:.5,side:THREE.DoubleSide,color:front ? 0x5d86a6 : 0x33383a}));
+      layer.position.set(x-.2+i*.035,H+1.98,(z1+z2)/2);
+      layer.rotation.y = Math.PI/2;
+      layer.castShadow = front;
+      scene.add(layer);
+    }
+    k.trim(scene,add => {
+      for (const y of [H+1.3,H+2.5]) add(x-.3,y,(z1+z2)/2,.06,.06,len,0x3d352c);
+      for (let z=z2+.4;z<z1;z+=1.55) { add(x-.3,H+1.7,z,.06,1.8,.06,0x3d352c); add(x-.75,H+1.4,z,.9,.05,.05,0x3d352c); }
+    });
+  }
 
   // Collect flat prints sharing a texture into one mesh. Canvas row zero
   // is the top edge of each print. Yaw zero faces south, or up when flat.
