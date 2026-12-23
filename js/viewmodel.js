@@ -813,12 +813,18 @@ const VM_RECIPES = {
     m(.042,.011,.092,black,0,-.173,-.18);
     for(const side of [-1,1]) for(const z of [-.204,-.18,-.156])
       m(.004,.098,.009,dark,side*.019,-.115,z);
-    cyl(.018,.152,mid,0,.013,.057);
-    shell(dark,[[.026,.037,.036,.013],[.04,.05,.053,.009],
-      [.128,.054,.058,.007],[.152,.049,.055,.005]]);
-    shell(black,[[.119,.041,.073,-.008],[.14,.052,.114,-.026],
-      [.159,.054,.116,-.026],[.166,.048,.11,-.026]]);
-    p(.027,.024,.095,dark,0,-.041,.092).rotation.x=.38;
+    cyl(.018,.152,mid,0,.013,.057);                   // buffer tube into the stock
+    p(.062,.016,.034,mid,0,.013,.009);                // castle nut endplate at the receiver face
+    // Mil-spec 6-position collapsible stock: angular polymer housing over the
+    // tube with a squared-off butt column and thin rubber buttpad. The flat
+    // top sits near the rail line and the body stays narrow enough that full
+    // ADS clears the screen center instead of swallowing it.
+    p(.058,.070,.104,dark,0,-.002,.066);              // housing over the tube
+    p(.052,.026,.090,dark,0,.042,.078);               // cheekpiece step on the housing top
+    p(.050,.030,.052,dark,0,-.045,.052);              // sling shelf under the front housing
+    p(.054,.096,.060,dark,0,-.018,.144);              // butt column, taller than the housing
+    p(.048,.090,.014,black,0,-.016,.178);             // rubber buttpad on the rear face
+    p(.008,.026,.016,mid,-.033,.010,.070);            // position-release lever (left of the tube)
     p(.033,.107,.045,black,0,-.082,-.042,true).rotation.x=-.24;
     p(.012,.009,.081,black,0,-.075,-.099);
     p(.006,.026,.010,mid,0,-.058,-.085);         // trigger blade inside the guard loop
