@@ -1793,11 +1793,80 @@ function buildBreachworks(scene, colliders) {
   }
   wreck(p.x(406),p.z(209),0xb4a38a,-1);
   wreck(p.x(467),p.z(266),0x839da6,1);
+  // The range shares its stack dimensions with MapKit, but owns the cloth.
+  // Keep the coarse weave fine enough to fade into the mipmaps at a distance.
+  const burlap = typeof document === 'undefined' ? surfaceGrain :
+    paintLayer(1024,384,416,(ctx,random) => {
+      ctx.fillStyle = '#e9dfbf';
+      ctx.fillRect(0,0,1024,384);
+      for (let i=0;i<240;i++) {
+        const u = random()*1024, v = random()*384, r = 8+random()*58;
+        const wash = ctx.createRadialGradient(u,v,0,u,v,r);
+        wash.addColorStop(0,i%3 ? '#49392455' : '#fff7da91');
+        wash.addColorStop(1,'#59432a00');
+        ctx.fillStyle = wash;
+        ctx.fillRect(u-r,v-r,r*2,r*2);
+      }
+      for (let y=0;y<384;y+=4) {
+        ctx.fillStyle = '#392c1f5c';
+        ctx.fillRect(0,y,1024,1);
+        for (let x=0;x<1024;x+=4) {
+          ctx.fillStyle = random()<.5 ? '#392e2255' : '#5b493140';
+          ctx.fillRect(x,y,1,4);
+          ctx.fillStyle = '#fff6d987';
+          ctx.fillRect(x+1,y+1,(x+y)%8 ? 1 : 3,(x+y)%8 ? 3 : 1);
+        }
+      }
+      // Folded hem and two offset courses of heavy stitching.
+      for (const v of [164,220]) {
+        ctx.fillStyle = '#3a2b1c85';
+        ctx.fillRect(0,v,1024,4);
+        for (let x=0;x<1024;x+=9) {
+          ctx.fillStyle = random()<.1 ? '#4b3825' : '#ffedc6';
+          ctx.fillRect(x,v,6,2);
+        }
+      }
+    });
+  const cloth = new THREE.MeshLambertMaterial({map:burlap});
+  function rangeBags(x,y,z,w,h,d,tint) {
+    const start = scene.children.length;
+    k.sandbags(x,y,z,w,h,d,tint);
+    const stack = scene.children.slice(start);
+    const core = stack.find(mesh => !mesh.isInstancedMesh);
+    core.scale.y = (h-.14)/(h-.04);
+    core.material = k.mat(0x453c2c);
+    const sacks = stack.find(mesh => mesh.isInstancedMesh);
+    sacks.material = cloth;
+    const {position,uv} = sacks.geometry.attributes;
+    for (let i=0;i<position.count;i++) {
+      // Project around the compressed outline instead of stretching the
+      // centre of the sphere texture across each broad face.
+      const u = position.getX(i), v = position.getY(i), t = position.getZ(i);
+      const angle = Math.atan2(t,-u)/(2*Math.PI);
+      const around = Math.abs(u)+Math.abs(t)<.001 ? uv.getX(i) :
+        uv.getX(i)>.99 ? 1 : angle<0 ? 1+angle : angle;
+      uv.setXY(i,around,.5+v*.48+(uv.getY(i)-.5)*.52);
+    }
+    const pose = new THREE.Object3D(), matrix = new THREE.Matrix4();
+    for (let i=0;i<sacks.count;i++) {
+      sacks.getMatrixAt(i,matrix);
+      matrix.decompose(pose.position,pose.quaternion,pose.scale);
+      const level = (pose.position.y-y+h/2)/h;
+      pose.rotation.y += Math.sin(13*i+x)>.1 ? Math.PI : 0;
+      pose.rotation.z = Math.sin(i*71+z)*.027;
+      pose.scale.z *= .965+.032*Math.sin(i*34);
+      pose.updateMatrix();
+      sacks.setMatrixAt(i,pose.matrix);
+      const fabric = [tint,0xaca17d,0x90896b,0xb9a884,0x9a9174][(i*7+Math.floor(w))%5];
+      sacks.setColorAt(i,new THREE.Color(fabric).multiplyScalar(.72+.35*level+.09*Math.cos(i*74)));
+    }
+  }
+
   k.crate(p.x(367), p.z(301), 1.2, CRATE); k.crate(p.x(375), p.z(304), 1, CRATE);
   k.crate(p.x(389), p.z(236), 1, CRATE); k.crate(p.x(492), p.z(236), 1, CRATE);
   k.crate(p.x(447), p.z(192), 1.2, CRATE); k.crate(p.x(456), p.z(191), 1, CRATE);
-  k.sandbags(p.x(468), .55, p.z(321), 5.6, 1.1, .9, SANDBAG);
-  k.sandbags(p.x(486), .55, p.z(300), 2.6, 1.1, .9, SANDBAG);
+  rangeBags(p.x(468), .55, p.z(321), 5.6, 1.1, .9, SANDBAG);
+  rangeBags(p.x(486), .55, p.z(300), 2.6, 1.1, .9, SANDBAG);
   p.block(499, 336, 513, 364, .5, WOOD); p.block(484, 336, 499, 346, .5, WOOD);
   k.barrel(p.x(535), p.z(300)); k.barrel(p.x(530), p.z(305));
   k.barrel(p.x(345), p.z(330)); k.barrel(p.x(505), p.z(165));
@@ -1888,7 +1957,7 @@ function buildBreachworks(scene, colliders) {
     k.box(p.x(432 + i * 16), .5, p.z(409), 2.4, 1, .3, WOOD);
     k.box(p.x(432 + i * 16), .95, p.z(434), 1.1, 1.9, .12, BOARD);
   }
-  k.sandbags(p.x(460), .7, p.z(440), 17.6, 1.4, 1.2, SANDBAG);
+  rangeBags(p.x(460), .7, p.z(440), 17.6, 1.4, 1.2, SANDBAG);
   p.wall(537, 404, 537, 450, H, PLY, { t: .14 }); p.wall(525, 404, 537, 404, H, PLY, { t: .14 });
   const tears = new THREE.InstancedMesh(new THREE.CircleGeometry(1,8).rotateY(Math.PI),
     new THREE.MeshLambertMaterial(), 6*11*2);
