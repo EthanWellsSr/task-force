@@ -544,6 +544,21 @@ label { display:block; font-size:10px; letter-spacing:2px; color:#b7c1c9; margin
 #nextStreakPips { grid-column:1/-1; display:flex; gap:2px; }
 #nextStreakPips i { flex:1; height:4px; background:#ffffff30; }
 #nextStreakPips .on { background:#ff863d; }
+/* #51: a death wiping an in-progress killstreak flashes the tag once — the
+   .rm twin keeps it color-only (no glow), same split as the scorebar pulse */
+#nextStreak.lost { animation:streakLostFlash .7s ease-out 1; }
+#nextStreak.lost.rm { animation-name:streakLostFlashRm; }
+@keyframes streakLostFlash {
+  0%   { background:#ff3b2d; color:#fff; box-shadow:0 0 16px rgba(255,59,45,.75); }
+  30%  { background:#5c1410; color:#ffb3a5; box-shadow:0 0 8px rgba(255,59,45,.4); }
+  100% { background:#08111bc4; color:#d8e0e6; box-shadow:none; }
+}
+@keyframes streakLostFlashRm { 0% { background:#ff3b2d; color:#fff; } 100% { background:#08111bc4; color:#d8e0e6; } }
+/* #51: the death card's 'STREAK LOST' line — pops in red, then fades out on
+   its own while the spawn screen stays up */
+#streakLostLine { font-size:13px; font-weight:800; color:#ff735e; letter-spacing:2px; margin-bottom:6px; opacity:0; }
+#streakLostLine.show { animation:streakLostFade 2.4s ease-out 1 forwards; }
+@keyframes streakLostFade { 0% { opacity:0; } 12% { opacity:1; } 70% { opacity:1; } 100% { opacity:0; } }
 #streakTag {
   margin-top:4px; padding:7px 9px; background:#ff863d; color:#180f08;
   font-size:10px; font-weight:800; letter-spacing:.6px; line-height:1.5; white-space:pre-line;

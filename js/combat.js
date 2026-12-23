@@ -216,9 +216,11 @@ function damagePlayer(dmg, attacker, weaponName, headshot, bypassProtect, shot) 
         _throwables.splice(i, 1);
       }
     }
+    const hadStreak = player._streakKills > 0; // #51: did this death wipe progress?
     player._killStreakCount = 0; // reset streak on death
     player._streakKills = 0;     // streak progress resets; banked rewards survive death
     player._streakAwarded.clear(); // P60: a fresh life can earn everything again
+    if (hadStreak) UI.streakLost(); // one tell per death, before the card renders
     Profile.onDeath();           // P5: immediate lifetime stat
     if (attacker) attacker.kills++;
     if (attacker) attacker._hasKilledMe = true; // revenge ledger — see registerKill

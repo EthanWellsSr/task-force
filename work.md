@@ -4,14 +4,6 @@ Scope rules I'm using: single-file or tight edits to existing modules, testable 
 opening index.html or running checks/*.cjs, no new toolchains or assets beyond what's
 in the repo. Easiest first:
 
-51. Streak-loss tell on death. Dying mid-streak silently zeros _streakKills
-    (js/combat.js:218) — one kill from a care package, dead, and nothing says the
-    progress was wiped; the spawn screen reads "KILLED BY" and stops there. When a
-    death resets a non-zero streak, fire one brief red flash on the streak tag plus
-    a short "STREAK LOST" line that fades with the spawn screen; color-only under
-    reduced motion; verify in Playwright that dying with _streakKills > 0 fires
-    exactly one cue per death, a streakless death stays quiet, and banked rewards
-    are untouched.
 52. Scavenger corpse tell. The Scavenger perk (#6, js/main.js updateScavenger) tops
     both guns' reserves off any unlooted corpse within ~1.2 m, but nothing marks
     those corpses beforehand — a flank crossing one reads exactly like empty ground,
@@ -99,6 +91,17 @@ in the repo. Easiest first:
     (P43), or the match resets. Static so reduced motion changes nothing;
     verify in Playwright that throwing C4 raises exactly one chip, detonating
     clears it, dying mid-throw clears it, and an idle loadout stays quiet.
+
+60. Care-package content preview. A friendly crate marks itself on the minimap
+    as a gold square, but its contents stay sealed until pickup — claimCarePackage
+    (js/streaks.js) is the first place the reward name ever appears, so crossing
+    half the map toward an unknown box can land you on ammo when you were hoping
+    for a UAV. While any friendly package is within ~30 m, pin one small chip
+    beside the streak tag reading "PACKAGE: <reward name>" for the nearest one
+    (pkg.reward.name), refreshing as packages are claimed or expire; static text
+    so reduced motion changes nothing; verify in Playwright that an injected
+    friendly package raises exactly one chip with its reward name, stepping out
+    of range or claiming it clears the chip, and enemy-only packages stay quiet.
 
 
 Notes on my odds: items 3, 4, 7 are solid fits for me — mostly reading code,

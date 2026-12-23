@@ -1016,6 +1016,18 @@ const UI = {
     const el = this.$('killedIntel');
     el.textContent = intel || '';
     el.classList.toggle('hidden', !intel);
+    // #51: consume one pending streak-loss tell into the card, exactly once;
+    // any other render leaves the line hidden so a streakless death stays quiet
+    const lostLine = this.$('streakLostLine');
+    if (this._streakLostPending) {
+      this.clearStreakLost();
+      lostLine.classList.remove('hidden', 'show');
+      void lostLine.offsetWidth; // restart the fade for back-to-back deaths
+      lostLine.classList.add('show');
+    } else {
+      lostLine.classList.add('hidden');
+      lostLine.classList.remove('show');
+    }
     this.$('btnDeploy').textContent = MAIN.isPaused() ? 'RESUME' : 'DEPLOY';
     this.$('spawnTitle').textContent = MAIN.isPaused() ? 'NEXT RESPAWN' :
       deathInfo ? 'CHANGE LOADOUT' : 'CHOOSE LOADOUT';
@@ -1359,6 +1371,25 @@ const UI = {
       return pip;
     }));
   },
+
+  // #51: a death zeroed an in-progress killstreak — one brief red tell so the
+  // wipe reads instead of silently vanishing. The tag flashes at the moment of
+  // death (the killcam keeps the HUD up, so it's usually seen mid-replay);
+  // renderSpawnScreen turns the pending flag into the 'STREAK LOST' line on
+  // the death card itself, where it fades out while the screen stays up.
+  _streakLostPending: false,
+  _slFlashT: null,
+  streakLost() {
+    this._streakLostPending = true;
+    const tag = this.$('nextStreak');
+    tag.classList.remove('lost', 'rm');
+    void tag.offsetWidth; // restart the flash for back-to-back deaths
+    tag.classList.add('lost');
+    if (this.settings.reducedMotion) tag.classList.add('rm'); // color-only cue
+    clearTimeout(this._slFlashT);
+    this._slFlashT = setTimeout(() => tag.classList.remove('lost', 'rm'), 800);
+  },
+  clearStreakLost() { this._streakLostPending = false; },
 
   // #26: spawn-protection readout — takes seconds remaining (not a boolean);
   // the slim amber block + countdown show while protect is up and vanish the

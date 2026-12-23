@@ -104,6 +104,7 @@ function startMatch(mapId, modeId = 'tdm') {
   player._streakKills = 0;
   player._streakAwarded.clear(); // P60: awarded set resets with progress
   player._unlockNoticed = new Set(); // #49: unlock notices re-arm each match
+  UI.clearStreakLost(); // #51: a stale loss cue can't leak into a fresh match
   player._bankedStreaks = []; player._streakSel = 0; // locked: the bank dies at match start ONLY
   refreshStreakTag();
   G.uavUntil = 0; // G.time restarts at 0, so a stale value would be a free UAV
