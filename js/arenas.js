@@ -553,6 +553,33 @@ function buildBreachworks(scene, colliders) {
     }
   });
 
+  // Abraded concrete shows pale stone and dark pits where the surface
+  // paste has worn off. Keep this tile local to the range floor.
+  weatherFinish([FLOOR],329,(ctx,random) => {
+    for (let n=0;n<14500;n++) {
+      const x = random()*512, y = random()*512;
+      const size = .5+random()**4*1.8;
+      ctx.fillStyle = n%3 ? '#493f346c' : '#fff7deaa';
+      ctx.fillRect(x,y,size,size*.78);
+    }
+    for (let axis=0;axis<2;axis++) {
+      for (let seam=0;seam<512;seam+=128) {
+        for (let n=0;n<24;n++) {
+          const u = random()*512, run = 1+random()**2*19;
+          for (let j=0;j<run;j++) {
+            const chip = random()*Math.sin(Math.PI*j/run)*4;
+            ctx.fillStyle = '#51473789';
+            ctx.fillRect(u+j,seam-chip,1,2+chip*1.7);
+            ctx.fillStyle = '#fff2ce9c';
+            ctx.fillRect(u+j,seam+2+chip*.7,1,1);
+          }
+        }
+      }
+      ctx.translate(512,0);
+      ctx.rotate(Math.PI/2);
+    }
+  });
+
   // World-sized overlay keeps cracks unique and tyre marks under the wrecks.
   if (typeof document !== 'undefined') {
     const map = paintLayer(1024, 2048, 541, (ctx, random) => {
@@ -609,6 +636,28 @@ function buildBreachworks(scene, colliders) {
           ctx.restore();
         }
       }
+      // Slabs vary in age. Saw-cut patches and crumbling edges follow
+      // the same 1.5 m joints as the underlying concrete tile.
+      for (let i=-11;i<11;i++) for (let j=-21;j<21;j++) {
+        const x = i*1.5, z = j*1.5;
+        ctx.fillStyle = random()<.5 ? '#30261b11' : '#d6c7aa11';
+        ctx.fillRect(x+.026,z+.026,1.45,1.45);
+        if (random()>.105) continue;
+        const w = .35+random()*.96, d = .21+random()*.61;
+        ctx.save();
+        ctx.translate(x+.05,z+.05);
+        ctx.fillStyle = '#4e4b4259';
+        ctx.fillRect(0,0,w,d);
+        ctx.lineWidth = .023;
+        ctx.strokeStyle = '#302d286e';
+        ctx.strokeRect(0,0,w,d);
+        for (let n=0;n<106;n++) {
+          ctx.fillStyle = n%3 ? '#28241e3b' : '#e0d8bb52';
+          ctx.fillRect(random()*w,random()*d,.02+random()*.045,.027);
+        }
+        ctx.restore();
+      }
+
     });
     const wear = new THREE.Mesh(new THREE.PlaneGeometry(1024/30,2048/30),
       new THREE.MeshBasicMaterial({ map, transparent:true, depthWrite:false, polygonOffset:true, polygonOffsetFactor:-1, polygonOffsetUnits:-1 }));
