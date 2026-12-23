@@ -283,6 +283,9 @@ const player = {
   // P60: per-life awarded set (>= trigger needs it — see registerKill) +
   // the streak loadout, computed at spawn in deploy() and nowhere else
   _streakAwarded: new Set(), equippedStreakIds: [],
+  // #49: per-match seen set for weapon-track unlock notices — one feed line
+  // per row even though the saved XP baseline never moves mid-match
+  _unlockNoticed: new Set(),
   // #16a: one lethal ([F]) + one tactical ([T]) equipment, chosen per class
   // (either can be null = NONE). Set from the class in deploy().
   equip: 'frag', equipLeft: 0, equipTac: 'stun', equipTacLeft: 0,

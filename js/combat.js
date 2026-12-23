@@ -39,13 +39,15 @@ function weaponDefForKillName(weaponName) {
   return null;
 }
 
-function addWeaponCategoryXpForKill(weaponName, headshot) {
+function addWeaponCategoryXpForKill(weaponName, headshot, killer) {
   const def = weaponDefForKillName(weaponName);
   if (!def || !def.cat) return;
   let xp = Profile.XP_EARN.directKill;
   if (headshot) xp += Profile.XP_EARN.headshotBonus;
   if (weaponName === 'TOMAHAWK') xp += Profile.XP_EARN.meleeBonus;
   Profile.MatchWeaponXP.add(def.cat, Profile.scaledMatchXp(xp), def.key);
+  // #49: the player's own kills also run the live unlock-crossing tell.
+  if (killer) noticeWeaponTrackCrossings(def.key, killer);
 }
 
 function registerKill(killer, victim, weaponName, headshot) {
@@ -121,7 +123,7 @@ function registerKill(killer, victim, weaponName, headshot) {
           Profile.onMeleeKill();  // P45: knife kills count as melee bonus
           Profile.MatchXP.onMeleeKill();
         }
-        addWeaponCategoryXpForKill(weaponName, headshot);
+        addWeaponCategoryXpForKill(weaponName, headshot, killer);
       }
       // #15: the multi-kill counter is maintained above for every enemy kill;
       // this block only decides what to announce on the player's own streak.

@@ -4,15 +4,6 @@ Scope rules I'm using: single-file or tight edits to existing modules, testable 
 opening index.html or running checks/*.cjs, no new toolchains or assets beyond what's
 in the repo. Easiest first:
 
-49. Mid-match attachment unlock notice. Attachments gate on per-weapon levels
-    (Profile.weaponSpecificXp feeds the picker's lock rows), but crossing an
-    unlock threshold mid-match is silent — the new part just sits there until
-    someone opens the loadout screen. When weapon XP commits past any attachment
-    unlock level for the gun in hand, raise a one-time amber notice (reward feed
-    line or small banner naming the attachment); verify in Playwright that
-    seeding XP just under a threshold and scoring earns exactly one notice per
-    newly unlocked part, below-threshold scoring stays quiet, and each threshold
-    fires once only.
 50. Stun whiteout reads too blind. Normal play snaps the stun overlay to full white
     (main.js feeds UI.stunOverlay Math.min(1, 1.3*stunT/stunMax), while the flashbang
     owns pure white), but P48's contract calls stun 'see-but-can't-act' and reserves
@@ -93,6 +84,17 @@ in the repo. Easiest first:
     verify in Playwright that setting the leader one below the limit raises the
     tag, crossing it clears the tag, a lower score stays quiet, and gun game's
     ladder never shows one.
+
+58. Combat record ignores personal bests. The record dialog (showRecord,
+    js/ui.js) lists twelve lifetime totals, but since the profile started
+    tracking per-match direct-kill and headshot maxima (Profile.bests), no
+    screen ever surfaces a single one — your best match ever reads exactly
+    like a mediocre one in the only stats view the game has. Add two rows to
+    the combat-record grid — 'Best match kills' and 'Best match headshots'
+    from Profile.load().bests, zero until a committed match sets a record —
+    styled like the existing rows; verify in Playwright that seeded bests
+    render on both rows with their numbers, a fresh profile shows zeros, and
+    hand-edited junk bests coerce to zero instead of rendering NaN.
 
 
 Notes on my odds: items 3, 4, 7 are solid fits for me — mostly reading code,
