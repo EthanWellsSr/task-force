@@ -448,12 +448,22 @@ function drawMinimap() {
     return;
   }
   const uav = G.time < G.uavUntil;
+  // #52: while Scavenger is equipped its resupply targets are legible — an
+  // unlooted corpse reads as a small amber dot (looted ones stay dark)
+  const scav = player.perks.has('scavenger');
   const half = Math.max(G.map.bounds.x, G.map.bounds.z) + 1;
   const toMap = (x, z) => [(x + half) * mmScale, (z + half) * mmScale];
   mmCtx.clearRect(0, 0, 150, 150);
   mmCtx.drawImage(mmBg, 0, 0);
   for (const b of G.bots) {
-    if (!b.alive) continue;
+    if (!b.alive) {
+      if (scav && !b._looted) {
+        const [x, y] = toMap(b.pos.x, b.pos.z);
+        mmCtx.fillStyle = '#ffb03a';
+        mmCtx.beginPath(); mmCtx.arc(x, y, 2, 0, 7); mmCtx.fill();
+      }
+      continue;
+    }
     const [x, y] = toMap(b.pos.x, b.pos.z);
     if (b.team === player.team) {
       mmCtx.fillStyle = '#67caff';

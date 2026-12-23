@@ -4,14 +4,6 @@ Scope rules I'm using: single-file or tight edits to existing modules, testable 
 opening index.html or running checks/*.cjs, no new toolchains or assets beyond what's
 in the repo. Easiest first:
 
-52. Scavenger corpse tell. The Scavenger perk (#6, js/main.js updateScavenger) tops
-    both guns' reserves off any unlooted corpse within ~1.2 m, but nothing marks
-    those corpses beforehand — a flank crossing one reads exactly like empty ground,
-    and an already-looted body (_looted) looks identical to one still full. While the
-    perk is active, draw every unlooted corpse as a small amber dot on the minimap
-    (the dead-bot branch of main.js drawMinimap), skipping looted ones; verify in
-    Playwright that a corpse near the player raises dots only while scavenger is
-    equipped, looting it removes its dot, and removing the perk clears them all.
 53. Bullet-whiz near-miss tell. Enemy misses leave no audio trace beyond the
     shot report itself — the bot fire path (js/bots.js) scatters a miss aim
     point and runs one tracer to it, so a round cracking past your ear sounds
@@ -102,6 +94,17 @@ in the repo. Easiest first:
     so reduced motion changes nothing; verify in Playwright that an injected
     friendly package raises exactly one chip with its reward name, stepping out
     of range or claiming it clears the chip, and enemy-only packages stay quiet.
+
+61. Smoke-in tell. Smoke blocks sight lines past two metres of dense cloud
+    (SMOKE_SEE_THROUGH in js/throwables.js) and bots treat that the same way,
+    but a player wrapped in their own or an enemy's cloud gets no signal at all —
+    crosshair name-IDs fail silently and vision cuts out with nothing explaining
+    why. While the player's eye point sits inside any active smoke cloud, pin one
+    small static "IN SMOKE" tag near the bottom of the HUD and hide it the moment
+    they step out or the cloud dissipates; static text so reduced motion changes
+    nothing; verify in Playwright that dropping a synthetic cloud around the
+    player raises exactly one tag, stepping out of its radius clears it, and no
+    cloud leaves the tag dark.
 
 
 Notes on my odds: items 3, 4, 7 are solid fits for me — mostly reading code,
