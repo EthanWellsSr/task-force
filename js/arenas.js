@@ -2772,6 +2772,48 @@ function buildBreachworks(scene, colliders) {
   brass.frustumCulled = false;
   scene.add(brass);
 
+  // Shallow irregular wedges catch the skylight at different angles.
+  // One static batch holds glass and paint flakes.
+  const shardRandom = scatterSeed(791);
+  const fragments = [];
+  function shard(x,z,length,width,thickness,tint) {
+    const m = new THREE.Matrix4().makeRotationY(shardRandom()*Math.PI*2);
+    m.scale(new THREE.Vector3(length,thickness,width));
+    fragments.push([m.setPosition(x,.001,z),tint]);
+  }
+  for (const [x,z] of p.points([[406,209],[467,266]])) {
+    for (const side of [-1,1]) {
+      for (let n=0;n<96;n++) {
+        const u = x+side*(.88+shardRandom()**2*.84);
+        const v = z+.23+(shardRandom()+shardRandom()-1)*1.58;
+        const length = .013+shardRandom()**3*.075;
+        shard(u,v,length,length*(.35+.54*shardRandom()),.003+shardRandom()*.008,
+          [0x719795,0x384d4b,0xb3c7b6,0x4a605d,0x665343][n%5]);
+      }
+      for (let n=0;n<27;n++) {
+        const u = x+side*(.42+shardRandom()*.57);
+        const v = z+2.12+shardRandom()**2*.56;
+        shard(u,v,.01+shardRandom()*.056,.026,.006,n%3 ? 0x582216 : 0x342c25);
+      }
+    }
+  }
+  const shardGeo = new THREE.BufferGeometry();
+  shardGeo.setAttribute('position',new THREE.Float32BufferAttribute([
+    -.54,0,-.29, .23,0,-.5, .52,0,.13, -.36,0,.46, -.19,1,.02,
+  ],3));
+  shardGeo.setIndex([0,4,1,1,4,2,2,4,3,3,4,0]);
+  shardGeo.computeVertexNormals();
+  const debris = new THREE.InstancedMesh(shardGeo,new THREE.MeshPhongMaterial({
+    specular:0x414440,shininess:24,flatShading:true,
+  }),fragments.length);
+  fragments.forEach(([matrix,tint],i) => {
+    debris.setMatrixAt(i,matrix);
+    debris.setColorAt(i,new THREE.Color(tint));
+  });
+  debris.receiveShadow = true;
+  debris.frustumCulled = false;
+  scene.add(debris);
+
   // One weathered paint atlas for the two stations and their firing ports.
   if (typeof document !== 'undefined') {
     const canvas = document.createElement('canvas');
