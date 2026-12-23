@@ -4081,14 +4081,26 @@ function buildDeadLease(scene, colliders) {
   function desk(x,z,w,d,computer) {
     p.desk(x,z,w,d,computer);
     const wide = w>d, span = Math.max(w,d), depth = Math.min(w,d);
+    const open = clutter()<.68 ? Math.floor(clutter()*12) : -1;
+    let drawer = 0;
     k.trim(scene,add => {
       const part = (u,y,v,a,b,c,color) => wide ?
         add(x+u,y,z+v,a,b,c,color) : add(x+v,y,z-u,c,b,a,color);
       for (const end of [-1,1]) for (const side of [-1,1]) {
         for (let i=0;i<3;i++) {
           const u = end*(span/2-.36), v = side*depth/2;
-          part(u,.23+i*.25,v,.19,.054,.018,0x302f2d);
-          part(u,.245+i*.25,v+side*.012,.17,.018,.022,0xa8a28f);
+          const slide = drawer++===open ? .14+clutter()*.12 : 0;
+          if (slide) {
+            const y = .2+i*.25, center = v+side*slide/2;
+            part(u,y,v,.552,.218,.01,0x241e19);
+            part(u,y,v+side*slide,.56,.22,.028,0x706c61);
+            part(u,y-.09,center,.54,.023,slide,0x312e25);
+            for (const s of [-1,1]) part(u+s*.26,y-.012,center,.022,.17,slide,0x534a39);
+            for (let j=0;j<5;j++) part(u,y-.044+j*.017,center,.44,.015,slide*.85,
+              j%2 ? 0x987347 : 0xc9baa2);
+          }
+          part(u,.23+i*.25,v+side*slide,.19,.054,.029,0x302f2d);
+          part(u,.245+i*.25,v+side*(slide+.021),.17,.018,.022,0xa8a28f);
         }
       }
       const u = (wide ? -.69 : .69), folders = 1+Math.floor(clutter()*5);
@@ -4097,7 +4109,17 @@ function buildDeadLease(scene, colliders) {
         part(offset,.966+j*.035,-.15,.34,.032,.25,0xbfb69c);
         part(offset,.983+j*.035,-.15,.35,.006,.26,[0x956640,0xc39752,0x52675f][j%3]);
       }
-      if (!computer && clutter()>.35) {
+      if (computer) {
+        for (const s of [-1,1]) for (let j=0;j<9;j++)
+          part(s*(wide ? .231 : .211),1.25,-.15+j*.022,.006,.11,.011,0x4a4b42);
+        if (clutter()<.6) {
+          const tower = wide ? .84 : -.84;
+          part(tower,1.16,-.21,.193,.42,.4,0x9e9887);
+          part(tower,1.31,-.006,.17,.042,.012,0x484843);
+          part(tower,1.25,-.006,.14,.016,.012,0x3b3932);
+          for (let i=0;i<6;i++) part(tower,1+i*.016,-.006,.132,.008,.011,0x605f55);
+        }
+      } else if (clutter()>.35) {
         for (let j=0;j<4;j++) {
           const pos = -.12+j*.078;
           part(pos,1.11,-.24,.073,.32,.26,j===1?0x883c32:0x37494e);
@@ -4107,10 +4129,10 @@ function buildDeadLease(scene, colliders) {
       }
     });
     invoices.place(x+(wide ? .55 : .1),.967,z+(wide ? .1 : .6),Math.PI/2,.22,.30,true);
-    const loose = Math.floor(clutter()*6);
-    for (let j=0;j<4;j++) {
+    const loose = Math.floor(clutter()**2*10);
+    for (let j=0;j<loose;j++) {
       const a = (clutter()-.5)*1.65, b = depth/2+.27+clutter()*.82;
-      invoices.place(x+(wide?a:b),.029+j*.001,z+(wide?b:a),clutter()*6.28,.22,.30,true);
+      invoices.place(x+(wide?a:b),.028+j*.0004,z+(wide?b:a),clutter()*6.28,.22,.30,true);
     }
   }
 
