@@ -968,6 +968,44 @@ function buildBreachworks(scene, colliders) {
     }
     for (const x of [-12, -8.75, -5.5, 0, 5.5, 8.75, 12]) add(x, 9.49, 0, .16, .2, D * 2, TRUSS);
   });
+  // Patched truss joints and clamped conduit follow the structural bays.
+  // Keep the entire run against the shell, above the play space.
+  k.trim(scene,add => {
+    for (let i=0;i<=9;i++) {
+      const z = -D+i*bay;
+      for (let j=1;j<20;j++) {
+        const x = -W+j*W/10, y = j%2 ? 9.32 : 8.46;
+        const plate = (i*7+j)%5===0 ? 0x694331 : 0x484740;
+        add(x,y,z,.41,.304,.248,plate);
+        for (const s of [-1,1]) add(x+s*.128,y,z,.051,.055,.276,0x8a806a);
+      }
+      for (const s of [-1,1]) {
+        const x = s*(W-.2);
+        add(x,8.25,z,.32,.59,.45,0x503e31);
+        for (const dy of [-.17,.17]) add(x,8.25+dy,z,.362,.065,.49,0x83735d);
+        if (i===0 || i===9) continue;
+        add(s*(W-.128),.57,z,.08,1.14,.443,0x383733);
+        for (const y of [.22,.85,1.39,4.25,5.48]) {
+          add(s*(W-.127),y,z,.106,.166,.43,0x594839);
+          for (const side of [-1,1])
+            add(s*(W-.185),y,z+side*.146,.03,.047,.047,0x9d9178);
+        }
+        add(s*(W-.176),1.053,z,.031,.072,.405,0xb38a42);
+        add(s*(W-.24),7.35,z,.17,.32,.23,STEELD);
+      }
+    }
+    for (const s of [-1,1]) {
+      for (const y of [7.29,7.41]) add(s*(W-.275),y,0,.069,.069,D*2,0x564b40);
+      for (let i=0;i<9;i++) {
+        const z = -D+(i+.5)*bay;
+        add(s*(W-.22),7.35,z,.245,.47,.46,0x444743);
+        add(s*(W-.346),7.35,z,.034,.39,.38,0x6f6d62);
+        add(s*(W-.22),8.55,z,.057,2.03,.057,0x53493c);
+        for (const offset of [-1.64,1.64]) add(s*(W-.158),7.35,z+offset,.332,.25,.05,TRUSS);
+      }
+    }
+  });
+
   // Alternating diagonal webs share one draw across all ten trusses.
   const webs = new THREE.InstancedMesh(new THREE.BoxGeometry(), k.mat(TRUSS), 200);
   const step = W / 10;
