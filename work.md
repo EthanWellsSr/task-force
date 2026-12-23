@@ -4,19 +4,20 @@ Scope rules I'm using: single-file or tight edits to existing modules, testable 
 opening index.html or running checks/*.cjs, no new toolchains or assets beyond what's
 in the repo. Easiest first:
 
-55. Incoming-strike tell on enemy napalm/airstrike. Enemy napalm and precision
-    airstrikes rain canisters anywhere on the map (js/streaks.js _napalmDrops):
-    the only warning is a distance-panned audio whistle per drop and world-space
-    tracer streaks — a player who never looks up or whose ear catches nothing
-    walks into the burn with no notice, while frag grenades get #fragDanger and
-    care packages get #carePkgLoc. When an enemy-owned strike's nearest in-flight
-    drop closes within ~15 m of the player, raise a small red directional "STRIKE
-    INBOUND nS" tag (nearest-drop bearing + seconds to impact, mirroring the
-    fragDanger arrow pattern), hide it once every drop has landed or exploded
-    away from the player, and keep the text cue animation-free so reduced motion
-    needs no path; verify in Playwright that an enemy napalm raise shows the tag
-    with a plausible bearing and countdown, a friendly strike never shows it, a
-    fully-landed strike clears it, and the whiz audio is untouched.
+55. Tomahawk pickup locator. A thrown axe or knife sticks wherever it lands —
+    _axePickups in js/throwables.js keeps resting pickups at their world
+    positions until someone walks back over them (1.3 m retrieval, no expiry) —
+    but the only mid-match cue is #46's THROWN chip on the ammo block, which
+    says the hand is empty and nothing about where to walk. An axe that flies
+    over a roof or pins behind cover leaves the instant-kill secondary
+    unreachable with no trail at all. While the thrown hand sits empty (throw
+    weapon mag 0), pin one small locator chip near the care-package locator
+    showing the nearest unretrieved pickup's distance and camera-relative
+    bearing angle, mirroring carePackageLocatorInfo's math; it hides the moment
+    retrieval refills the slot, and being text-only reduced motion needs no
+    path; verify in Playwright that throwing an axe off to the side raises the
+    chip with a plausible distance and angle, walking over the pickup clears it,
+    two pickups rank by nearest, and a full hand never shows one.
 56. Jam-window countdown on the comms tag. A Counter-UAV jam blacks out your
     minimap and kills its UAV benefit for 15 s (G.jamUntil, js/streaks.js),
     but #jamTag is a static ON/OFF strip — with nothing counting down, a jam
