@@ -7,7 +7,7 @@ other weapons alone.
 The first two items are shared parts, not weapons: they get finished first because every gun uses
 them. They have their own instructions in the list.
 
-Commit and push as often as you like. Keep going until you think the gun is perfect, then delete it
+Commit each change on its own and push it right away. Keep going until you think the gun is perfect, then delete it
 from the list, commit, push and stop. If `git log` shows an earlier session already started on this
 gun, continue from there.
 
