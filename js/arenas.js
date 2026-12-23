@@ -4077,8 +4077,164 @@ function buildDeadLease(scene, colliders) {
   });
   p.truck(p.x(291), p.z(298), Math.PI / 2 + .16, 0x56604f);
   p.turnedBox(p.x(273), p.z(250), 2.1, 1.5, 4.4, -.72, 0x5a4a38);
-  k.car(p.x(405), p.z(338), 0xb7b4a8); k.car(p.x(592), p.z(196), 0x5a6a72); k.car(p.x(566), p.z(330), 0x6e5a48);
-  k.car(p.x(585), p.z(255), 0x6a6660, true);
+  // Keep the sedan hulls used by bullets, vaults and navigation. Loft
+  // the visible bodies through clipped corners and a narrower roofline.
+  const patina = surface(512,781,(ctx,random) => {
+    ctx.save();
+    ctx.scale(1,.5);
+    ctx.fillStyle = '#bcb8b0';
+    ctx.fillRect(0,0,512,512);
+    for (let i=0;i<220;i++) {
+      const x = random()*512, y = random()*512;
+      ctx.fillStyle = '#24180f19';
+      ctx.fillRect(x,y,1+random()*8,random()*170);
+      if (i%3) continue;
+      for (let j=0;j<60;j++) {
+        ctx.fillStyle = j%3 ? '#522b19a0' : '#251c1880';
+        ctx.fillRect(x+random()*36,y+random()*20,random()*8,random()*7);
+      }
+    }
+    const dirt = ctx.createLinearGradient(0,320,0,512);
+    dirt.addColorStop(0,'#201a1500');
+    dirt.addColorStop(1,'#28221dbb');
+    ctx.fillStyle = dirt;
+    ctx.fillRect(0,320,512,192);
+    for (let i=0;i<26000;i++) {
+      ctx.fillStyle = i%2 ? '#44382f55' : '#e3dacc55';
+      ctx.fillRect(random()*512,random()*512,random()*3,2);
+    }
+    ctx.restore();
+    const haze = ctx.createLinearGradient(0,256,0,512);
+    haze.addColorStop(0,'#efefef');
+    haze.addColorStop(.43,'#aaaaaa');
+    haze.addColorStop(.48,'#787878');
+    haze.addColorStop(1,'#505050');
+    ctx.fillStyle = haze;
+    ctx.fillRect(0,256,512,256);
+    for (const [x,y] of [[120,339],[182,391],[411,432]]) {
+      ctx.fillStyle = '#141515';
+      ctx.beginPath();
+      ctx.arc(x,y,7,0,Math.PI*2);
+      ctx.fill();
+      ctx.strokeStyle = '#ffffffa0';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      for (let i=0;i<13;i++) {
+        const a = random()*Math.PI*2;
+        ctx.beginPath();
+        ctx.moveTo(x,y);
+        for (let r=8;r<random()*80+12;r+=8)
+          ctx.lineTo(x+r*Math.cos(a)+random()*6,y+r*Math.sin(a)+random()*6);
+        ctx.stroke();
+      }
+    }
+  });
+  const plates = prints(surface(256,622,ctx => {
+    ctx.fillStyle = '#b3ad99';
+    ctx.fillRect(0,0,256,256);
+    ctx.fillStyle = '#212623';
+    ctx.scale(1,2.45);
+    ctx.font = 'bold 54px monospace';
+    ctx.fillText('К 417 РТ',9,73,238);
+  }));
+  const bodywork = new THREE.MeshPhongMaterial({map:patina,vertexColors:true,
+    side:THREE.DoubleSide,shininess:12,specular:0x171717});
+  function sedan(u,v,paint,burnt=false) {
+    const x = p.x(u), z = p.z(v), random = sequence(u);
+    k.blocker(x,.55,z,1.8,1.1,4.2);
+    k.blocker(x,1.35,z+.2,1.7,.7,2);
+    const vertices = [], colors = [], uv = [], index = [];
+    function panel(a,b,c,d,color,glass=false) {
+      const i = vertices.length/3, tint = new THREE.Color(color), start = random();
+      vertices.push(...a,...b,...c,...d);
+      for (let j=0;j<4;j++) colors.push(tint.r,tint.g,tint.b);
+      const row = glass ? .5 : 0;
+      uv.push(start,row+.01,start+1,row+.01,start+1,row+.49,start,row+.49);
+      index.push(i,i+1,i+2,i,i+2,i+3);
+    }
+    function ring(y,w,front,rear,cut) {
+      return [[-w+cut,y,front],[w-cut,y,front],[w,y,front+cut],[w,y,rear-cut],
+        [w-cut,y,rear],[-w+cut,y,rear],[-w,y,rear-cut],[-w,y,front+cut]];
+    }
+    function shell(top,base,color,glass) {
+      for (let i=0;i<8;i++) {
+        const j = (i+1)%8;
+        panel(top[i],top[j],base[j],base[i],i%2 ? color : glass ?? color,glass && !(i%2));
+      }
+    }
+    const waist = ring(1.02,.87,-2.06,2.05,.15);
+    const belt = ring(.87,.91,-2.1,2.1,.14);
+    const sill = ring(.33,.84,-2,2,.16);
+    const windows = ring(1.06,.85,-.86,1.28,.075);
+    const crown = ring(1.63,.716,-.44,.97,.09);
+    const roofline = ring(1.69,.66,-.39,.93,.08);
+    if (burnt) {
+      crown[0][1] -= .13;
+      roofline[0][1] -= .13;
+      waist[1][1] -= .16;
+    }
+    shell(belt,sill,paint);
+    shell(waist,belt,paint);
+    shell(windows,waist,paint);
+    shell(crown,windows,paint,burnt ? 0x222321 : 0x3a4a53);
+    shell(roofline,crown,paint);
+    panel(roofline[0],roofline[1],roofline[4],roofline[5],paint);
+    panel(roofline[1],roofline[2],roofline[3],roofline[4],paint);
+    panel(roofline[5],roofline[6],roofline[7],roofline[0],paint);
+    if (u===592) plates.place(x,.81,z+2.131,0,.49,.16);
+    for (const side of [-1,1]) {
+      const a = side*.852, b = side*.72;
+      panel([b,1.63,.13],[b,1.63,.23],[a,1.06,.25],[a,1.06,.14],0x171918);
+      for (const dz of [-.77,.19,1.18])
+        panel([side*.877,1.02,dz],[side*.877,1.02,dz+.015],
+          [side*.916,.87,dz+.015],[side*.916,.87,dz],0x161712);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
+    g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+    g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+    g.setIndex(index);
+    g.computeVertexNormals();
+    const body = new THREE.Mesh(g,bodywork);
+    body.position.set(x,0,z);
+    body.castShadow = body.receiveShadow = true;
+    scene.add(body);
+    const trim = burnt ? 0x37332b : 0x676964;
+    k.trim(scene,add => {
+      const part = (a,b,c,w,h,d,t) => add(x+a,b,z+c,w,h,d,t);
+      part(0,.32,0,1.55,.28,3.63,0x191919);
+      for (const side of [-1,1]) {
+        part(0,.49,side*2.06,1.69,.16,.19,0x242525);
+        part(0,.53,side*2.16,1.64,.035,.025,trim);
+        part(side*.598,.8,2.096,.31,.17,.056,burnt ? 0x351f17 : 0x762619);
+        part(side*.602,.815,-2.096,.3,.17,.064,burnt ? 0x302b23 : 0xb5ae93);
+        part(side*.894,1.125,-.59,.19,.09,.12,0x282928);
+        part(side*.893,.66,0,.019,.045,3.98,0x252421);
+        for (const dz of [.03,.93]) part(side*.913,.9,dz,.024,.035,.17,trim);
+      }
+      part(0,.81,2.102,.49,.16,.05,0xb2a791);
+      part(0,.81,-2.1,.86,.2,.058,0x141617);
+      for (let i=0;i<4;i++) part(0,.74+i*.045,-2.135,.82,.014,.02,trim);
+    });
+    const wheels = new THREE.InstancedMesh(new THREE.CylinderGeometry(1,1,1,24),k.mat(0xffffff),16);
+    const pose = new THREE.Object3D();
+    pose.rotation.z = Math.PI/2;
+    let i = 0;
+    for (const s of [-1,1]) for (const dz of [-1.3,1.3]) {
+      for (const [r,offset,t] of [[.435,.846,0x0d1011],[.37,.89,0x1b1b1a],[.213,.918,trim],[.126,.932,0x292724]]) {
+        pose.position.set(x+s*offset,r>.4 ? .435 : .365,z+dz);
+        pose.scale.set(r,.15,r);
+        pose.updateMatrix();
+        wheels.setMatrixAt(i,pose.matrix);
+        wheels.setColorAt(i++,new THREE.Color(t));
+      }
+    }
+    wheels.castShadow = wheels.receiveShadow = true;
+    scene.add(wheels);
+  }
+  sedan(405,338,0xb7b4a8); sedan(592,196,0x667988);
+  sedan(566,330,0x865e45); sedan(585,255,0x524944,true);
+  plates.finish();
   const drums = (u, v) => { for (const a of [-.42, .42]) for (const b of [-.42, .42]) k.barrel(p.x(u) + a, p.z(v) + b, a * b > 0 ? 0x4e6572 : 0x8a4a35); };
   drums(304, 168); drums(289, 335); drums(311, 262); drums(372, 262); drums(330, 262); drums(536, 335); drums(484, 420);
 
