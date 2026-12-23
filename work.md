@@ -4,13 +4,6 @@ Scope rules I'm using: single-file or tight edits to existing modules, testable 
 opening index.html or running checks/*.cjs, no new toolchains or assets beyond what's
 in the repo. Easiest first:
 
-43. Attachment unlock progress chip. Locked rows in the attachment picker show a bare
-    "LVL n" lock chip with no sense of distance — a weapon one level short reads the
-    same as one five levels out. Give each locked chip its per-weapon XP progress toward
-    that unlock level (a slim fill bar or an x/y count from Profile.weaponSpecificXp),
-    only on rows that are actually locked; verify in Playwright that a locked row's
-    progress matches the profile state, unlocked rows stay clean, and the chip updates
-    after weapon XP is applied.
 44. Crosshair enemy-count tell. The crosshair shows nothing about how many enemies
     are actually in your face — a flanker sneaking up reads the same as an empty
     room until they shoot. When two or more enemies are inside ~25 m with line of
@@ -75,6 +68,14 @@ in the repo. Easiest first:
     reduced motion; verify in Playwright that dying with _streakKills > 0 fires
     exactly one cue per death, a streakless death stays quiet, and banked rewards
     are untouched.
+52. Scavenger corpse tell. The Scavenger perk (#6, js/main.js updateScavenger) tops
+    both guns' reserves off any unlooted corpse within ~1.2 m, but nothing marks
+    those corpses beforehand — a flank crossing one reads exactly like empty ground,
+    and an already-looted body (_looted) looks identical to one still full. While the
+    perk is active, draw every unlooted corpse as a small amber dot on the minimap
+    (the dead-bot branch of main.js drawMinimap), skipping looted ones; verify in
+    Playwright that a corpse near the player raises dots only while scavenger is
+    equipped, looting it removes its dot, and removing the perk clears them all.
 
 Notes on my odds: items 3, 4, 7 are solid fits for me — mostly reading code,
 small targeted edits, verifiable in place. Items 2, 6, 8, 9 need more taste but are doable.

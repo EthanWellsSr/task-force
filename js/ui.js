@@ -721,7 +721,7 @@ const UI = {
 
   // Shared row for every pickable item. Locked rows stay focusable so their
   // stats and requirements can still be read.
-  pickRow({ name, note = '', tag = '', selected, lock = '', kind = '', onPick, onPreview }) {
+  pickRow({ name, note = '', tag = '', selected, lock = '', lockFrac = null, kind = '', onPick, onPreview }) {
     const row = document.createElement('button');
     row.type = 'button';
     row.className = 'pick ' + kind + (selected ? ' selected' : '') + (lock ? ' locked' : '');
@@ -740,6 +740,18 @@ const UI = {
     const end = document.createElement('span');
     end.className = lock ? 'pick-lock' : 'pick-tag';
     end.textContent = lock || (selected ? 'EQUIPPED' : tag);
+    // #43: a locked chip can also carry distance — a slim fill beside the level
+    // showing how far this weapon's own XP has traveled toward that unlock.
+    // Static info, so reduced motion keeps it like everything else here.
+    if (lock && lockFrac !== null) {
+      end.classList.add('has-bar');
+      const bar = document.createElement('span');
+      bar.className = 'pick-lockbar';
+      const fill = document.createElement('i');
+      fill.style.width = (Math.max(0, Math.min(1, lockFrac)) * 100).toFixed(1) + '%';
+      bar.append(fill);
+      end.append(bar);
+    }
     row.append(text, end);
     if (!lock) row.onclick = () => { AudioSys.uiClick(); onPick(); };
     if (onPreview) row.onmouseenter = row.onfocus = onPreview;
@@ -755,6 +767,18 @@ const UI = {
     rank.textContent = note;
     head.append(label, rank);
     return head;
+  },
+
+  // #43: distance-to-unlock fill for a locked attachment row — where this
+  // weapon's own XP sits between its current level's threshold and the unlock
+  // level's. Locked callers guarantee target > current below the cap, so the
+  // span is never zero or inverted; clamped anyway against hand-edited saves.
+  attachLockProgressFrac(weaponKey, unlockLevel) {
+    const total = Profile.weaponSpecificXpOf(weaponKey);
+    const from = Profile.xpThreshold(Profile.levelFromTotalXp(total));
+    const to = Profile.xpThreshold(unlockLevel);
+    if (to <= from) return 1;
+    return Math.max(0, Math.min(1, (total - from) / (to - from)));
   },
 
   buildClassEditor() {
@@ -827,9 +851,13 @@ const UI = {
         for (const a of opts) {
           const on = picked.includes(a.id);
           const next = on ? without(cat) : [...without(cat), a.id];
+          // #43: locked rows measure the gap — how far this weapon's own XP has
+          // traveled toward that unlock level rides in the chip as a slim fill.
+          const lockFrac = isAttachmentUnlocked(a, c[slot]) ? null : this.attachLockProgressFrac(c[slot], unlockLevelOf(a));
           wrap.append(this.pickRow({
             name: a.name, note: attachmentDesc(a), selected: on,
-            lock: isAttachmentUnlocked(a, c[slot]) ? '' : 'LVL ' + unlockLevelOf(a),
+            lock: lockFrac === null ? '' : 'LVL ' + unlockLevelOf(a),
+            lockFrac,
             onPick: () => equip(next),
             onPreview: () => this.renderWeaponStats(c[slot], on ? picked : next),
           }));

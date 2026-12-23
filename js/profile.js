@@ -229,6 +229,13 @@ const Profile = {
     return this.levelFromTotalXp(p.weaponSpecificXp && p.weaponSpecificXp[key] ? p.weaponSpecificXp[key] : 0);
   },
 
+  // Raw per-weapon XP total behind weaponSpecificLevel(key). #43's lock chips
+  // read this directly to measure distance toward an attachment unlock level.
+  weaponSpecificXpOf(key) {
+    const p = this.load();
+    return (p.weaponSpecificXp && p.weaponSpecificXp[key]) || 0;
+  },
+
   addMaxWeaponXp(profile) {
     const p = profile || this.load();
     if (!p.weaponXp) p.weaponXp = this.defaultWeaponXp();
