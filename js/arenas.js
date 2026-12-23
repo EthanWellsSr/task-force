@@ -1156,7 +1156,13 @@ function buildBreachworks(scene, colliders) {
   k.box(4, 5, -52, 30, 10, 14, 0x66707c, nsf);
 
   // ---- partitions, straight from the plan
-  const H = 2.7, wall = (a, b, c, d, gaps, h = H) => p.wall(a, b, c, d, h, PLY, { gaps, t: .14 });
+  const H = 2.7, partitions = [];
+  function wall(a,b,c,d,gaps,h=H) {
+    const start = scene.children.length;
+    p.wall(a,b,c,d,h,PLY,{gaps,t:.14});
+    for (const mesh of scene.children.slice(start))
+      if (mesh.material === k.mat(PLY)) partitions.push(mesh);
+  }
   wall(337, 94, 391, 94); wall(488, 94, 544, 94);
   wall(337, 146, 367, 146); wall(380, 146, 416, 146);
   wall(461, 140, 504, 140); wall(518, 122, 518, 157); wall(518, 135, 544, 135);
@@ -1174,6 +1180,82 @@ function buildBreachworks(scene, colliders) {
   wall(398, 352, 398, 380, [], 1.15);
   wall(429, 350, 437, 350); wall(483, 350, 497, 350);
   wall(497, 386, 544, 386);
+
+  // Work from the cut pieces, not the full wall span. Stop each repair
+  // inside the framing battens and never bridge a sill or doorway.
+  function eachSheet(draw) {
+    const random = scatterSeed(475);
+    for (const mesh of partitions) {
+      const {width,height,depth} = mesh.geometry.parameters;
+      const {x,y,z} = mesh.position;
+      const horizontal = width>depth, span = Math.max(width,depth);
+      const count = Math.ceil(span/1.6), pitch = (span-.1)/count;
+      if (height<.58 || pitch<.51) continue;
+      for (let i=0;i<count;i++) {
+        const mid = (i+.5-count/2)*pitch;
+        const at = (u,v,out) => horizontal ? [x+mid+u,v,z+out] : [x+out,v,z+mid+u];
+        const across = w => horizontal ? [w,0,0] : [0,0,w];
+        const available = pitch-.13;
+        const damage = Math.min(available,.54+random()*.67);
+        const centre = (random()-.5)*(available-damage);
+        const h = Math.min(damage*.85,height-.31);
+        const level = Math.min(y+height/2-.14-h/2,Math.max(y-height/2+.2+h/2,.71+random()*1.19));
+        draw({at,across,available,centre,level,damage,h});
+      }
+    }
+  }
+
+  // A dark bore, fractured veneer and pale exit splinters. Both sides
+  // of a sheet share hit locations but the exit face loses more wood.
+  function plyHit(ctx,random,x,y,r,exit) {
+    const scale = exit ? 1.8 : 1;
+    const wash = ctx.createRadialGradient(x,y,0,x,y,4*r*scale);
+    wash.addColorStop(0,'#371c0996');
+    wash.addColorStop(1,'#3d220e00');
+    ctx.fillStyle = wash;
+    ctx.fillRect(x-4*r*scale,y-4*r*scale,8*r*scale,8*r*scale);
+    for (let i=0;i<12;i++) {
+      ctx.fillStyle = i%2 ? '#eec17a' : '#72431d';
+      ctx.fillRect(x+(random()-.5)*r*3,y-r,random()*r*.7,(random()-.42)*r*8*scale);
+    }
+    ctx.beginPath();
+    for (let i=0;i<13;i++) {
+      const a = i*Math.PI*2/13, length = r*(.7+random()*.61);
+      ctx.lineTo(x+length*Math.cos(a),y+length*Math.sin(a)*scale);
+    }
+    ctx.fillStyle = '#211307';
+    ctx.fill();
+  }
+  if (typeof document !== 'undefined') {
+    const impacts = paintLayer(1536,1536,814,(ctx,random) => {
+      for (let tile=0;tile<18;tile++) {
+        const hits = [];
+        for (let i=0;i<7+tile%8;i++) {
+          const a = random()*Math.PI*2, r = random()*100;
+          hits.push([128+Math.cos(a)*r,128+Math.sin(a)*r*.78,2+random()*3.5]);
+        }
+        for (let side=0;side<2;side++) {
+          ctx.save();
+          ctx.translate(tile%6*256,(Math.floor(tile/6)+3*side)*256);
+          ctx.beginPath();
+          ctx.rect(1,1,254,254);
+          ctx.clip();
+          for (const hit of hits) plyHit(ctx,random,...hit,side);
+          ctx.restore();
+        }
+      }
+    });
+    const random = scatterSeed(132);
+    const scars = rangeFaces(impacts,face => eachSheet(({at,across,centre,level,damage,h}) => {
+      const tile = Math.floor(random()*18);
+      if (random()<.18) return;
+      for (const side of [-1,1])
+        face(...at(centre-damage/2,level-h/2,side*.073),across(damage),[0,h,0],
+          tile%6/6,Math.floor(tile/6)/6+(side>0 ? .5 : 0),1/6,1/6);
+    }));
+    scars.transparent = true;
+    scars.depthWrite = false;
+  }
 
   function deckBoards(ctx,random) {
     // Six metres of staggered stock. Replaced boards are lighter than
