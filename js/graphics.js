@@ -16,7 +16,7 @@ const Graphics = (() => {
     tsartaverns: [0x3075b3, 0xdceaf0, 0xfff6e5, 0.51],
     derrickdunes: [0x6688a8, 0xffcd96, 0xffdfb9, 0.55],
     freightlock: [0x365774, 0xb5c4cc, 0xdde9ef, 0.39],
-    deadlease: [0x58718b, 0xc3d0d6, 0xe7edf2, 0.4],
+    deadlease: [0x99a29f, 0xc3c6bb, 0xe0e0d6, 0.22],
     breachworks: [0x4a759e, 0xc6d9e3, 0xfff5df, 0.48],
     chinooksrest: [0x5183ab, 0xf5d6ab, 0xffebc9, 0.51],
   };

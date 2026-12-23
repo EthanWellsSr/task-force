@@ -3572,12 +3572,12 @@ function buildDeadLease(scene, colliders) {
   const k = new MapKit(scene, colliders);
   const p = new Blueprint(k, 430, 239.5, .215);
   const W = 40, D = 47.2, H = 3.3, TALL = 5.4;
-  const CONC = 0x8a8a84, OFFICE = 0x9aa4b0, INNER = 0xb8b4a8, BRICK = 0x8b6f5e,
+  const CONC = 0x8a8a84, OFFICE = 0xa19f92, INNER = 0xb8b4a8, BRICK = 0x8b6f5e,
         LOCKER = 0x5a6a72, CRATE = 0x6f5f3f, ASPHALT = 0x5b5e63, FLOOR = 0x8a857c,
         ROOF = 0x6d6a63, CEIL = 0xa8a59a, RUST = 0x7a5a48;
   const ns = { solid: false }, nsf = { solid: false, shadow: false };
-  scene.background = new THREE.Color(0xa8b0b8);
-  scene.fog = new THREE.Fog(0xa8b0b8, 65, 150);
+  scene.background = new THREE.Color(0xc3c6bb);
+  scene.fog = new THREE.Fog(0xc3c6bb, 60, 165);
   k.finish('concrete', FLOOR, CONC, 0x7c7468, 0x74716a, ROOF);
   k.finish('asphalt', ASPHALT); k.finish('stucco', OFFICE, INNER, CEIL, BRICK);
   k.finish('corrugated', RUST);
@@ -3648,20 +3648,32 @@ function buildDeadLease(scene, colliders) {
   p.mass(244.5, 428, 289, 478, 7.5, OFFICE); p.mass(493, 339, 549.5, 393, 6.5, BRICK);
 
   // ---- outer walls. Windows are vaultable; every plan opening is a door.
-  const T = .3, out = (a, b, c, d, gaps, h = H) => p.wall(a, b, c, d, h, OFFICE, { gaps, t: T });
+  // `room` names the side with plaster on it, the other keeps the block facing.
+  const T = .3, out = (a, b, c, d, gaps, h = H, room = 0) => {
+    const first = scene.children.length, alongX = Math.abs(c - a) >= Math.abs(d - b);
+    p.wall(a, b, c, d, h, OFFICE, { gaps, t: T });
+    if (!room) return;
+    for (const mesh of scene.children.slice(first)) {
+      if (mesh.material !== k.mat(OFFICE)) continue;
+      const { width, height, depth } = mesh.geometry.parameters, { x, y, z } = mesh.position;
+      const off = room * (T / 2 + .006);
+      if (alongX) k.box(x, y, z + off, width, height, .012, INNER, nsf);
+      else k.box(x + off, y, z, .012, height, depth, INNER, nsf);
+    }
+  };
   const win = (c, w = 2.4) => [c, w, .95, 2.5];
-  out(376, 22, 564, 22, [], TALL); out(376, 22, 376, 118, [[83.5, 2.3]], TALL);
-  out(564, 22, 564, 118, [], TALL); out(564, 118, 564, 148, []);
-  out(309, 57, 376, 57, [win(330), win(343)]);
-  out(309, 57, 309, 207, [win(106), win(137), win(168)]);
-  out(303, 207, 309, 207, []); out(303, 207, 303, 257, [win(232)]);
-  out(303, 257, 349, 257, [win(326)]); out(349, 257, 349, 311, [win(284)]);
-  out(349, 311, 434, 311, [[357.5, 3.2, 0, 2.7], win(387)]);
-  out(491.5, 311, 570, 311, []); out(570, 266, 570, 311, []);
-  out(564, 148, 579, 148, []); out(579, 148, 579, 177, []);
-  out(549.5, 177, 579, 177, [[560, 1.7]]);
+  out(376, 22, 564, 22, [], TALL, 1); out(376, 22, 376, 118, [[83.5, 2.3]], TALL, 1);
+  out(564, 22, 564, 118, [], TALL, -1); out(564, 118, 564, 148, [], H, -1);
+  out(309, 57, 376, 57, [win(330), win(343)], H, 1);
+  out(309, 57, 309, 207, [win(106), win(137), win(168)], H, 1);
+  out(303, 207, 309, 207, [], H, 1); out(303, 207, 303, 257, [win(232)], H, 1);
+  out(303, 257, 349, 257, [win(326)], H, -1); out(349, 257, 349, 311, [win(284)], H, 1);
+  out(349, 311, 434, 311, [[357.5, 3.2, 0, 2.7], win(387)], H, -1);
+  out(491.5, 311, 570, 311, [], H, -1); out(570, 266, 570, 311, []);
+  out(564, 148, 579, 148, [], H, 1); out(579, 148, 579, 177, [], H, -1);
+  out(549.5, 177, 579, 177, [[560, 1.7]], H, -1);
   p.block(550, 230, 559.5, 311, H, OFFICE); p.block(559.5, 266, 569.5, 311, H, OFFICE);
-  out(549.5, 177, 549.5, 230, [win(205)]);
+  out(549.5, 177, 549.5, 230, [win(205)], H, -1);
 
   // Fragments still caught in the window channels. Leave the central
   // span clear and use the actual window bounds for both orientations.
@@ -3749,51 +3761,63 @@ function buildDeadLease(scene, colliders) {
     return texture;
   }
   // The wall UVs are world-aligned, including lintels and short returns.
-  // Precast outer shell. Rain washes down from the roof flashing and
-  // lifts the paint along the lower courses. UV height increases upward.
-  const facade = k.mat(OFFICE);
-  const grain = surfaceGrain.image;
-  facade.map = surface(grain.width,517,(ctx,random) => {
-    const skin = ctx.createImageData(grain.width,grain.height);
-    skin.data.set(grain.data);
-    ctx.putImageData(skin,0,0);
-    ctx.scale(grain.width/600,grain.height/600);
-    ctx.fillStyle = '#665d49ad';
-    ctx.fillRect(0,0,600,71);
-    ctx.fillStyle = '#342d279b';
-    ctx.fillRect(0,0,600,13);
-    for (let x=0;x<600;x+=300) {
-      ctx.fillStyle = '#342f2a85';
-      ctx.fillRect(x,0,2,600);
-      ctx.fillStyle = '#fffee898';
-      ctx.fillRect(x+2,0,1,600);
-    }
-    for (const y of [330,540]) {
-      const runoff = ctx.createLinearGradient(0,y,0,y-70);
-      runoff.addColorStop(0,'#3e372da1');
-      runoff.addColorStop(1,'#584d3800');
-      ctx.fillStyle = runoff;
-      ctx.fillRect(0,y-70,600,70);
-      for (let i=0;i<100;i++) {
-        const x = random()*600, length = 8+random()**3*130;
-        ctx.fillStyle = '#503d2918';
-        for (let j=0;j<6;j++) ctx.fillRect(x+random()*11,y,random()*4,-random()*length);
+  // Painted block to window-head height under cast concrete panels. Damp
+  // climbs from the ground and rust weeps down from the roof flashing.
+  k.mat(OFFICE).map = surface(1024,517,(ctx,random) => {
+    const m = 1024/6, head = 14*32;
+    ctx.fillStyle = '#d9d5cb';
+    ctx.fillRect(0,0,1024,1024);
+    for (let row=0;row<14;row++) for (let i=-1;i<16;i++) {
+      const x = i*64+(row%2)*32, y = row*32;
+      const v = 188+random()*44, bare = random()<.1+.32*Math.max(0,1-row/4);
+      ctx.fillStyle = '#77715f';
+      ctx.fillRect(x,y,64,32);
+      ctx.fillStyle = bare ? `rgb(${v*.78},${v*.72},${v*.63})` : `rgb(${v+14},${v+11},${v-2})`;
+      ctx.fillRect(x+2,y+2,61,29);
+      ctx.fillStyle = '#fffdf03a';
+      ctx.fillRect(x+2,y+28,61,3);
+      if (!bare && random()<.42) {
+        ctx.fillStyle = `rgb(${v*.76},${v*.71},${v*.62})`;
+        for (let j=0;j<14;j++) ctx.fillRect(x+2+random()*48,y+2+random()*22,2+random()*13,2+random()*7);
       }
     }
-    for (let i=0;i<65;i++) {
-      const x = random()*600, y = random()**2*87;
-      for (let j=0;j<50;j++) {
-        ctx.fillStyle = j%3 ? '#322f2b59' : '#d3c6ae7a';
-        ctx.fillRect(x+random()*30,y+random()*12,random()*6,random()*4);
-      }
+    // Cast panels with open joints and a drip edge over the blockwork.
+    for (let x=0;x<1024;x+=512) {
+      ctx.fillStyle = '#4a463b';
+      ctx.fillRect(x,head,4,1024-head);
     }
-    for (let i=0;i<4;i++) {
-      let x = random()*600, y = random()*240+75;
+    for (const y of [head,head+11,900]) { ctx.fillStyle = '#5a5547'; ctx.fillRect(0,y,1024,4); }
+    ctx.fillStyle = '#efeadd';
+    ctx.fillRect(0,head+4,1024,7);
+    for (let i=0;i<9000;i++) {
+      ctx.fillStyle = i%3 ? '#5a54442e' : '#fffaeb40';
+      ctx.fillRect(random()*1024,head+random()*(1024-head),1+random()*4,1+random()*3);
+    }
+    // Soot and rust runs. Canvas y grows upward on the wall.
+    for (const [y,n,reach] of [[3.3*m,70,1.3*m],[5.4*m,60,2*m],[head,46,1.1*m]]) for (let i=0;i<n;i++) {
+      const x = random()*1024, w = 3+random()*24, h = reach*(.2+random()**2);
+      const run = ctx.createLinearGradient(0,y,0,y-h), rust = random()<.24;
+      run.addColorStop(0,rust ? '#6e3f1fa0' : '#2f2c2378');
+      run.addColorStop(1,rust ? '#6e3f1f00' : '#2f2c2300');
+      ctx.fillStyle = run;
+      ctx.fillRect(x,y-h,w,h);
+      ctx.fillRect(x+w*.3,y-h*1.2,w*.25,h*1.2);
+    }
+    const damp = ctx.createLinearGradient(0,0,0,m*.95);
+    damp.addColorStop(0,'#2b2a1ed0'); damp.addColorStop(.3,'#3b3a2a8a'); damp.addColorStop(1,'#46442f00');
+    ctx.fillStyle = damp;
+    ctx.fillRect(0,0,1024,m);
+    for (let i=0;i<380;i++) {
+      ctx.fillStyle = ['#3d44264a','#2b2a1e45','#55542f45'][i%3];
       ctx.beginPath();
-      ctx.moveTo(x,y);
-      for (let j=0;j<16;j++) ctx.lineTo(x+=random()*10-6,y+=random()*5);
-      ctx.strokeStyle = '#342d276b';
-      ctx.stroke();
+      ctx.arc(random()*1024,random()**2*m*.9,3+random()*20,0,7);
+      ctx.fill();
+    }
+    for (let i=0;i<9;i++) {
+      let x = random()*1024, y = m*(.4+random()*4.6);
+      ctx.beginPath(); ctx.moveTo(x,y);
+      for (let j=0;j<26;j++) ctx.lineTo(x += random()*16-8,y += random()*11-1);
+      ctx.strokeStyle = '#2d2a20b0'; ctx.lineWidth = 1.6; ctx.stroke();
     }
   });
 
@@ -4973,8 +4997,8 @@ function buildDeadLease(scene, colliders) {
       at(535.7, 178, 0, '03', 'RECORDS'), at(535.7, 191.8, S, '04', 'ARCHIVE'), at(513.6, 283.5, -E, '05', 'STORAGE'),
       at(532, 118.8, 0, '06', 'PLANT')],
     clock: at(397.4, 225, -E),
-    sun: { color: 0xcad4da, intensity: .83, pos: [25, 38, 18] },
-    hemi: { sky: 0xa2b1bf, ground: 0x5a6061, intensity: .95 },
+    sun: { color: 0xf8f1df, intensity: 1.14, pos: [25, 38, 18] },
+    hemi: { sky: 0xb9bdb2, ground: 0x5f5a49, intensity: .82 },
     windows: k.windows,
   };
 }
