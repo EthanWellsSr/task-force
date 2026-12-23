@@ -726,6 +726,79 @@ function buildBreachworks(scene, colliders) {
   wall(429, 350, 437, 350); wall(483, 350, 497, 350);
   wall(497, 386, 544, 386);
 
+  // The walking surfaces use a separate grain direction from the uprights.
+  // Batch the faces without changing the solid deck or the vault heights.
+  function timberFaces(texture, draw) {
+    const pos = [], uv = [], indices = [];
+    draw((x,y,z,across,along,u,v,du,dv) => {
+      const base = pos.length/3;
+      for (const [a,b] of [[0,0],[1,0],[1,1],[0,1]]) {
+        for (let i=0;i<3;i++) pos.push([x,y,z][i]+across[i]*a+along[i]*b);
+        uv.push(u+a*du,v+b*dv);
+      }
+      indices.push(base,base+1,base+2,base,base+2,base+3);
+    });
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+    geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+    geometry.setIndex(indices);
+    geometry.computeVertexNormals();
+    const material = new THREE.MeshLambertMaterial({map:texture,side:THREE.DoubleSide,
+      polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2});
+    const mesh = new THREE.Mesh(geometry,material);
+    mesh.receiveShadow = true;
+    scene.add(mesh);
+  }
+
+  function deckBoards(ctx,random) {
+    // Six metres of staggered stock. Replaced boards are lighter than
+    // the surrounding wood. Twin rows of rusty nails follow the joists.
+    for (let row=0;row<24;row++) {
+      ctx.save();
+      ctx.translate(0,row*40);
+      const joint = 120*(1+Math.floor(random()*7));
+      ctx.fillStyle = ['#936f49','#98744d','#886744','#826143','#a37f57'][row%5];
+      ctx.fillRect(0,0,960,40);
+      ctx.fillStyle = row%7 ? '#35251723' : '#e4c58d62';
+      ctx.fillRect(joint,0,960-joint,40);
+      for (let n=0;n<410;n++) {
+        ctx.fillStyle = n%3 ? '#361d0b20' : '#f8dfae3d';
+        ctx.fillRect(random()*960,random()*40,random()**3*138+2,.5+random());
+      }
+      for (let n=0;n<6;n++) {
+        const u = random()*960, v = random()*40;
+        ctx.strokeStyle = '#42251178';
+        ctx.beginPath();
+        ctx.ellipse(u,v,6+random()*9,2+random()*2,0,0,Math.PI*2);
+        ctx.stroke();
+        ctx.fillStyle = '#41241183';
+        ctx.fillRect(u-5,v-1,10,2);
+      }
+      ctx.fillStyle = '#372616';
+      ctx.fillRect(0,0,960,2);
+      ctx.fillRect(joint,0,2,40);
+      ctx.fillStyle = '#c99d68';
+      ctx.fillRect(0,2,960,1);
+      for (let u=9;u<960;u+=120) for (const v of [8,32]) {
+        ctx.fillStyle = '#4528116a';
+        ctx.fillRect(u-3,v-3,6,6);
+        ctx.fillStyle = '#292624';
+        ctx.fillRect(u-1.5,v-1.5,3,3);
+        ctx.fillStyle = '#a89979';
+        ctx.fillRect(u-1,v-1,2,1);
+      }
+      ctx.restore();
+    }
+    for (let i=0;i<920;i++) {
+      ctx.save();
+      ctx.translate(random()*960,random()*960);
+      ctx.rotate(random()*Math.PI);
+      ctx.fillStyle = i%3 ? '#25190f36' : '#f3d5a246';
+      ctx.fillRect(0,0,random()*49,1+random()*3);
+      ctx.restore();
+    }
+  }
+
   // ---- raised huts: solid deck at 2 m, stair in the notch, chest-high
   // screens with a firing port looking down the floor.
   for (const s of [1, -1]) {
@@ -809,6 +882,23 @@ function buildBreachworks(scene, colliders) {
         add(tx + sx * (.2 + .32 * i), 4.64, tz + td + 1.15, .15, .23, .025, 0xe2ad43);
     }
   });
+  if (typeof document !== 'undefined') {
+    const planks = paintLayer(960,960,414,deckBoards);
+    planks.wrapS = planks.wrapT = THREE.RepeatWrapping;
+    timberFaces(planks, face => {
+      const deck = (x,y,z,w,d) => face(x,y,z+d,[w,0,0],[0,0,-d],x/6,-(z+d)/6,w/6,d/6);
+      // Leave both stair notches clear, including the upper switchback.
+      for (const sign of [1,-1]) {
+        const x = p.x(sign>0 ? 416 : 438), z = p.z(sign>0 ? 110 : 350);
+        deck(x+(sign>0 ? 2.4 : 0),2,z,4.8,5.76);
+        deck(x+(sign>0 ? 0 : 4.8),2,z+(sign>0 ? 2.88 : 0),2.4,2.88);
+      }
+      deck(tx-tw,2.4,tz-td,tw*2,1.4);
+      deck(tx-tw,4.8,tz-td,1.8,td*2);
+      deck(tx-tw,4.8,tz+td,tw*2,1.1);
+    });
+  }
+
   // Thin paint follows the slab. Transparent chips reveal the actual
   // concrete, including its expansion joints and accumulated dirt.
   if (typeof document !== 'undefined') {
