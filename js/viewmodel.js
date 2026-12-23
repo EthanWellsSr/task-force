@@ -32,7 +32,7 @@ const VM_OPTIC = {
   scar: { y: 0.063, z: -0.14 },
   ak47: { y: 0.069, z: -0.24 },
   acr: { y: 0.059, z: -0.20 },
-  tar21: { y: 0.048, z: -0.1 },
+  tar21: { y: 0.058, z: -0.1 },
   famas: { y: 0.066, z: -0.13 },
   fal: { y: 0.04, z: -0.12 },
   mp5k: { y: 0.043, z: -0.1 },
@@ -64,7 +64,7 @@ const VM_GRIP = {
   scar: { y: -0.028, z: -0.44 },
   ak47: { y: -0.043, z: -0.52 },
   acr: { y: -0.044, z: -0.47 },
-  tar21: { y: -0.066, z: -0.5 },
+  tar21: { y: -0.04, z: -0.47 },
   famas: { y: -0.045, z: -0.36 },
   fal: { y: -0.042, z: -0.46 },
   mp5k: { y: -0.055, z: -0.23 },
@@ -96,7 +96,7 @@ const VM_HANDS = {
   scar: { trig: [-0.088, -0.02] },
   ak47: { trig: [-0.09, -0.035] },
   acr: { trig: [-0.09, -0.04] },
-  tar21: { trig: [-0.088, -0.24] },
+  tar21: { trig: [-0.088, -0.23] },
   famas: { trig: [-0.092, -0.2] },
   fal: { trig: [-0.086, -0.04] },
   mp5k: { trig: [-0.072, -0.02], sup: [-0.115, -0.23, 'grip'] },
@@ -1109,16 +1109,70 @@ const VM_RECIPES = {
     p(0.012, 0.034, 0.060, poly, 0.031, -0.036, -0.45, true);
     return 0.81;
   },
-  tar21({ p, s, m, dark }) {
-    const olive = 0x565e49;
-    p(0.06, 0.095, 0.62, olive, 0, 0, -0.19);        // one-piece bullpup body
-    p(0.055, 0.075, 0.14, olive, 0, -0.028, -0.53);  // sloped fore-end
-    p(0.026, 0.026, 0.16, dark, 0, 0.01, -0.62);     // barrel
-    m(0.038, 0.12, 0.08, dark, 0, -0.1, 0.04);       // mag BEHIND the grip
-    p(0.03, 0.062, 0.04, dark, 0, -0.072, -0.24);    // grip well forward
-    s(0.014, 0.04, 0.02, dark, 0, 0.062, -0.44);
-    s(0.018, 0.032, 0.02, dark, 0, 0.058, 0);
-    return 0.7;
+  // TAR-21: one-piece molded polymer bullpup. The shell steps up from the
+  // slim muzzle nose to the tall receiver so the flat top carries the rail
+  // the whole length; the folded blade/aperture BUIS sit at its ends. Left
+  // of the nose, the big non-reciprocating charging lever juts up at 10
+  // o'clock; behind the magwell sits the ambi bolt paddle and below it the
+  // release hook, with the safety levers above the trigger. Short exposed
+  // barrel out to a birdcage flash hider; STANAG mag right behind the grip.
+  tar21({ p, s, m, shell, ring, cyl, dark, mid, black }) {
+    shell(dark,[
+      [-.565,.036,.048,-.014],   // muzzle end: slim and low
+      [-.520,.048,.062,-.008],   // gas-boss step
+      [-.440,.054,.074,-.004],   // handguard rising to the receiver
+      [-.360,.058,.084,.000],    // forward receiver (bolt housing)
+      [-.150,.060,.086,.002],    // deep section over the magwell
+      [+.040,.058,.084,.000],    // buttstock front
+      [+.105,.050,.076,-.004],   // shoulder tapering to the heel
+      [+.138,.032,.052,-.012]]); // angled rear face
+    p(.030,.044,.010,black,0,-.012,.136).rotation.x = .25; // rubber heel pad on the rear face
+    // Sight spine bridging the low handguard up to the rail line forward of
+    // the receiver, with its sling stud loop under the nose.
+    p(.034,.030,.190,dark,0,.038,-.462);
+    p(.014,.018,.026,black,0,-.046,-.495);
+    // Full-length flat-top rail with slot teeth across the receiver and butt.
+    p(.040,.012,.47,dark,0,.052,-.130);
+    for (let i = 0; i < 24; i++) p(.044,.006,.012,mid,0,.061,-.02-i*.019);
+    // Folded BUIS: rear aperture ring between its protective cheeks on the
+    // butt, hooded front blade in leaning ears on the spine. Irons go through
+    // `s` so an optic hides them.
+    s(.032,.012,.036,black,0,.049,.050,true);
+    for (const side of [-1, 1]) s(.007,.032,.012,black,side*.020,.072,.050,true);
+    ring(.017,.012,black,0,.078,.050);
+    s(.028,.014,.034,black,0,.060,-.500,true);
+    for (const side of [-1, 1]) s(.006,.032,.014,dark,side*.012,.079,-.500).rotation.z = side*-.12;
+    s(.004,.030,.007,black,0,.070,-.500);
+    // Charging lever: stubby root block on the left face at 10 o'clock with
+    // the angled arm and cylindrical knob out at its end. Non-reciprocating,
+    // so it never slides on its own.
+    p(.018,.040,.052,dark,-.032,.014,-.460);
+    p(.014,.075,.024,mid,-.056,.052,-.460).rotation.z = .9;
+    p(.020,.028,.030,mid,-.085,.075,-.460);
+    // Ambidextrous bolt-release paddle across the rear of the magwell, then
+    // the safety levers on both faces above the trigger guard line.
+    p(.050,.010,.030,mid,0,-.026,.095);
+    for (const side of [-1, 1]) p(.014,.010,.036,mid,side*.033,-.014,-.200);
+    // Mag-release hook hanging below the well behind the magazine.
+    p(.026,.014,.048,black,0,-.050,.035);
+    // Right-face ejection-port cover panel just ahead of the magwell.
+    p(.005,.034,.080,dark,.0295,-.006,-.080);
+    // Grip raked back under the receiver, with the cutlass-style guard bow.
+    p(.032,.056,.048,dark,0,-.062,-.235).rotation.x = -.15;
+    p(.044,.010,.110,black,0,-.050,-.235);
+    // Short exposed barrel out of the nose to the birdcage flash hider: dark
+    // body with top and flank slot lines at the muzzle face, flush crown.
+    cyl(.012,.08,mid,0,.006,-.570);
+    cyl(.019,.050,dark,0,.006,-.645);
+    p(.006,.008,.036,black,0,.022,-.643);
+    for (const side of [-1, 1]) p(.008,.006,.036,black,side*.017,.006,-.643);
+    // STANAG: aluminum-style body in the well with side rib bands following
+    // the reload, black floorplate lip overhanging at the bottom.
+    m(.038,.128,.086,mid,0,-.100,-.040);
+    for (const side of [-1, 1]) for (const z of [-.075,-.040,-.005])
+      m(.004,.098,.009,dark,side*.018,-.106,z);
+    m(.042,.012,.092,black,0,-.170,-.042);
+    return .68;
   },
   famas({ p, s, m, dark, mid }) {
     p(0.055, 0.08, 0.56, dark, 0, -0.005, -0.15);    // bullpup body
