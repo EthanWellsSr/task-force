@@ -3573,7 +3573,7 @@ function buildDeadLease(scene, colliders) {
   const p = new Blueprint(k, 430, 239.5, .215);
   const W = 40, D = 47.2, H = 3.3, TALL = 5.4;
   const CONC = 0x8a8a84, OFFICE = 0xa19f92, INNER = 0xb8b4a8, BRICK = 0x8b6f5e,
-        LOCKER = 0x5a6a72, CRATE = 0x6f5f3f, ASPHALT = 0x5b5e63, FLOOR = 0x8a857c,
+        LOCKER = 0x5a6a72, CRATE = 0x6f5f3f, ASPHALT = 0x5c5a50, FLOOR = 0x8a857c,
         ROOF = 0x6d6a63, CEIL = 0xa8a59a, RUST = 0x7a5a48;
   const ns = { solid: false }, nsf = { solid: false, shadow: false };
   scene.background = new THREE.Color(0xc3c6bb);
@@ -3633,12 +3633,10 @@ function buildDeadLease(scene, colliders) {
   floor(309, 57, 376, 257, 0x7c7468).material = carpet;
   floor(349, 257, 376, 311, 0x7c7468).material = carpet;
   floor(309, 257, 349, 311, CONC);
-  floor(282, 125, 303, 329, ASPHALT);
   floor(303, 125, 309, 207, CONC);
   floor(303, 257, 309, 329, CONC);
   floor(303, 207, 309, 257, 0x7c7468).material = carpet;
   floor(564, 147, 579, 177, 0x7c7468).material = vinyl;
-  floor(290, 330, 492, 456, 0x74716a);
 
   // ---- outline of the grounds
   p.fence([[309, 124.5], [246, 124.5], [246, 428]], 2.6, CONC);
@@ -4672,9 +4670,6 @@ function buildDeadLease(scene, colliders) {
     stripe.place(x,.009,20,0,.115,5.8,true);
   }
   for (const z of [-11.9,22.9]) stripe.place(33.2,.009,z,Math.PI/2,.12,12.8,true);
-  for (const x of [-10.65,-6.45,-2.7,1.33,6.03,10.02]) {
-    for (const z of [29.55,37.85]) stripe.place(x,.033,z,0,.115,6.9,true);
-  }
   stripe.finish();
 
   const seep = prints(surface(256,47,(ctx,random) => {
@@ -4690,31 +4685,103 @@ function buildDeadLease(scene, colliders) {
     seep.place(p.x(u),v===338 || u===291 ? .034 : .012,p.z(v)-1.8,u,4,3,true);
   seep.finish();
 
-  // Tussocks rooted in expansion joints and against the perimeter.
-  const weeds = sequence(728), blades = [], colors = [];
-  function verge(u,v,length,across=false) {
-    for (let j=0;j<length*2;j++) {
-      const t = weeds()*length, off = weeds()*.65;
-      const x = p.x(u)+(across?t:off), z = p.z(v)+(across?off:t);
-      const height = .13+weeds()*.32;
-      for (let i=0;i<32;i++) {
-        const a = weeds()*Math.PI*2, dx = Math.cos(a), dz = Math.sin(a);
-        const r = weeds()*.38, xx = x+r*dx, zz = z+r*dz;
-        const h = height*(.45+weeds()*.55), w = .012+weeds()*.028;
-        blades.push(xx-w*dz,0,zz+w*dx,xx+w*dz,0,zz-w*dx,xx+dx*h*.62,h,zz+dz*h*.62);
-        const tone = .29+weeds()*.3;
-        colors.push(.12,.13,.07,.18,.18,.1,tone,tone*.94,tone*.52);
-      }
+  // Unmown yards. One neutral soil print tiles across the plot while vertex
+  // tints turn it from wheel-worn clay to moss, and the same field decides
+  // where the long grass stands.
+  const soil = surface(1024,728,(ctx,random) => {
+    ctx.fillStyle = '#b9b5aa';
+    ctx.fillRect(0,0,1024,1024);
+    const wrap = (x,y,r,draw) => { for (const a of [-1024,0,1024]) for (const b of [-1024,0,1024])
+      if (x+a>-r && x+a<1024+r && y+b>-r && y+b<1024+r) draw(x+a,y+b); };
+    for (let i=0;i<420;i++) {
+      const r = 14+random()*70, dark = random()<.5;
+      wrap(random()*1024,random()*1024,r,(x,y) => {
+        const g = ctx.createRadialGradient(x,y,0,x,y,r);
+        g.addColorStop(0,dark ? '#4b46392c' : '#efeadb2c'); g.addColorStop(1,dark ? '#4b463900' : '#efeadb00');
+        ctx.fillStyle = g; ctx.fillRect(x-r,y-r,2*r,2*r);
+      });
+    }
+    for (let i=0;i<52000;i++) {
+      const a = random()*7, l = 2+random()*8, x = random()*1024, y = random()*1024;
+      ctx.strokeStyle = ['#46423566','#f7f3e459','#6f6a5866','#2f2c2470'][i%4];
+      ctx.lineWidth = .7+random()*1.1;
+      ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(x+Math.cos(a)*l,y+Math.sin(a)*l); ctx.stroke();
+    }
+    for (let i=0;i<1500;i++) {
+      const x = random()*1024, y = random()*1024, r = 1+random()**3*7;
+      ctx.fillStyle = '#35322a8c'; ctx.beginPath(); ctx.ellipse(x+r*.3,y+r*.35,r,r*.8,0,0,7); ctx.fill();
+      ctx.fillStyle = ['#d8d2c2','#a59f90','#8f897a'][i%3]; ctx.beginPath(); ctx.ellipse(x,y,r,r*.75,0,0,7); ctx.fill();
+    }
+  });
+  const lattice = Array.from({length:4096},sequence(77));
+  const fade = t => t*t*(3-2*t), mix = (a,b,t) => a+(b-a)*t;
+  function patchy(x,z) {
+    const i = Math.floor(x), j = Math.floor(z), s = fade(x-i), t = fade(z-j);
+    const at = (a,b) => lattice[((a&63)*64+(b&63))];
+    return mix(mix(at(i,j),at(i+1,j),s),mix(at(i,j+1),at(i+1,j+1),s),t);
+  }
+  const near = (x,z,x1,z1,x2,z2) => {
+    const dx = x2-x1, dz = z2-z1, t = Math.max(0,Math.min(1,((x-x1)*dx+(z-z1)*dz)/(dx*dx+dz*dz)));
+    return Math.hypot(x-x1-t*dx,z-z1-t*dz);
+  };
+  // Haul roads and desire lines, in plan points with a half width in metres.
+  const routes = [[[270,205],[292,240],2],[[292,240],[270,325],2.4],[[270,325],[330,350],2.6],[[330,350],[440,341],3],
+    [[440,341],[485,352],2.6],[[448,345],[448,452],2.5],[[330,350],[308,430],2.2],[[308,430],[370,448],1.8],[[370,448],[480,440],1.8],
+    [[357,318],[357,345],2.6],[[462,312],[460,340],4.6],[[399,350],[399,446],.8],[[418,350],[418,446],.8],[[549,325],[485,338],2.6],[[549,325],[545,340],1.8]]
+    .map(([a,b,w]) => [p.x(a[0]),p.z(a[1]),p.x(b[0]),p.z(b[1]),w]);
+  // 1 on bare earth, 0 in deep grass.
+  function worn(x,z) {
+    let bare = 0;
+    for (const [x1,z1,x2,z2,w] of routes) bare = Math.max(bare,1.12-near(x,z,x1,z1,x2,z2)/w*.62);
+    return Math.max(0,Math.min(1,bare+(patchy(x*.45,z*.45)-.5)*1.1+(patchy(x*1.7+9,z*1.7)-.5)*.5));
+  }
+  function meadow(x1,z1,x2,z2,y,tone = worn) {
+    const step = .62, nx = Math.ceil((x2-x1)/step), nz = Math.ceil((z2-z1)/step);
+    const xyz = [], uv = [], rgb = [], index = [];
+    for (let j=0;j<=nz;j++) for (let i=0;i<=nx;i++) {
+      const x = mix(x1,x2,i/nx), z = mix(z1,z2,j/nz), w = tone(x,z), v = .82+.36*patchy(x*.21+4,z*.21);
+      xyz.push(x,y,z); uv.push(x/3.4,z/3.4);
+      rgb.push(mix(.35,.55,w)*v,mix(.385,.53,w)*v,mix(.225,.44,w)*v);
+      if (i<nx && j<nz) { const a = j*(nx+1)+i; index.push(a,a+nx+1,a+1,a+1,a+nx+1,a+nx+2); }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position',new THREE.Float32BufferAttribute(xyz,3));
+    g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+    g.setAttribute('color',new THREE.Float32BufferAttribute(rgb,3));
+    g.setIndex(index); g.computeVertexNormals();
+    // Slab dimensions let the cover footprints darken this floor as well.
+    g.parameters = { width:x2-x1, height:.01, depth:z2-z1 };
+    const mesh = new THREE.Mesh(g,new THREE.MeshLambertMaterial({map:soil,vertexColors:true}));
+    mesh.receiveShadow = true;
+    scene.add(mesh);
+    return mesh;
+  }
+  meadow(p.x(246),p.z(124.5),p.x(309),p.z(311),.011);
+  meadow(p.x(246),p.z(311),p.x(549.5),D,.011);
+
+  // Grass blades, dense where the soil is unworn and clipped by buildings.
+  const weeds = sequence(728), blades = [], bladeTint = [];
+  function tuft(x,z,base,tall,count,spread) {
+    const dry = weeds();
+    for (let i=0;i<count;i++) {
+      const a = weeds()*Math.PI*2, dx = Math.cos(a), dz = Math.sin(a), r = weeds()*spread;
+      const xx = x+r*dx, zz = z+r*dz, h = tall*(.45+weeds()*.65), w = .008+weeds()*.013, lean = .2+weeds()*.45;
+      blades.push(xx-w*dz,base,zz+w*dx, xx+w*dz,base,zz-w*dx, xx+dx*h*lean,base+h,zz+dz*h*lean);
+      const t = .75+weeds()*.5, tip = mix(1,1.45,dry);
+      bladeTint.push(.12,.14,.06,.12,.14,.06,mix(.33,.55,dry)*t*tip,mix(.38,.51,dry)*t*tip,mix(.2,.32,dry)*t*tip);
     }
   }
-  verge(249,131,43); verge(301,130,14); verge(297,212,9);
-  verge(255,199,6,true); verge(306,267,8,true); verge(610,155,22);
-  verge(573,313,7,true); verge(584,153,5,true); verge(553,186,8);
-  const tufts = new THREE.BufferGeometry();
-  tufts.setAttribute('position',new THREE.Float32BufferAttribute(blades,3));
-  tufts.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
-  tufts.computeVertexNormals();
-  scene.add(new THREE.Mesh(tufts,new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide})));
+  const hull = new THREE.Box3();
+  function sow(x1,z1,x2,z2,base,n,tone = worn,scale = 1) {
+    const local = colliders.filter(c => c.max.y>base+.25 && c.min.y<base+.5 && c.max.x>x1 && c.min.x<x2 && c.max.z>z1 && c.min.z<z2);
+    for (let i=0;i<n;i++) {
+      const x = mix(x1,x2,weeds()), z = mix(z1,z2,weeds()), w = tone(x,z);
+      if (w>.5+weeds()*.4) continue;
+      hull.min.set(x-.12,base+.1,z-.12); hull.max.set(x+.12,base+.6,z+.12);
+      if (local.some(c => c.intersectsBox(hull))) continue;
+      tuft(x,z,base,(.1+(1-w)*(.1+weeds()*.3))*scale,10+Math.floor(weeds()*12),.24);
+    }
+  }
 
   // ---- gated bay in the car park
   p.wall(599.4, 266, 599.4, 311, 2.4, RUST, { gaps: [[288, 3]], t: .08 });
@@ -4851,7 +4918,6 @@ function buildDeadLease(scene, colliders) {
   k.sandbags(p.x(357.5), .5, p.z(318.5), 2.2, 1, .8, 0x8f8060);
   for (const [u, v, s] of [[300, 440, 1.3], [306, 436, 1], [445, 440, 1.2], [372, 444, 1.1], [448, 345, 1.1]]) freightCrate(u,v,s);
   shippingLabel.finish();
-  floor(355, 326, 400, 330, 0x4a4a46);
 
   // Loading entrance. Keep the shutter rolled above the opening and
   // both guides on the masonry side of the jambs.
@@ -4945,24 +5011,6 @@ function buildDeadLease(scene, colliders) {
         ctx.fillRect(a-r,b-r,2*r,2*r);
       }
     }
-    for (let n=0;n<63;n++) {
-      let x = random()*43-30, z = random()*27+19;
-      const angle = random()*Math.PI*2;
-      ctx.beginPath();
-      ctx.moveTo(x,z);
-      for (let j=0;j<23;j++) {
-        x += Math.cos(angle)*.1+(random()-.5)*.18;
-        z += Math.sin(angle)*.1+(random()-.5)*.18;
-        ctx.lineTo(x,z);
-        if (random()<.14) {
-          ctx.lineTo(x+random()*.35-.175,z+random()*.35-.175);
-          ctx.moveTo(x,z);
-        }
-      }
-      ctx.lineWidth = .014+random()*.026;
-      ctx.strokeStyle = '#1c19169c';
-      ctx.stroke();
-    }
     ctx.globalCompositeOperation = 'destination-out';
     ctx.fillStyle = '#0004';
     for (let i=0;i<34000;i++) ctx.fillRect(random()*44-30,random()*28+19,.05,.04);
@@ -4970,7 +5018,7 @@ function buildDeadLease(scene, colliders) {
   const tyreWear = new THREE.Mesh(new THREE.PlaneGeometry(apronWidth,apronDepth).rotateX(-Math.PI/2),
     new THREE.MeshBasicMaterial({map:traffic,transparent:true,depthWrite:false}));
   traffic.flipY = true;
-  tyreWear.position.set(p.x(391),.028,p.z(393));
+  tyreWear.position.set(p.x(391),.022,p.z(393));
   scene.add(tyreWear);
 
   // ---- beyond the wall: flats, water tower and stacks
@@ -4981,6 +5029,20 @@ function buildDeadLease(scene, colliders) {
     const stack = new THREE.Mesh(new THREE.CylinderGeometry(1, 1.25, h, 16), k.mat(BRICK));
     stack.position.set(x, h / 2, z); scene.add(stack);
   }
+
+  // Sown once every hull is standing, so nothing grows through cover.
+  sow(p.x(246),p.z(126),p.x(309),p.z(330),.01,3600);
+  sow(p.x(282),p.z(318),p.x(494),p.z(456),.01,6400);
+  const lot = (x,z) => { const e = Math.min(Math.abs(x-p.x(550)),Math.abs(x-p.x(613)),Math.abs(z-p.z(353)),Math.abs(z-p.z(150)));
+    return Math.min(1,e*.55+(patchy(x*.6,z*.6)>.6 ? .3 : .8)); };
+  sow(p.x(549.5),p.z(150),p.x(613.5),p.z(353),0,2600,lot);
+  const grass = new THREE.BufferGeometry();
+  grass.setAttribute('position',new THREE.Float32BufferAttribute(blades,3));
+  grass.setAttribute('color',new THREE.Float32BufferAttribute(bladeTint,3));
+  grass.computeVertexNormals();
+  // Light every blade from above. Face normals flicker between sides.
+  grass.attributes.normal.array.forEach((_,i,a) => { a[i] = i%3===1 ? 1 : 0; });
+  scene.add(new THREE.Mesh(grass,new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide})));
 
   p.boundary(W,D,false);
   const spawns = {
