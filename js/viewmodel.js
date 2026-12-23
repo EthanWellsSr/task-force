@@ -815,9 +815,10 @@ const VM_RECIPES = {
     for(const side of [-1,1])                        // slots on both flanks
       p(.008,.006,.036,black,.0165*side,.005,-.790);
     // Magazine ribs follow the removable magazine throughout reloads.
-    m(.038,.139,.085,mid,0,-.105,-.18);
-    m(.042,.011,.092,black,0,-.173,-.18);
-    for(const side of [-1,1]) for(const z of [-.204,-.18,-.156])
+    m(.038,.139,.085,mid,0,-.105,-.18);         // aluminum STANAG body in the magwell
+    m(.042,.011,.092,black,0,-.173,-.18);       // black floorplate with the overhang lip
+    m(.018,.018,.014,dark,0,-.166,-.133);       // rear latch nub the magazine release catches
+    for(const side of [-1,1]) for(const z of [-.204,-.18,-.156])   // side ribs follow the reload
       m(.004,.098,.009,dark,side*.019,-.115,z);
     cyl(.018,.152,mid,0,.013,.057);                   // buffer tube into the stock
     p(.062,.016,.034,mid,0,.013,.009);                // castle nut endplate at the receiver face
