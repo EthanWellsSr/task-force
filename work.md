@@ -4,14 +4,6 @@ Scope rules I'm using: single-file or tight edits to existing modules, testable 
 opening index.html or running checks/*.cjs, no new toolchains or assets beyond what's
 in the repo. Easiest first:
 
-44. Crosshair enemy-count tell. The crosshair shows nothing about how many enemies
-    are actually in your face — a flanker sneaking up reads the same as an empty
-    room until they shoot. When two or more enemies are inside ~25 m with line of
-    sight, tighten the crosshair glow to amber and pin a small "x3"-style count
-    beside it; clear it the moment the count drops or LOS breaks, and keep the
-    cue quiet under reduced motion (color only); verify in Playwright that the
-    count appears with two parked enemies, updates as one is killed or moves out
-    of sight, and clears to zero.
 45. Own spawn-protection tell. The player's own 3 s spawn invulnerability window
     (player.spawnProtectT counts down at the top of updatePlayer in js/main.js) is
     invisible — a freshly deployed player can't tell how much longer they're safe,
@@ -76,6 +68,16 @@ in the repo. Easiest first:
     (the dead-bot branch of main.js drawMinimap), skipping looted ones; verify in
     Playwright that a corpse near the player raises dots only while scavenger is
     equipped, looting it removes its dot, and removing the perk clears them all.
+53. Bullet-whiz near-miss tell. Enemy misses leave no audio trace beyond the
+    shot report itself — the bot fire path (js/bots.js) scatters a miss aim
+    point and runs one tracer to it, so a round cracking past your ear sounds
+    identical to one landing thirty meters away. When an enemy's muzzle→stop
+    segment passes within ~1 m of the player's head without hitting, play one
+    short directional flyby crack panned by azimuth (AudioSys); a hit keeps the
+    existing damage chevrons and never doubles up, and the cue is audio-only so
+    reduced motion needs no path; verify in Playwright that a forced miss with
+    zero scatter fires exactly one whiz per shot, a far-away miss stays silent,
+    and a landed hit plays no whiz at all.
 
 Notes on my odds: items 3, 4, 7 are solid fits for me — mostly reading code,
 small targeted edits, verifiable in place. Items 2, 6, 8, 9 need more taste but are doable.

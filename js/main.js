@@ -1501,6 +1501,24 @@ function updateCameraAndViewmodel(dt) {
 
 // enemy name under crosshair
 let nameT = 0;
+
+// #44: count hostiles inside ~25 m with clear line of sight from the eye.
+// Two or more visible enemies tighten the crosshair glow and pin an xN chip
+// (UI.threatCount); fewer than two reads as quiet, including zero.
+const _threatEye = new THREE.Vector3();
+function updateCrossThreat() {
+  _threatEye.set(player.pos.x, player.pos.y + eyeHeight(), player.pos.z);
+  let n = 0;
+  for (const b of G.bots) {
+    if (!b.alive || b.team === player.team) continue;
+    _victimAt.set(b.pos.x, b.pos.y + 1.2, b.pos.z);
+    if (_threatEye.distanceToSquared(_victimAt) > 625) continue; // ~25 m sphere
+    if (!losClear(_threatEye, _victimAt, G.colliders)) continue;
+    n++;
+  }
+  UI.threatCount(n);
+}
+
 function updateTargetName(dt) {
   nameT -= dt;
   if (nameT > 0) return;
@@ -1569,7 +1587,8 @@ function loop() {
       updatePlayer(dt);
       updateScavenger(); // #6: resupply reserve off corpses
       updateTargetName(dt);
-    }
+      updateCrossThreat(); // #44: LOS enemy count by the crosshair
+    } else UI.threatCount(0); // dead/killcam menus never carry a stale count
     if (G.state === 'playing') recordReplayFrames(dt);
     if (G.state === 'dead') {
       player.respawnT -= dt;

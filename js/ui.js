@@ -1786,6 +1786,20 @@ const UI = {
     this.$('crosshair').style.opacity = visible ? 1 : 0;
   },
 
+  // #44: while 2+ hostiles hold line of sight within ~25 m the crosshair goes
+  // amber and a small xN chip pins beside it. The cue is static color/text —
+  // nothing pulses or scales — so reduced motion needs no separate path.
+  _threatN: -1,
+  threatCount(n) {
+    if (this._threatN === n) return;
+    this._threatN = n;
+    const hot = n >= 2;
+    this.$('crosshair').classList.toggle('hot', hot);
+    const el = this.$('chCount');
+    if (hot) { el.textContent = 'x' + n; el.classList.remove('hidden'); }
+    else el.classList.add('hidden');
+  },
+
   // Standings best-first, the same order the match result uses.
   ranked(mode, combatants, scores) {
     const ffa = mode && mode.structure === 'ffa';

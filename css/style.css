@@ -439,6 +439,16 @@ label { display:block; font-size:10px; letter-spacing:2px; color:#b7c1c9; margin
 .ch-l { width:9px; height:2px; left:-16px; top:-1px; }
 .ch-r { width:9px; height:2px; left:7px; top:-1px; }
 .ch-dot { position:absolute; width:2px; height:2px; left:-1px; top:-1px; background:var(--cross); box-shadow:0 0 2px #000; }
+/* #44: enemy-count tell — amber glow + pinned xN chip while 2+ hostiles hold
+   line of sight within ~25 m. The cue is static color/text (no pulse), so it
+   reads identically under reduced motion by construction. */
+.crosshair.hot { --cross:#ffbc50; }
+.crosshair.hot .ch-line, .crosshair.hot .ch-dot { box-shadow:0 0 6px rgba(255,188,80,.9), 0 0 2px #000; }
+#chCount {
+  position:absolute; left:20px; top:-24px;
+  font-size:11px; font-weight:700; letter-spacing:1px; color:#ffbc50;
+  text-shadow:0 1px 2px #000, 0 0 6px rgba(255,140,40,.5); pointer-events:none;
+}
 #hitmarker { position:absolute; left:50%; top:50%; }
 .hm { position:absolute; width:2px; height:10px; background:#fff; box-shadow:0 0 3px rgba(0,0,0,.9); }
 #hitmarker.headshot .hm { background:#ffc454; }
