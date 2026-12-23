@@ -3663,6 +3663,49 @@ function buildDeadLease(scene, colliders) {
   p.block(550, 230, 559.5, 311, H, OFFICE); p.block(559.5, 266, 569.5, 311, H, OFFICE);
   out(549.5, 177, 549.5, 230, [win(205)]);
 
+  // Fragments still caught in the window channels. Leave the central
+  // span clear and use the actual window bounds for both orientations.
+  const fragments = [], broken = sequence(631);
+  k.trim(scene,add => {
+    for (const {axis,a,b,at,sill,top} of k.windows) {
+      const alongX = axis==='x', mid = (a+b)/2;
+      const point = (u,h,v) => alongX ? [u,h,at+v] : [at+v,h,u];
+      const rail = (u,h,v,w,height,depth,tint) =>
+        add(...point(u,h,v),alongX?w:depth,height,alongX?depth:w,tint);
+      for (const side of [-1,1]) {
+        rail(mid,top+.045,side*.187,b-a+.18,.074,.024,0x424746);
+        rail(mid,sill-.038,side*.187,b-a+.18,.055,.024,0x565953);
+        for (const u of [a-.035,b+.035])
+          rail(u,(top+sill)/2,side*.187,.054,top-sill,.024,0x45494a);
+        const y = side<0 ? top : sill;
+        for (let u=a;u<b;) {
+          const end = Math.min(u+.04+broken()*.19,b);
+          const nearCorner = u<a+.34 || u>b-.4;
+          const h = broken()**2*(nearCorner ? .29 : .086)+.008;
+          fragments.push(...point(u,y,0),...point(end,y,0),...point(u+(end-u)*broken(),y+h*side,0));
+          u = end;
+        }
+      }
+      if (broken()<.65) {
+        rail(mid,top+.06,0,b-a,.09,.16,0x494c46);
+        for (let i=0;i<4;i++) {
+          const end = b-broken()**2*.96;
+          const h = top-.019-i*.046;
+          if (i===3) {
+            const slat = k.box(...point((a+end)/2,h-.06,0),alongX?end-a:.065,.021,alongX?.065:end-a,0x979587,nsf);
+            if (alongX) slat.rotation.z = -.12/(end-a);
+            else slat.rotation.x = .12/(end-a);
+          } else rail((a+end)/2,h,0,end-a,.021,.065,0x979587);
+        }
+      }
+    }
+  });
+  const shards = new THREE.BufferGeometry();
+  shards.setAttribute('position',new THREE.Float32BufferAttribute(fragments,3));
+  shards.computeVertexNormals();
+  scene.add(new THREE.Mesh(shards,new THREE.MeshPhongMaterial({color:0x95b4ba,
+    emissive:0x162426,side:THREE.DoubleSide,transparent:true,opacity:.69,depthWrite:false})));
+
   // ---- inner walls
   const wall = (a, b, c, d, gaps, h = H) => p.wall(a, b, c, d, h, INNER, { gaps, t: .16 });
   const door = c => [c, 1.55];
