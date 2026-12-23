@@ -4574,8 +4574,66 @@ function buildDeadLease(scene, colliders) {
   sedan(405,338,0xb7b4a8); sedan(592,196,0x667988);
   sedan(566,330,0x865e45); sedan(585,255,0x524944,true);
   plates.finish();
+  const drumStart = scene.children.length;
   const drums = (u, v) => { for (const a of [-.42, .42]) for (const b of [-.42, .42]) k.barrel(p.x(u) + a, p.z(v) + b, a * b > 0 ? 0x4e6572 : 0x8a4a35); };
   drums(304, 168); drums(289, 335); drums(311, 262); drums(372, 262); drums(330, 262); drums(536, 335); drums(484, 420);
+
+  // Keep the shared drum batch. Reproject its lathe by height to avoid
+  // stretching a narrow strip of paint across each broad steel panel.
+  const drumSkin = surface(512,602,(ctx,random) => {
+    ctx.fillStyle = '#deddd8';
+    ctx.fillRect(0,0,512,512);
+    ctx.save();
+    ctx.translate(0,220);
+    ctx.scale(1,-1.65);
+    for (const x of [28,284]) {
+      ctx.fillStyle = '#49453b';
+      ctx.fillRect(x,0,138,25);
+      ctx.fillStyle = '#fcf8db';
+      ctx.font = 'bold 20px monospace';
+      ctx.fillText('М-10Г2К',x+8,19);
+      ctx.fillStyle = '#332f27';
+      ctx.font = 'bold 12px monospace';
+      ctx.fillText('200 Л   04-91',x,40);
+    }
+    ctx.restore();
+    for (const y of [16,121,144,269,285,395,411]) {
+      for (let i=0;i<62;i++) {
+        const x = random()*512;
+        for (let j=0;j<21;j++) {
+          ctx.fillStyle = j%3 ? '#743d21ab' : '#342a24b0';
+          ctx.fillRect(x+random()*19,y+random()*14-7,random()*5,random()*3);
+        }
+        ctx.fillStyle = '#592b1759';
+        ctx.fillRect(x,y,random()*3,-(random()**2)*67);
+      }
+    }
+    for (let j=0;j<12000;j++) {
+      ctx.fillStyle = j%2 ? '#2c271e55' : '#fffde659';
+      ctx.fillRect(random()*512,random()*512,random()*3,1);
+    }
+  });
+  const drumBodies = scene.children.slice(drumStart).filter(mesh => mesh.userData.drum!==undefined);
+  const bungs = new THREE.InstancedMesh(new THREE.CylinderGeometry(1,1,1,8),
+    k.mat(0xffffff),drumBodies.length*4);
+  const turns = sequence(182);
+  drumBodies.forEach((mesh,i) => {
+    mesh.material.map = drumSkin;
+    const {position,uv} = mesh.geometry.attributes;
+    for (let j=0;j<uv.count;j++) {
+      const r = Math.hypot(position.getX(j),position.getZ(j));
+      uv.setY(j,position.getY(j)>1.07 && r<.37 ? 1-r*.5 : position.getY(j)*.73);
+    }
+    const angle = turns()*Math.PI*2;
+    mesh.rotation.y = angle;
+    for (let j=0;j<4;j++) {
+      const offset = j<2 ? .245 : -.23, radius = (j<2 ? .061 : .042)*(j%2 ? .67 : 1);
+      bungs.setMatrixAt(i*4+j,new THREE.Matrix4().makeScale(radius,.021,radius)
+        .setPosition(mesh.position.x+offset*Math.cos(angle),1.085+(j%2)*.014,mesh.position.z-offset*Math.sin(angle)));
+      bungs.setColorAt(i*4+j,new THREE.Color(j%2 ? 0x746656 : 0x322e2a));
+    }
+  });
+  scene.add(bungs);
 
   // Broken paint at the parking stops and container aprons.
   const stripe = prints(surface(256,722,(ctx,random) => {
