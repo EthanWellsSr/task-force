@@ -4,18 +4,6 @@ Scope rules I'm using: single-file or tight edits to existing modules, testable 
 opening index.html or running checks/*.cjs, no new toolchains or assets beyond what's
 in the repo. Easiest first:
 
-57. Match-point tell on the scorebar. The score segments fill toward the goal
-    (--won in updateScores, js/ui.js) and pulse when a side scores (#27), but
-    nothing marks the moment a team or FFA leader sits one point from victory —
-    74/75 reads exactly like 40/75 at a glance, so the deciding push arrives
-    unannounced. When a score-limited mode's leading side reaches goal - 1 and
-    the match is still live, pin a small amber "MATCH POINT" tag on that side's
-    segment (both sides can hold it in FFA); drop it the instant either side
-    crosses or the goal changes; text-only so reduced motion needs no path;
-    verify in Playwright that setting the leader one below the limit raises the
-    tag, crossing it clears the tag, a lower score stays quiet, and gun game's
-    ladder never shows one.
-
 58. Combat record ignores personal bests. The record dialog (showRecord,
     js/ui.js) lists twelve lifetime totals, but since the profile started
     tracking per-match direct-kill and headshot maxima (Profile.bests), no
@@ -115,6 +103,20 @@ in the repo. Easiest first:
     no path; verify in Playwright that a real KILLSTREAKS.cuav.deploy() raises
     the chip with a plausible countdown, an expired window hides it, your own
     jammed side suppresses it, and a fresh match stays quiet.
+
+66. Team alive-count tell on the scorebar. The scorebar shows each side's
+    points but never how many of them are still standing — knowing whether
+    you're down to three against five is the difference between pushing and
+    holding, yet nothing reads it out anywhere (G.bots carries every bot's
+    alive flag and team; only your own vitals speak for themselves). In
+    team-play modes pin one small count per segment with the living heads on
+    that side — surviving bots plus you while alive — refreshed as kills and
+    respawns move it, hiding entirely in FFA and gun game where every
+    combatant scores their own line; static text so reduced motion needs no
+    path; verify in Playwright that a TDM deploy shows the full roster counts,
+    killing or deactivating one bot decrements exactly that side's count while
+    the other stays put, your own death drops your side by one, and FFA never
+    shows one.
 
 
 Notes on my odds: items 3, 4, 7 are solid fits for me — mostly reading code,

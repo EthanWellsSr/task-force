@@ -482,13 +482,19 @@ label { display:block; font-size:10px; letter-spacing:2px; color:#b7c1c9; margin
 #scorebar {
   position:absolute; top:14px; left:50%; transform:translateX(-50%);
   display:grid; grid-template-columns:1fr 74px 1fr; font-variant-numeric:tabular-nums;
-  clip-path:polygon(0 0,100% 0,calc(100% - 16px) 100%,16px 100%);
 }
+/* #57: the bar's diagonal cut now rides each segment's own ::before layer —
+   the parent must stay clip-free so a match-point tag can hang off it */
 .team-score {
   display:flex; align-items:center; gap:14px; padding:5px 24px;
-  background:linear-gradient(to right,#0c151ed9,#0c151ef7); box-shadow:inset 0 -3px #ffffff24;
-  position:relative; font-size:21px; font-weight:800;
+  position:relative; font-size:21px; font-weight:800; isolation:isolate;
 }
+.team-score::before {
+  content:""; position:absolute; inset:0; z-index:-1;
+  background:linear-gradient(to right,#0c151ed9,#0c151ef7); box-shadow:inset 0 -3px #ffffff24;
+}
+.team-score.tf::before { clip-path:polygon(0 0,100% 0,100% 100%,16px 100%); }
+.team-score.sp::before { clip-path:polygon(0 0,100% 0,calc(100% - 16px) 100%,0 100%); }
 .team-score .tname { font-size:10px; letter-spacing:1.5px; color:white; white-space:nowrap; }
 .team-score.tf { color:#67caff; justify-content:flex-end; }
 .team-score.sp { color:#ff806b; }
@@ -499,6 +505,13 @@ label { display:block; font-size:10px; letter-spacing:2px; color:#b7c1c9; margin
    (brightness + scale); reduced motion keeps only the brightness/color cue */
 .team-score.pulse { animation:scorePulse .45s ease-out; }
 .team-score.pulse.rm { animation-name:scoreFlash; }
+/* #57 match-point tag: an amber chip above a segment's side while that side
+   sits one point from a kill limit — text-only, so reduced motion needs no twin */
+.mpTag {
+  position:absolute; top:-14px; left:50%; transform:translateX(-50%);
+  font-size:9px; letter-spacing:1.5px; color:#ffb03a; white-space:nowrap;
+  background:#0c151ef2; padding:1px 8px; pointer-events:none;
+}
 @keyframes scorePulse { 0% { filter:brightness(1.85) saturate(1.25); transform:scale(1.06); } }
 @keyframes scoreFlash { 0% { filter:brightness(1.7); } }
 /* final-minute warning (under 60 s): amber, with the pulse dropped under reduced motion */

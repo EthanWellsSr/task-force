@@ -1590,6 +1590,12 @@ const UI = {
       if (scored) this.pulseScore(key); // #27: flash the side that just scored
     }
     c.goal = goal;
+    // #57: a shown side sitting one point from a kill limit carries its
+    // match-point tag; gun game's ladder never fills against a kill limit,
+    // so it stays dark, and crossing the limit clears the tag for good.
+    const showMp = goal > 0 && !(mode && mode.scoreSource === 'gunLadder');
+    this.setMatchPoint('tf', showMp && tf >= goal - 1 && tf < goal);
+    this.setMatchPoint('sp', showMp && sp >= goal - 1 && sp < goal);
     let timer;
     if (!isFinite(timeLeft)) {
       timer = '∞';
@@ -1616,6 +1622,19 @@ const UI = {
     void el.offsetWidth; // restart the flash when scores move in quick succession
     el.classList.add('pulse');
     if (this.settings.reducedMotion) el.classList.add('rm'); // brightness cue only, no scale
+  },
+
+  // #57: match-point tag — amber "MATCH POINT" pinned above a scorebar side's
+  // segment while that side sits one point from the limit (both sides can hold
+  // it in FFA). Cached so the per-frame updateScores tick stays silent.
+  setMatchPoint(key, on) {
+    const el = document.querySelector('#scorebar .team-score.' + key + ' .mpTag');
+    if (!el) return;
+    const ck = 'mp' + key;
+    const want = !!on;
+    if (this._hudCache[ck] === want) return;
+    this._hudCache[ck] = want;
+    el.classList.toggle('hidden', !want);
   },
 
   showHitmarker(kill, headshot = false) {
