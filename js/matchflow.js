@@ -245,6 +245,13 @@ function deploy() {
   };
   if (isGunGameMode()) {
     setPlayerGunGameWeapon();
+    // #30: pop any demotion banner queued while the player was down — this is
+    // the moment the gun actually changes back on screen.
+    if (player._tierBanner) {
+      const t = player._tierBanner;
+      player._tierBanner = null;
+      UI.showTierBanner(t.name, t.kind);
+    }
   } else {
     player.weapons = [mkState('primary'), mkState('secondary')];
     player.cur = 0;

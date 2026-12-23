@@ -144,6 +144,7 @@ function setBotGunGameWeapon(bot) {
 function prepareGunGameCombatant(c) {
   c.tier = 0;
   c._gunGameComplete = false;
+  c._tierBanner = null; // #30: drop any banner queued by a previous match
   G.scores[c.team] = 1;
   if (!c.isPlayer) setBotGunGameWeapon(c);
 }
@@ -151,20 +152,30 @@ function prepareGunGameCombatant(c) {
 function advanceGunGame(killer, victim, weaponName) {
   // P45: the throwing knife demotes too — all three are humiliation kills
   if (weaponName === 'KNIFE' || weaponName === 'TOMAHAWK' || weaponName === 'THROWING KNIFE') {
-    victim.tier = Math.max(0, (victim.tier || 0) - 1);
+    const had = victim.tier || 0;
+    victim.tier = Math.max(0, had - 1);
     victim._gunGameComplete = false;
     G.scores[victim.team] = Math.min((victim.tier || 0) + 1, GUN_LADDER.length);
     if (!victim.isPlayer) setBotGunGameWeapon(victim);
+    else if (had > 0) {
+      // #30: a demoted player isn't rearmed until deploy — queue the banner so
+      // it pops at the moment the gun actually changes back.
+      victim._tierBanner = { name: WEAPONS[GUN_LADDER[victim.tier]].name, kind: 'down' };
+    }
   }
   if ((killer.tier || 0) >= GUN_LADDER.length - 1) {
     killer._gunGameComplete = true;
     G.scores[killer.team] = GUN_LADDER.length;
+    if (killer.isPlayer) UI.showTierBanner(WEAPONS[GUN_LADDER[GUN_LADDER.length - 1]].name, 'done');
     return;
   }
   killer.tier = (killer.tier || 0) + 1;
   G.scores[killer.team] = Math.min(killer.tier + 1, GUN_LADDER.length);
-  if (killer.isPlayer) setPlayerGunGameWeapon();
-  else setBotGunGameWeapon(killer);
+  if (killer.isPlayer) {
+    setPlayerGunGameWeapon();
+    // #30: name the freshly armed tier — amber upgrade callout
+    UI.showTierBanner(WEAPONS[GUN_LADDER[killer.tier]].name, 'up');
+  } else setBotGunGameWeapon(killer);
 }
 
 function addModeKillScore(killer, victim, weaponName) {

@@ -1554,6 +1554,21 @@ const UI = {
     this._mbT = setTimeout(() => el.classList.add('hidden'), 1050);
   },
 
+  // #30: gun-game tier change callout under the crosshair — amber upgrade,
+  // red demotion, gold glow on ladder completion; quiet under reduced motion.
+  showTierBanner(name, kind) {
+    const el = this.$('tierBanner');
+    if (this.settings.reducedMotion) { el.classList.add('hidden'); return; }
+    el.textContent = name;
+    el.classList.remove('hidden', 'pop', 'down', 'done');
+    if (kind === 'down') el.classList.add('down');
+    else if (kind === 'done') el.classList.add('done');
+    void el.offsetWidth; // restart the pop even on a rapid double change
+    el.classList.add('pop');
+    clearTimeout(this._tbT);
+    this._tbT = setTimeout(() => { el.classList.add('hidden'); el.classList.remove('pop'); }, 1150);
+  },
+
   damageDirection(angle) {
     // #20: one wedge per recent hit direction — stacked (cap three) so hits
     // from different sides stay distinguishable, each fading on its own clock.

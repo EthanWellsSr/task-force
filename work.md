@@ -4,12 +4,6 @@ Scope rules I'm using: single-file or tight edits to existing modules, testable 
 opening index.html or running checks/*.cjs, no new toolchains or assets beyond what's
 in the repo. Easiest first:
 
-30. Gun game tier banner. The ladder swaps your weapon silently on every tier-up and
-    on knife/tomahawk/throwing-knife demotions (advanceGunGame, js/main.js); flash a
-    short crosshair banner naming the new gun on any change — amber for an upgrade,
-    red for a demotion, special styling when the ladder completes — quiet under reduced
-    motion; verify with Playwright by scripting advanceGunGame for the player and
-    checking the banner text against GUN_LADDER before it clears.
 31. Zero-reserve ammo tell. When the active weapon's reserve bottoms out, #ammoReserve
     keeps showing "/ 0" in its usual dim gray — mark it (amber class + one soft cue at
     the moment of hitting zero) so "no bullets left" reads at a glance; suppressed for
@@ -61,6 +55,14 @@ in the repo. Easiest first:
     stamina climbs back over the floor or a fresh sprint begins; reduced motion
     keeps only the color cue. Verify in Playwright that draining stamina fires
     the cue exactly once per lockout cycle and that recovery never re-triggers it.
+39. Grenade cook-fuse tell. Holding a cookable lethal starts player.cooking counting
+    down toward detonation in hand (js/main.js), but nothing on screen says how long
+    you have left — #grenadeCount just sits at its count while the fuse burns and a
+    late release blows up in your face. Show the live fuse (a small amber drain bar or
+    numeric countdown beside the lethal counter) only while player.cooking runs, drop
+    it on release or throw, and keep it quiet under reduced motion; verify in Playwright
+    by arming a frag cook and watching the tell appear, track the countdown, then clear
+    on release.
 
 Notes on my odds: items 3, 4, 7 are solid fits for me — mostly reading code,
 small targeted edits, verifiable in place. Items 2, 6, 8, 9 need more taste but are doable.
