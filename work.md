@@ -4,12 +4,6 @@ Scope rules I'm using: single-file or tight edits to existing modules, testable 
 opening index.html or running checks/*.cjs, no new toolchains or assets beyond what's
 in the repo. Easiest first:
 
-35. Bot spawn-protection tell. Enemy bots get the same #18a invuln at spawn and it
-    ends when they fire, but nothing on screen says so — a protected enemy you keep
-    shooting looks broken. Show a slim amber shield pip beside #targetName while that
-    bot's spawnProtectT is up (same vanish rule: their firing or the 3 s lapse), and
-    verify in Playwright by spawning an enemy, watching the pip appear, then clearing
-    it through the bot fire path.
 36. Reload-complete tell. When a reload finishes seating a fresh magazine, #ammoMag
     just silently snaps back to full — the drain bar vanishing reads as "done" only
     if you were watching it. Give the mag counter one soft confirmation flash at the
@@ -67,6 +61,14 @@ in the repo. Easiest first:
     only on rows that are actually locked; verify in Playwright that a locked row's
     progress matches the profile state, unlocked rows stay clean, and the chip updates
     after weapon XP is applied.
+44. Crosshair enemy-count tell. The crosshair shows nothing about how many enemies
+    are actually in your face — a flanker sneaking up reads the same as an empty
+    room until they shoot. When two or more enemies are inside ~25 m with line of
+    sight, tighten the crosshair glow to amber and pin a small "x3"-style count
+    beside it; clear it the moment the count drops or LOS breaks, and keep the
+    cue quiet under reduced motion (color only); verify in Playwright that the
+    count appears with two parked enemies, updates as one is killed or moves out
+    of sight, and clears to zero.
 
 Notes on my odds: items 3, 4, 7 are solid fits for me — mostly reading code,
 small targeted edits, verifiable in place. Items 2, 6, 8, 9 need more taste but are doable.

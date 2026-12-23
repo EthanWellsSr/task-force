@@ -1490,6 +1490,10 @@ function updateTargetName(dt) {
   if (nameT > 0) return;
   nameT = 0.1;
   const el = document.getElementById('targetName');
+  // #35: slim amber shield tag while the targeted bot's spawn invuln is up —
+  // it ends when they fire or after the 3 s lapse, so both vanish paths are
+  // driven straight off spawnProtectT.
+  const shield = document.getElementById('targetShield');
   const dir = G.camera.getWorldDirection(_shotDir);
   const origin = G.camera.position;
   const wall = rayWorld(origin, dir, 90, G.colliders);
@@ -1510,7 +1514,13 @@ function updateTargetName(dt) {
   if (found) {
     el.textContent = found.name;
     el.classList.remove('hidden');
-  } else el.classList.add('hidden');
+    const prot = found.spawnProtectT > 0;
+    shield.classList.toggle('hidden', !prot);
+    if (prot) shield.textContent = Math.ceil(found.spawnProtectT);
+  } else {
+    el.classList.add('hidden');
+    shield.classList.add('hidden');
+  }
 }
 
 // ============================================================
