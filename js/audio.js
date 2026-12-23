@@ -198,6 +198,38 @@ const AudioSys = {
     osc.start(t); osc.stop(t + 0.04);
   },
 
+  // #24: critical-health heartbeat — a slow two-thump loop (60 bpm feel) while
+  // HP sits under 25%. ui.js starts and stops it on the health edge; death and
+  // match end force it off via UI.clearCritical().
+  _heartTimer: null,
+
+  heartbeatStart() {
+    if (this._heartTimer) return;
+    this._heartThump(); // first beat immediately — no silent lead-in
+    this._heartTimer = setInterval(() => this._heartThump(), 1000);
+  },
+
+  heartbeatStop() {
+    if (this._heartTimer) { clearInterval(this._heartTimer); this._heartTimer = null; }
+  },
+
+  _heartThump() {
+    if (!this.ensure()) return;
+    const at = this.ctx.currentTime;
+    const thump = (t, freq, peak) => {
+      const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(freq, t);
+      o.frequency.exponentialRampToValueAtTime(freq * 0.6, t + 0.1);
+      g.gain.setValueAtTime(peak, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
+      o.connect(g); g.connect(this.master);
+      o.start(t); o.stop(t + 0.25);
+    };
+    thump(at, 64, 0.5);          // lub
+    thump(at + 0.17, 52, 0.32);  // dub
+  },
+
   hurt() {
     if (!this.ensure()) return;
     const t = this.ctx.currentTime;

@@ -990,6 +990,7 @@ function nukeImpact(x, z) {
   if (player.alive) {
     player.alive = false;
     player.hp = 0;
+    UI.clearCritical(); // #24: dying to your own nuke stops the heartbeat too
     player.deaths++;
     Profile.onDeath(); // P5: dying to your own nuke is still a death
     player._killStreakCount = 0;

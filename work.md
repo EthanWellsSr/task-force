@@ -4,9 +4,6 @@ Scope rules I'm using: single-file or tight edits to existing modules, testable 
 opening index.html or running checks/*.cjs, no new toolchains or assets beyond what's
 in the repo. Easiest first:
 
-24. Critical health warning. Below 25% HP, pulse the screen-edge vignette red and loop a
-    slow heartbeat thump until healed or killed; re-arm per life, go quiet under reduced
-    motion, and verify with a Playwright run that both stop once health regens back up.
 25. Hitmarker feedback. When a shot of yours lands damage on an enemy, flash a small
     crosshair hitmarker (solid for the killing blow); fade it within ~300ms and suppress
     under reduced motion; wire combat.js hit/kill events into a ui.js overlay element and
@@ -49,6 +46,12 @@ in the repo. Easiest first:
     unlimited-ammo behavior the fire path and HUD reload hint read. Thread the flag
     through both constructors and verify in Playwright that a bottomless state rebuilt
     via the helper still suppresses the RELOAD prompt.
+33. Crossbow draw tell. A fired crossbow spends ~1.2 s re-cocking, and during that
+    window the HUD says nothing — per-shot guns suppress the reload hint and #ammoMag
+    just reads 0 while a fresh bolt seats on the rail. Show a subtle drawing state on
+    the ammo counter while player.reloadT drives a perShotReload gun, clear it the
+    instant the bolt is ready, and verify in Playwright that the tell appears right
+    after a shot, clears when re-cocked, and never fires for ordinary magazines.
 
 Notes on my odds: items 3, 4, 7 are solid fits for me — mostly reading code,
 small targeted edits, verifiable in place. Items 2, 6, 8, 9 need more taste but are doable.

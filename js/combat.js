@@ -189,6 +189,7 @@ function damagePlayer(dmg, attacker, weaponName, headshot, bypassProtect, shot) 
   if (player.hp <= 0) {
     player.hp = 0;
     player.alive = false;
+    UI.clearCritical(); // #24: the heartbeat dies with the player
     player.deaths++;
     if (player.cooking !== null) { // dying mid-cook drops the live grenade
       const cdef = THROWABLES[player.cookKind];

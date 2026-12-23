@@ -597,6 +597,7 @@ document.addEventListener('pointerlockchange', () => {
   if (!G.pointerLocked && G.state === 'playing') {
     G.state = 'paused';
     UI.show('pauseScreen');
+    UI.clearCritical(); // #24: no heartbeat over the pause menu — resume re-arms it
   }
 });
 

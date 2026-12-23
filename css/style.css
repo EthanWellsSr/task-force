@@ -388,6 +388,19 @@ label { display:block; font-size:10px; letter-spacing:2px; color:#b7c1c9; margin
   position:absolute; inset:0; opacity:0; transition:opacity .15s;
   background:radial-gradient(ellipse at center, transparent 45%, rgba(180,20,10,.55) 100%);
 }
+/* #24: critical-health pulse — a red edge glow breathing over the base vignette */
+#vignette.critical::after {
+  content:''; position:absolute; inset:0; opacity:.3;
+  background:radial-gradient(ellipse at center, transparent 55%, rgba(255,30,15,.8) 100%);
+  animation:critPulse 1s ease-in-out infinite;
+}
+@keyframes critPulse {
+  0%, 100% { opacity:.18; }
+  50% { opacity:.7; }
+}
+@media (prefers-reduced-motion:reduce) {
+  #vignette.critical::after { animation:none; opacity:.45; }
+}
 #dmgIndicator {
   position:absolute; left:50%; top:50%; width:120px; height:120px; margin:-60px 0 0 -60px;
 }

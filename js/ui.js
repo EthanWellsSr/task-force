@@ -1200,6 +1200,15 @@ const UI = {
       hb.style.background = p.hp > 55 ? '#80e7c4' : p.hp > 25 ? '#ffbc50' : '#ff735e';
       this.$('vignette').style.opacity = p.hp < 100 ? Math.min(0.9, (100 - p.hp) / 90) * (p.hp < 40 ? 1 : 0.6) : 0;
     }
+    // #24: critical-health warning — under 25% HP a red pulse rides the screen
+    // edges and a slow heartbeat loops until healed or killed. Reduced motion
+    // drops both cues (the base vignette and the red health bar still carry it).
+    const crit = p.alive && p.hp > 0 && p.hp <= 25 && !this.settings.reducedMotion;
+    if (c.crit !== crit) {
+      c.crit = crit;
+      this.$('vignette').classList.toggle('critical', crit);
+      if (crit) AudioSys.heartbeatStart(); else AudioSys.heartbeatStop();
+    }
     // Live zoom readout belongs only to the adjustable final-tier scope.
     const zoomTxt = (weapon.variableZoom && p.adsAmt > 0.5) ? p.zoomLevel.toFixed(1) + '×' : '';
     if (c.zoom !== zoomTxt) {
@@ -1208,6 +1217,14 @@ const UI = {
       el.textContent = zoomTxt;
       el.classList.toggle('hidden', !zoomTxt);
     }
+  },
+
+  // #24: hard-stop the critical-health cues (death, nuke, match end). The next
+  // false->true HP edge re-arms them for a fresh life.
+  clearCritical() {
+    AudioSys.heartbeatStop();
+    this.$('vignette').classList.remove('critical');
+    this._hudCache.crit = false;
   },
 
   // Reload progress, or a prompt when the magazine needs attention.
@@ -1694,6 +1711,7 @@ const UI = {
   },
 
   showEnd(mode, win, scores, combatants, commit, daringUnlocked) {
+    this.clearCritical(); // no heartbeat over the results screen (#24)
     const { mapId } = MAIN.matchInfo();
     this.$('endLocation').textContent = [MAP_NAMES[mapId], mode?.name].filter(Boolean).join(' / ');
     this.renderEndXp(commit);
