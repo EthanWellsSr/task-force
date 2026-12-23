@@ -4,10 +4,6 @@ Scope rules I'm using: single-file or tight edits to existing modules, testable 
 opening index.html or running checks/*.cjs, no new toolchains or assets beyond what's
 in the repo. Easiest first:
 
-22. Low-ammo amber. When the active magazine drops under roughly a quarter of its size,
-    amber-light the ammo counter and play a short dry click once per magazine (re-arm on
-    reload or weapon swap); verify Gun Game ladder steps and scavenger pickups don't
-    false-trigger it by checking the class in a Playwright run against #ammoBox.
 23. End-screen top fragger callout. On the match results screen, badge the row of the
     top fragger (most kills, K/D tie-break) and add one "TOP FRAG — <name>" line to the
     results header; verify in FFA and Gun Game the right combatant wins the badge and
@@ -45,6 +41,12 @@ in the repo. Easiest first:
     red for a demotion, special styling when the ladder completes — quiet under reduced
     motion; verify with Playwright by scripting advanceGunGame for the player and
     checking the banner text against GUN_LADDER before it clears.
+31. Zero-reserve ammo tell. When the active weapon's reserve bottoms out, #ammoReserve
+    keeps showing "/ 0" in its usual dim gray — mark it (amber class + one soft cue at
+    the moment of hitting zero) so "no bullets left" reads at a glance; suppressed for
+    bottomless and per-shot-load guns, cleared by scavenger resupply or any reload that
+    refills; verify in Playwright against #ammoReserve that the tell appears on zero,
+    never fires while reserve remains, and clears when ammo comes back.
 
 Notes on my odds: items 3, 4, 7 are solid fits for me — mostly reading code,
 small targeted edits, verifiable in place. Items 2, 6, 8, 9 need more taste but are doable.

@@ -549,7 +549,8 @@ label { display:block; font-size:10px; letter-spacing:2px; color:#b7c1c9; margin
 }
 #weaponName { font-size:13px; letter-spacing:2px; color:#d8e0e6; font-weight:700; }
 #ammoCount { font-size:42px; font-weight:800; }
-#ammoCount.low #ammoMag { color:#ff735e; }
+/* #22: amber low-ammo warning — a caution cue, not the damage-red */
+#ammoCount.low #ammoMag { color:#ffbc50; }
 .ammo-div { color:#98a6b1; margin:0 4px; font-size:22px; }
 #ammoReserve { font-size:20px; color:#aab7c2; }
 #fireMode { font:bold 11px monospace; letter-spacing:2px; color:#ffaf72; }

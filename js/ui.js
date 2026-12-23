@@ -1159,7 +1159,16 @@ const UI = {
     const mode = fireModeLabel(weapon);
     if (c.mode !== mode) { c.mode = mode; this.$('fireMode').textContent = mode; }
     const low = state.mag < weapon.mag && state.mag <= Math.max(3, weapon.mag * 0.2);
-    if (c.low !== low) { c.low = low; this.$('ammoCount').classList.toggle('low', low); }
+    if (c.low !== low) {
+      const droppingUnder = low && !c.low; // false->true edge: the mag just crossed under a quarter
+      c.low = low;
+      this.$('ammoCount').classList.toggle('low', low);
+      // #22: one dry click as the counter drops into the low band. Reload or a
+      // weapon swap restores a fresh mag, which clears the edge and re-arms it.
+      // Throw weapons and hand-loading crossbows are excluded — their empties
+      // already click on the trigger pull itself.
+      if (droppingUnder && !weapon.throwWeapon && !weapon.perShotReload) AudioSys.dry();
+    }
     // #16a: two equipment counters — lethal + tactical. An unequipped
     // (null) slot hides entirely; the kind is part of the cache key so a
     // class change relabels it (frag→none, stun→smoke, etc.)
