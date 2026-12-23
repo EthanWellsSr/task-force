@@ -4155,6 +4155,59 @@ function buildDeadLease(scene, colliders) {
   for (const [u, v, s] of [[300, 440, 1.3], [306, 436, 1], [445, 440, 1.2], [372, 444, 1.1], [448, 345, 1.1]]) k.crate(p.x(u), p.z(v), s, CRATE);
   floor(355, 326, 400, 330, 0x4a4a46);
 
+  // Loading entrance. Keep the shutter rolled above the opening and
+  // both guides on the masonry side of the jambs.
+  const faceZ = p.z(311)+.15, left = p.x(434), right = p.x(491.5);
+  k.trim(scene,add => {
+    const center = (left+right)/2, width = right-left;
+    add(center,3.48,faceZ+.04,width+.42,.4,.45,0x343e40);
+    for (let i=0;i<5;i++)
+      add(center,3.31+i*.077,faceZ+.28,width+.33,.056,.07,0x636863);
+    for (const x of [left-.13,right+.13]) {
+      add(x,1.66,faceZ+.07,.23,3.32,.16,0x3e4241);
+      add(x,1.66,faceZ+.16,.12,3.32,.035,0x766851);
+      for (let j=0;j<5;j++)
+        add(x,.22+j*.31,faceZ+.18,.216,.14,.04,0xc0933f);
+    }
+    for (const u of [422,502,536]) {
+      add(p.x(u),1.72,faceZ+.103,.15,3.44,.15,0x544c41);
+      for (const y of [.28,1.86,3.1])
+        add(p.x(u),y,faceZ+.1,.23,.08,.22,0x373e40);
+    }
+    for (const v of [92,119,155,197]) {
+      const x = p.x(309)-.26, z = p.z(v);
+      add(x,1.72,z,.15,3.44,.15,0x5c5951);
+      for (const y of [.3,1.85,3.06]) add(x,y,z,.24,.08,.25,0x373e40);
+    }
+    add(p.x(309)-.24,3.32,p.z(132),.22,.17,32.25,0x393f3f);
+    for (const v of [106,137,168]) {
+      const x = p.x(309)-.21, z = p.z(v);
+      add(x,.935,z,.28,.06,2.61,0x525858);
+      add(x,2.54,z,.24,.09,2.66,0x414743);
+    }
+  });
+  const loading = prints(surface(512,387,(ctx,random) => {
+    ctx.fillStyle = '#3b4240';
+    ctx.fillRect(0,0,512,512);
+    ctx.fillStyle = '#813c2b';
+    ctx.fillRect(4,14,504,484);
+    ctx.strokeStyle = ctx.fillStyle = '#d7c9a6';
+    ctx.lineWidth = 5;
+    ctx.strokeRect(12,35,488,442);
+    ctx.translate(256,259);
+    ctx.scale(1,3.7);
+    ctx.textAlign = 'center';
+    ctx.font = 'bold 81px sans-serif';
+    ctx.fillText('ПОГРУЗКА',0,29,449);
+    ctx.resetTransform();
+    for (let j=0;j<3500;j++) {
+      ctx.fillStyle = j%2 ? '#40362c77' : '#b89b7244';
+      ctx.fillRect(random()*512,random()*512,random()*5,random()*16);
+    }
+  }));
+  loading.place(p.x(410),2.33,faceZ+.018,0,3.55,.87);
+  loading.finish();
+
   // ---- beyond the wall: flats, water tower and stacks
   p.flats([[-58, -20, 16, 13, 40], [-56, 30, 14, 10, 26], [60, -8, 16, 15, 44], [58, 40, 18, 11, 24],
     [-24, -66, 34, 12, 16], [26, -68, 30, 16, 16], [-10, 70, 40, 12, 18], [36, 72, 24, 16, 18]], [0x8d8b84, 0x9b8f80, 0x7f868a]);
