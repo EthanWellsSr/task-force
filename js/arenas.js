@@ -4222,18 +4222,79 @@ function buildDeadLease(scene, colliders) {
 
   for (const [u, v, w, d] of [[482, 232, .5, 4], [468, 210, 3, .5], [440, 124.5, 5, .6], [488, 124.5, 4, .6],
     [394.5, 178, .5, 2.6], [394.5, 236, .5, 3], [511.5, 222, .5, 3], [496, 299, .5, 3]]) p.cabinet(p.x(u), p.z(v), w, d, LOCKER);
-  for (const [u, v] of [[460, 63], [485, 63], [460, 94], [486, 94]]) {
-    const x = p.x(u), z = p.z(v);
-    k.box(x, .75, z, 2.3, 1.5, 2.3, 0x5b625b); k.box(x, 1.75, z, 1.3, .5, 1.3, 0x4b514c);
-    k.trim(scene, add => {
-      add(x, .08, z, 2.6, .16, 2.6, 0x2d3130); add(x, 1.5, z, 2.4, .08, 2.4, 0x3c423e);
-      for (const s of [-1, 1]) for (let i = 0; i < 7; i++) {
-        add(x + s * 1.17, .75, z - .9 + i * .3, .05, 1.1, .07, 0x323734);
-        add(x - .9 + i * .3, .75, z + s * 1.17, .07, 1.1, .05, 0x323734);
+  // Weathered switchgear. All four cabinets retain their original hulls.
+  const meters = prints(surface(512,630,(ctx,random) => {
+    ctx.fillStyle = '#363831';
+    ctx.fillRect(0,0,512,512);
+    ctx.fillStyle = '#827e6a';
+    ctx.fillRect(8,10,496,492);
+    for (const x of [98,256,414]) {
+      ctx.fillStyle = '#262c2c';
+      ctx.fillRect(x-70,32,140,234);
+      ctx.fillStyle = '#cbc7ac';
+      ctx.fillRect(x-62,48,124,199);
+      ctx.save();
+      ctx.translate(x,228);
+      ctx.scale(1,1.8);
+      ctx.rotate(-.72);
+      for (let j=0;j<=16;j++) {
+        ctx.fillStyle = j>12 ? '#9e3020' : '#302e28';
+        ctx.fillRect(-1,-82,2,j%4 ? 8 : 15);
+        ctx.rotate(.09);
       }
-      add(x, 1.75, z + .67, .5, .25, .05, 0xc08a35);
+      ctx.rotate(random()*.85-1.3);
+      ctx.fillStyle = '#43291f';
+      ctx.fillRect(-2,-71,4,72);
+      ctx.restore();
+      ctx.fillStyle = '#242723';
+      ctx.fillRect(x-65,283,130,40);
+      for (let y=359;y<482;y+=24) ctx.fillRect(x-64,y,128,12);
+    }
+    for (let i=0;i<6400;i++) {
+      ctx.fillStyle = i%3 ? '#321e1155' : '#d4cfbc40';
+      ctx.fillRect(random()*512,random()*512,random()*5,random()*7);
+    }
+  }));
+  const danger = prints(surface(256,92,(ctx,random) => {
+    ctx.fillStyle = '#c59a3e';
+    ctx.fillRect(0,0,256,256);
+    ctx.fillStyle = '#171b18';
+    ctx.font = 'bold 60px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('380 В',128,225);
+    ctx.beginPath();
+    for (const [x,y] of [[119,19],[166,19],[128,74],[169,74],[90,155],[116,97],[87,97]]) ctx.lineTo(x,y);
+    ctx.fill();
+    for (let i=0;i<460;i++) ctx.clearRect(random()*256,random()*256,random()*6,random()*5);
+  }),.45);
+  for (const [u,v,tint] of [[460,63,0x5b625b],[485,63,0x556163],[460,94,0x67604f],[486,94,0x454d4a]]) {
+    const x = p.x(u), z = p.z(v), side = v===63 ? 1 : -1;
+    k.box(x,.75,z,2.3,1.5,2.3,tint);
+    k.box(x,1.75,z,1.3,.5,1.3,0x4b514c);
+    meters.place(x,1.75,z+side*.677,side>0?0:Math.PI,.86,.34);
+    danger.place(x,1.04,z+side*1.219,side>0?0:Math.PI,.29,.29);
+    k.trim(scene,add => {
+      add(x,.08,z,2.6,.16,2.6,0x2d3130);
+      add(x,1.5,z,2.4,.08,2.4,0x3c423e);
+      add(x,1.99,z,1.37,.05,1.37,0x313531);
+      add(x,1.75,z+side*.657,.9,.38,.032,0x222628);
+      add(x,.81,z+side*1.177,.78,1.13,.066,0x282d2b);
+      add(x,.81,z+side*1.201,.73,1.08,.03,0x71746a);
+      for (let i=0;i<7;i++) add(x,.4+i*.048,z+side*1.225,.53,.022,.024,0x313630);
+      for (const sign of [-1,1]) {
+        for (let i=0;i<9;i++) {
+          add(x+sign*1.17,.81,z-.96+i*.24,.08,1.15,.085,0x363b36);
+          if (sign!==side || Math.abs(i-4)>1)
+            add(x-.96+i*.24,.81,z+sign*1.17,.085,1.15,.08,0x363b36);
+        }
+        for (let j=0;j<3;j++) add(x+sign*.31,.35+j*.44,z+side*1.222,.033,.033,.025,0x292925);
+        for (let i=0;i<5;i++) add(x+sign*.654,1.64+i*.055,z,.024,.028,.98,0x202625);
+        add(x+sign*.5,1.75,z+side*.663,.064,.065,.032,sign<0?0x812c1d:0x374433);
+      }
     });
   }
+  meters.finish();
+  danger.finish();
   k.box(p.x(481), .5, p.z(79.5), 9.4, 1, .35, CONC);
   for (const [u, v, s] of [[555, 66, 1.3], [556, 75, 1.2], [554, 84, 1.3], [383, 32, 1.2], [390, 30, 1], [547, 113, 1.1]]) k.crate(p.x(u), p.z(v), s, CRATE);
 
