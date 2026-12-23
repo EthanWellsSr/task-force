@@ -3575,7 +3575,7 @@ function buildDeadLease(scene, colliders) {
   const W = 40, D = 47.2, H = 3.3, TALL = 5.4;
   const CONC = 0x8a8a84, OFFICE = 0xa19f92, INNER = 0xb8b4a8, BRICK = 0x8b6f5e,
         LOCKER = 0x5a6a72, CRATE = 0x6f5f3f, ASPHALT = 0x5c5a50, FLOOR = 0x8a857c,
-        ROOF = 0x6d6a63, CEIL = 0xa8a59a, RUST = 0x7a5a48, DOCK = .9, SLAB = 0x98958a;
+        ROOF = 0x6d6a63, CEIL = 0xa8a59a, RUST = 0x7a5a48, ANNEX = 0xaaa594, DOCK = .9, SLAB = 0x98958a;
   const ns = { solid: false }, nsf = { solid: false, shadow: false };
   scene.background = new THREE.Color(0xc3c6bb);
   scene.fog = new THREE.Fog(0xc3c6bb, 60, 165);
@@ -3674,8 +3674,8 @@ function buildDeadLease(scene, colliders) {
   // The street side is mesh on a low plinth. Its hull still runs full height.
   p.wall(614,354,614,149,.8,CONC,{t:.3});
   k.blocker(p.x(614),6.8,p.z(251.5),.3,12,205*.215);
-  p.mass(246, 340, 291.5, 361, 6, BRICK); p.mass(246, 361, 281, 412, 6, BRICK);
-  p.mass(244.5, 428, 289, 478, 7.5, OFFICE); p.mass(493, 339, 549.5, 393, 6.5, BRICK);
+  p.mass(246, 340, 291.5, 361, 6, ANNEX); p.mass(246, 361, 281, 412, 6, ANNEX);
+  p.mass(244.5, 428, 289, 478, 7.5, OFFICE); p.mass(493, 339, 549.5, 393, 6.5, ANNEX);
 
   // ---- outer walls. Windows are vaultable; every plan opening is a door.
   // `room` names the side with plaster on it, the other keeps the block facing.
@@ -4851,26 +4851,32 @@ function buildDeadLease(scene, colliders) {
     stencil.finish();
   }
 
-  // Red works brick for the annexes, laid in stretcher bond and patched.
-  k.mat(BRICK).map = surface(1024,664,(ctx,random) => {
-    ctx.fillStyle = '#a7a08f'; ctx.fillRect(0,0,1024,1024);
-    const w = 1024/22, h = 1024/72, drift = Array.from({length:18},() => [random()*1024,random()*1024,60+random()*150,random()-.5]);
-    for (let j=0;j<72;j++) for (let i=-1;i<22;i++) {
-      const x = (i+(j&1)/2)*w, y = j*h; let l = 150+random()*46;
-      for (const [a,b,r,t] of drift) l += t*70*Math.max(0,1-Math.hypot(x-a,y-b)/r);
-      if (random()<.05) l *= .66;
-      const colour = `rgb(${l*1.02|0},${l*.82|0},${l*.74|0})`;
-      ctx.fillStyle = colour;
-      for (const a of [0,1024]) ctx.fillRect(x+a+1.4,y+1.4,w-2.6,h-2.8);
-      ctx.fillStyle = '#ffffff1c'; ctx.fillRect(x+1.4,y+h-3.4,w-2.6,1.6);
-      if (random()<.02) { ctx.fillStyle = '#3a2a22'; ctx.fillRect(x+2,y+2,w*(.3+random()*.6),h-4); }
+  // Annex render: cream over a teal storey band, blown off the block in sheets.
+  k.mat(ANNEX).map = surface(1024,665,(ctx,random) => {
+    const m = 1024/6;
+    ctx.fillStyle = '#d2ccb8'; ctx.fillRect(0,0,1024,1024);
+    ctx.fillStyle = '#6f9490'; ctx.fillRect(0,0,1024,2.55*m);
+    ctx.fillStyle = '#8b897a'; ctx.fillRect(0,2.55*m,1024,.12*m);
+    ctx.fillStyle = '#7b786a'; ctx.fillRect(0,0,1024,.5*m);
+    for (let i=0;i<150;i++) {
+      const x = random()*1024, y = random()*1024, r = 30+random()*130, g = ctx.createRadialGradient(x,y,0,x,y,r);
+      g.addColorStop(0,['#3f3d3040','#efe9d62c','#5b574638'][i%3]); g.addColorStop(1,'#77706000'); ctx.fillStyle = g; ctx.fillRect(x-r,y-r,2*r,2*r);
     }
-    for (let i=0;i<120;i++) {
-      const x = random()*1024, y = random()*1024, r = 20+random()*90, g = ctx.createRadialGradient(x,y,0,x,y,r);
-      g.addColorStop(0,['#2a262048','#c9c3ae38','#3c3f2a40'][i%3]); g.addColorStop(1,'#77706000'); ctx.fillStyle = g; ctx.fillRect(x-r,y-r,2*r,2*r);
+    const shed = (x,y,size) => {
+      const path = new Path2D(), n = 26;
+      for (let i=0;i<n;i++) { const a = i/n*Math.PI*2, q = size*(.55+random()*.55); path.lineTo(x+Math.cos(a)*q*1.35,y+Math.sin(a)*q); }
+      path.closePath();
+      ctx.save(); ctx.fillStyle = '#918c7b'; ctx.fill(path); ctx.clip(path);
+      for (let b=0;b<1024;b+=32) for (let a=-1;a<17;a++) { ctx.fillStyle = ['#a39c89','#99927f','#aba491'][Math.floor(random()*3)]; ctx.fillRect(a*64+(b/32%2)*32+2,b+2,60,28); }
+      ctx.restore(); ctx.strokeStyle = '#eae4d0a0'; ctx.lineWidth = 3; ctx.stroke(path);
+    };
+    for (let i=0;i<15;i++) shed(60+random()*900,40+random()*930,14+random()**2*85);
+    for (let i=0;i<100;i++) {
+      const x = random()*1024, h = 60+random()**2*430, top = i%3 ? 1024 : 2.6*m, g = ctx.createLinearGradient(0,top,0,top-h);
+      g.addColorStop(0,i%4 ? '#29261d88' : '#6c3f2590'); g.addColorStop(1,'#29261d00'); ctx.fillStyle = g; ctx.fillRect(x,top-h,2+random()*12,h);
     }
-    for (let i=0;i<60;i++) { ctx.fillStyle = '#1f1c1826'; ctx.fillRect(random()*1024,random()*700,3+random()*14,80+random()*250); }
-    for (let i=0;i<16000;i++) { ctx.fillStyle = i%2 ? '#1f181430' : '#efe6d224'; ctx.fillRect(random()*1024,random()*1024,2,1); }
+    const foot = ctx.createLinearGradient(0,0,0,.9*m); foot.addColorStop(0,'#23241ad0'); foot.addColorStop(1,'#33362600'); ctx.fillStyle = foot; ctx.fillRect(0,0,1024,.9*m);
+    for (let i=0;i<20000;i++) { ctx.fillStyle = i%2 ? '#29251c30' : '#f7f1de26'; ctx.fillRect(random()*1024,random()*1024,2,1); }
   });
 
   // Exposed slab: open joints, damp, moss in the cracks and years of spills.
@@ -5877,7 +5883,7 @@ function buildDeadLease(scene, colliders) {
       });
       p.wheels(g,[[-.82,-1.3],[.82,-1.3],[-.82,1.25],[.82,1.25]],.37,.24);
     }
-    van(46.4,12,0,0x7d8a7c); van(46.4,-15,.03,0x9c988a); van(46.3,34,Math.PI,0x6b7f8a);
+    van(-43.6,3.5,Math.PI,0xb2ad9b); van(-43.7,33,Math.PI,0x8b8f86); van(46.4,12,0,0x7d8a7c); van(46.4,-15,.03,0x9c988a); van(46.3,34,Math.PI,0x6b7f8a);
     // Concrete lamp standards, and the timber line that feeds the works.
     k.trim(scene,add => {
       for (const z of [-34,-12,10,32]) { add(48.35,3.7,z,.22,7.4,.22,0x8b897d); add(47.5,7.35,z,1.9,.09,.09,0x6c6e68); add(46.7,7.28,z,.62,.13,.26,0x9b9d95); }
@@ -5895,10 +5901,65 @@ function buildDeadLease(scene, colliders) {
   // ---- beyond the wall: flats, water tower and stacks
   p.flats([[-58, -20, 16, 13, 40], [-56, 30, 14, 10, 26], [60, -8, 16, 15, 44], [61, 40, 18, 11, 24],
     [-24, -66, 34, 12, 16], [26, -68, 30, 16, 16], [-10, 70, 40, 12, 18], [36, 72, 24, 16, 18]], [0x8d8b84, 0x9b8f80, 0x7f868a]);
-  p.waterTower(-47, -34); p.waterTower(50, 24);
+  // The header tank stands on the west annex roof, over the yard.
+  {
+    const x = p.x(258), z = p.z(352), base = 6.1, tin = scorched(951,'#7f7466');
+    const drum = (geometry,y,m = tin) => { const mesh = new THREE.Mesh(geometry,m); mesh.position.set(x,y,z); mesh.castShadow = mesh.receiveShadow = true; scene.add(mesh); };
+    drum(new THREE.CylinderGeometry(1.45,1.45,2.3,30),base+4.35);
+    drum(new THREE.ConeGeometry(1.55,.5,30),base+5.75);
+    drum(new THREE.CylinderGeometry(1.45,.5,.55,30),base+2.92);
+    for (const y of [3.3,4.35,5.4]) drum(new THREE.TorusGeometry(1.46,.03,6,40).rotateX(Math.PI/2),base+y);
+    drum(new THREE.CylinderGeometry(.09,.09,2.7,10),base+1.35,k.mat(0x4a3f34));
+    k.trim(scene,add => {
+      for (const a of [-1.02,1.02]) {
+        for (const b of [-1.02,1.02]) add(x+a,base+1.6,z+b,.13,3.2,.13,0x44443b);
+        for (const y of [.75,1.9,3.1]) { add(x+a,base+y,z,.07,.07,2.04,0x44443b); add(x,base+y,z+a,2.04,.07,.07,0x44443b); }
+      }
+      for (const s of [-.17,.17]) add(x+1.53,base+2.8,z+s,.03,5.4,.03,0x3a3a33);
+      for (let i=0;i<15;i++) add(x+1.53,base+.3+i*.35,z,.025,.025,.34,0x3a3a33);
+    });
+  }
   for (const [x, z, h] of [[24, -58, 24], [30, -59, 20]]) {
     const stack = new THREE.Mesh(new THREE.CylinderGeometry(1, 1.25, h, 16), k.mat(BRICK));
     stack.position.set(x, h / 2, z); scene.add(stack);
+  }
+
+  // Yard lamps along the south wall, feeder poles by the building, and the
+  // stop sign at the mouth of the car park.
+  {
+    const wood = 0x554735, pole = (u,v) => { const x = p.x(u), z = p.z(v); k.blocker(x,1.5,z,.26,3,.26); return [x,z]; };
+    k.trim(scene,add => {
+      for (const [u,v,s] of [[305,451,-1],[355,453,-1],[432,453,-1],[488.5,411,0]]) {
+        const [x,z] = pole(u,v);
+        add(x,3.4,z,.13,6.8,.13,0x77786f); add(x,.35,z,.24,.7,.24,0x605f55);
+        add(x+(s?0:-.55),6.8,z+s*.55,s?.07:1.2,.07,s?1.2:.07,0x77786f); add(x+(s?0:-1.15),6.74,z+s*1.15,s?.3:.6,.13,s?.6:.3,0xa3a59b);
+      }
+      for (const [u,v] of [[379,319],[551.5,316.5],[493.5,318]]) {
+        const [x,z] = pole(u,v);
+        add(x,4.1,z,.22,8.2,.22,wood); add(x,.4,z,.235,.8,.235,0xb1ada0);
+        add(x,7.6,z,1.8,.1,.1,wood); add(x,7.05,z,1.3,.09,.09,wood);
+        for (const o of [-.8,-.4,.4,.8]) add(x+o,7.74,z,.07,.16,.07,0xa7aca2);
+        add(x+.25,5.9,z,.36,.85,.36,0x7f8c8a); add(x+.25,6.4,z,.1,.18,.1,0x3a3a34); add(x-.13,2.2,z,.08,.75,.3,0x4b5a62);
+      }
+      const [x,z] = [p.x(572),p.z(314)];
+      add(x,1.05,z,.055,2.1,.055,0x7c7e76);
+    });
+    const spans = [];
+    for (const [a,b] of [[[379,319],[493.5,318]],[[493.5,318],[551.5,316.5]],[[551.5,316.5],[653,318]],[[379,319],[236,337]]]) for (const o of [-.4,.4]) for (let j=0;j<12;j++) for (const t of [j/12,(j+1)/12])
+      spans.push(p.x(mix(a[0],b[0],t))+o,7.72-.7*4*t*(1-t),p.z(mix(a[1],b[1],t)));
+    const line = new THREE.BufferGeometry(); line.setAttribute('position',new THREE.Float32BufferAttribute(spans,3));
+    scene.add(new THREE.LineSegments(line,new THREE.LineBasicMaterial({color:0x23241f})));
+    const stop = prints(surface(256,417,(ctx,random) => {
+      ctx.clearRect(0,0,256,256);
+      const oct = (r,c) => { ctx.fillStyle = c; ctx.beginPath(); for (let i=0;i<8;i++) { const a = Math.PI/8+i*Math.PI/4; ctx.lineTo(128+Math.cos(a)*r,128+Math.sin(a)*r); } ctx.fill(); };
+      oct(127,'#d5d0c1'); oct(116,'#96292a');
+      ctx.fillStyle = '#e0dccd'; ctx.font = 'bold 74px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('СТОП',128,154,196);
+      ctx.globalCompositeOperation = 'source-atop';
+      for (let i=0;i<420;i++) { ctx.fillStyle = i%3 ? '#4a302055' : '#d9d0bd30'; ctx.fillRect(random()*256,random()*256,random()*9,random()*12); }
+      for (const [a,b] of [[82,92],[187,176]]) { ctx.fillStyle = '#5b351f'; ctx.beginPath(); ctx.arc(a,b,11,0,7); ctx.fill(); ctx.fillStyle = '#12110f'; ctx.beginPath(); ctx.arc(a,b,5,0,7); ctx.fill(); }
+    }),.5);
+    stop.place(p.x(572),2.15,p.z(314)+.035,.12,.72,.72); stop.place(p.x(572),2.15,p.z(314)-.035,.12+Math.PI,.72,.72);
+    stop.finish();
   }
 
   // Sown once every hull is standing, so nothing grows through cover.
