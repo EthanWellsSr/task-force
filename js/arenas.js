@@ -888,6 +888,93 @@ function buildBreachworks(scene, colliders) {
     }
   });
   scene.add(ribs);
+  // Use a light torn edge, a recessed centre and a rusty run below older hits.
+  function metalHits(ctx, random, x, y, count, spread, size) {
+    for (let i=0;i<count;i++) {
+      const angle = random()*Math.PI*2, distance = random()*spread;
+      const u = x + Math.cos(angle)*distance, v = y + Math.sin(angle)*distance*.69;
+      const r = size*(.55+random());
+      const stain = ctx.createRadialGradient(u,v,0,u,v,r*4);
+      stain.addColorStop(0,'#180d09');
+      stain.addColorStop(.34,'#52220dce');
+      stain.addColorStop(1,'#9f421500');
+      ctx.fillStyle = stain;
+      ctx.fillRect(u-r*4,v-r*4,r*8,r*8);
+      ctx.fillStyle = '#91370891';
+      ctx.fillRect(u-r*.36,v,r*.63,-random()*r*9);
+      ctx.fillStyle = '#ffe2b0';
+      ctx.beginPath();
+      for (let n=0;n<10;n++) {
+        const a = n*Math.PI/5, length = r*(.82+random()*.62);
+        ctx.lineTo(u+Math.cos(a)*length,v+Math.sin(a)*length);
+      }
+      ctx.fill();
+      ctx.fillStyle = '#100e0c';
+      ctx.beginPath();
+      ctx.arc(u,v+r*.17,r*.84,0,Math.PI*2);
+      ctx.fill();
+    }
+  }
+
+  function wreckSkin(variant) {
+    if (typeof document === 'undefined') return surfaceGrain;
+    return paintLayer(1024,1024,variant+617,(ctx,random) => {
+      ctx.fillStyle = '#e2dfd5';
+      ctx.fillRect(0,0,1024,1024);
+      // Fading, scoured paint and irregular islands of bare oxidised steel.
+      for (let i=0;i<680;i++) {
+        const x = random()*1024, y = random()*1024, r = 8+random()*96;
+        const haze = ctx.createRadialGradient(x,y,0,x,y,r);
+        haze.addColorStop(0,i%4 ? '#422b1832' : '#fff5dc82');
+        haze.addColorStop(1,'#5d391500');
+        ctx.fillStyle = haze;
+        ctx.fillRect(x-r,y-r,r*2,r*2);
+      }
+      for (let i=0;i<410;i++) {
+        const x = random()*1024, y = random()*1024;
+        for (let n=0;n<43;n++) {
+          const a = random()*6.28, r = random()**2*28;
+          ctx.fillStyle = ['#c15819b8','#723513ed','#4a2512b0','#f5d7a78c'][n%4];
+          ctx.fillRect(x+r*Math.sin(a),y+r*Math.cos(a)*.64,random()*8,random()*4);
+        }
+      }
+      for (const row of [0,256]) {
+        ctx.save();
+        ctx.translate(0,row);
+        const mud = ctx.createLinearGradient(0,28,0,132);
+        mud.addColorStop(0,'#341d0bc9');
+        mud.addColorStop(1,'#95572a00');
+        ctx.fillStyle = mud;
+        ctx.fillRect(0,0,1024,132);
+        for (let i=0;i<2800;i++) {
+          ctx.fillStyle = i%3 ? '#642a10a4' : '#edb46985';
+          ctx.fillRect(random()*1024,30+random()**2*77,random()*5,random()*4);
+        }
+        ctx.lineWidth = 2.6;
+        ctx.strokeStyle = '#29231bab';
+        ctx.beginPath();
+        ctx.moveTo(309,154);
+        ctx.lineTo(325,60);
+        ctx.lineTo(687,60);
+        ctx.lineTo(732,139);
+        ctx.moveTo(554,60);
+        ctx.lineTo(554,154);
+        ctx.moveTo(56,149);
+        ctx.lineTo(965,149);
+        ctx.stroke();
+        for (let i=0;i<5;i++) metalHits(ctx,random,120+random()*790,82+random()*52,7,68,3.8);
+        ctx.restore();
+      }
+      for (const start of [0,512])
+        metalHits(ctx,random,start+165+random()*170,880,17,146,4);
+      for (const x of [151,520,901]) metalHits(ctx,random,x,620+random()*55,11,96,4.4);
+      for (let i=0;i<9000;i++) {
+        ctx.fillStyle = i%3 ? '#24140850' : '#fffde1a1';
+        ctx.fillRect(random()*1024,random()*1024,random()**5*29+1,1);
+      }
+    });
+  }
+
   // Wrecks retain the stock two-piece collision hull. Loft the visible
   // sheet metal through longitudinal sections, including the wheel arches.
   function wreck(x, z, colour, variant) {
@@ -962,7 +1049,7 @@ function buildBreachworks(scene, colliders) {
     shell.setIndex(indices);
     shell.computeVertexNormals();
     const metal = new THREE.Mesh(shell,new THREE.MeshPhongMaterial({
-      vertexColors:true, map:surfaceGrain, specular:0x171513, shininess:14, side:THREE.DoubleSide,
+      vertexColors:true, map:wreckSkin(variant), specular:0x171513, shininess:14, side:THREE.DoubleSide,
     }));
     metal.castShadow = metal.receiveShadow = true;
     body.add(metal);
@@ -1006,8 +1093,8 @@ function buildBreachworks(scene, colliders) {
     wheels.castShadow = wheels.receiveShadow = true;
     body.add(wheels);
   }
-  wreck(p.x(406),p.z(209),0x988874,-1);
-  wreck(p.x(467),p.z(266),0x74868a,1);
+  wreck(p.x(406),p.z(209),0xb4a38a,-1);
+  wreck(p.x(467),p.z(266),0x839da6,1);
   k.crate(p.x(367), p.z(301), 1.2, CRATE); k.crate(p.x(375), p.z(304), 1, CRATE);
   k.crate(p.x(389), p.z(236), 1, CRATE); k.crate(p.x(492), p.z(236), 1, CRATE);
   k.crate(p.x(447), p.z(192), 1.2, CRATE); k.crate(p.x(456), p.z(191), 1, CRATE);
