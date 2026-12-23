@@ -1712,6 +1712,55 @@ function buildBreachworks(scene, colliders) {
     }));
   }
 
+  // Kick boards take boot strikes and damp along the slab. Align their
+  // fixings with the battens instead of stretching one strip over the wall.
+  if (typeof document !== 'undefined') {
+    const kick = paintLayer(768,512,145,(ctx,random) => {
+      for (let i=0;i<4;i++) {
+        ctx.save();
+        ctx.translate(0,i*128);
+        ctx.beginPath();
+        ctx.rect(0,0,768,128);
+        ctx.clip();
+        const dirt = ctx.createLinearGradient(0,0,0,128);
+        dirt.addColorStop(0,'#352717');
+        dirt.addColorStop(.73,i===2 ? '#947349' : '#755335');
+        dirt.addColorStop(1,'#866241');
+        ctx.fillStyle = dirt;
+        ctx.fillRect(0,0,768,128);
+        for (let j=0;j<970;j++) {
+          ctx.fillStyle = j%2 ? '#2f190b53' : '#c99a6843';
+          ctx.fillRect(random()*768,random()*128,random()**2*95,1+random()*2);
+        }
+        for (let j=0;j<18;j++) {
+          ctx.save();
+          ctx.translate(random()*768,random()*90);
+          ctx.rotate(random()-.5);
+          for (let n=0;n<9;n++) {
+            ctx.fillStyle = n%4 ? '#221e1987' : '#d6ad76a5';
+            ctx.fillRect(random()*44,random()*14,random()*67,1+random()*4);
+          }
+          ctx.restore();
+        }
+        for (const x of [24,744]) for (const y of [27,103]) {
+          ctx.fillStyle = '#332414';
+          ctx.beginPath();
+          ctx.arc(x,y,6,0,2*Math.PI);
+          ctx.fill();
+          ctx.fillStyle = '#958775';
+          ctx.fillRect(x-3,y,6,2);
+        }
+        ctx.restore();
+      }
+    });
+    let row = 0;
+    rangeFaces(kick,face => eachSheet(({at,across,available}) => {
+      const w = available+.045;
+      for (const side of [-1,1])
+        face(...at(-w/2,.002,.096*side),across(w),[0,.196,0],0,(row++%4+.01)/4,1,.245);
+    }));
+  }
+
   // Hardware stays on the solid side of each cut. Hinge leaves and the
   // empty latch recess remain where the practice doors were stripped.
   function trimCuts(windows,draw) {
