@@ -466,6 +466,61 @@ function buildBreachworks(scene, colliders) {
     return map;
   }
 
+  // Copy the base tile before painting. MapKit projects V from world height,
+  // so the damp edge stays at floor level even on a cropped wall section.
+  function weatherFinish(colours, seed, paint) {
+    if (typeof document === 'undefined') return;
+    const { width, height, data } = k.mat(colours[0]).map.image;
+    const map = paintLayer(width, height, seed, (ctx, random) => {
+      ctx.putImageData(new ImageData(new Uint8ClampedArray(data), width, height), 0, 0);
+      paint(ctx, random);
+    });
+    map.wrapS = map.wrapT = THREE.RepeatWrapping;
+    for (const colour of colours) k.mat(colour).map = map;
+  }
+
+  weatherFinish([PLY, PLY2, WOOD], 317, (ctx, random) => {
+    const grime = ctx.createLinearGradient(0,0,0,74);
+    grime.addColorStop(0,'#382816ab');
+    grime.addColorStop(1,'#65543700');
+    ctx.fillStyle = grime;
+    ctx.fillRect(0,0,512,74);
+    for (let i = 0; i < 850; i++) {
+      ctx.fillStyle = i % 3 ? '#422a1418' : '#fff4c64a';
+      ctx.fillRect(random()*512,random()*512,.4+random()*2,random()*55);
+    }
+    // Small splits and knots run along the veneer grain.
+    for (let i = 0; i < 45; i++) {
+      const x = 6+random()*500, y = random()*512;
+      ctx.strokeStyle = '#512d1866';
+      ctx.beginPath();
+      ctx.ellipse(x,y,1+random()*2,3+random()*6,0,0,Math.PI*2);
+      ctx.stroke();
+      ctx.fillStyle = '#462b1d77';
+      ctx.fillRect(x-1,y-3,2,6);
+      ctx.fillRect(x,y,1,random()*34);
+    }
+    for (let i = 0; i < 9; i++) {
+      const x = random()*512, y = 61+random()*124;
+      for (let n = 0; n < 5; n++) {
+        const u = x+(random()-.5)*44, v = y+(random()-.5)*38;
+        ctx.fillStyle = '#794d2b88';
+        ctx.beginPath();
+        ctx.arc(u,v,1.5+random()*2,0,Math.PI*2);
+        ctx.fill();
+        ctx.fillStyle = '#fff6d4';
+        ctx.fillRect(u-1,v-2,1,3+random()*6);
+        ctx.fillStyle = '#271d15';
+        ctx.fillRect(u-1,v-1,2,2);
+      }
+    }
+    // Dust, splinters and old adhesive cling to the lower kick zone.
+    for (let i = 0; i < 1400; i++) {
+      ctx.fillStyle = i%4 ? '#37221555' : '#f6ddab88';
+      ctx.fillRect(random()*512,random()**2*61,1+random()*4,1+random()*2);
+    }
+  });
+
   // World-sized overlay keeps cracks unique and tyre marks under the wrecks.
   if (typeof document !== 'undefined') {
     const map = paintLayer(1024, 2048, 541, (ctx, random) => {
