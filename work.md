@@ -4,13 +4,6 @@ Scope rules I'm using: single-file or tight edits to existing modules, testable 
 opening index.html or running checks/*.cjs, no new toolchains or assets beyond what's
 in the repo. Easiest first:
 
-38. Sprint-exhaustion lockout cue. Stamina bottoms out and sprint hard-locks
-    until it regenerates past the hysteresis floor — but #sprintBar just sits
-    empty, so the lockout reads as "still regenerating" rather than "locked".
-    On the exhaustion edge, flash the sprint bar once (amber class), re-arm when
-    stamina climbs back over the floor or a fresh sprint begins; reduced motion
-    keeps only the color cue. Verify in Playwright that draining stamina fires
-    the cue exactly once per lockout cycle and that recovery never re-triggers it.
 39. Grenade cook-fuse tell. Holding a cookable lethal starts player.cooking counting
     down toward detonation in hand (js/main.js), but nothing on screen says how long
     you have left — #grenadeCount just sits at its count while the fuse burns and a
@@ -71,6 +64,14 @@ in the repo. Easiest first:
     it the instant the axe is back in hand, and keep it quiet under reduced motion;
     verify in Playwright that throwing raises the cue, retrieval clears it, a
     second throw re-arms it, and the dry-click behavior never changes.
+47. End-screen personal-best tag. The match recap grid renders nine plain cells —
+    an all-time kill or headshot high looks identical to a routine game, so the
+    career beat passes unannounced (ui.js endStats cells, profile.js holds lifetime
+    totals but no per-match bests). Track match-kill and headshot maxima in the
+    profile at commit time, then tag any recap cell that beats its old best with
+    a small amber "BEST" chip; verify in Playwright that seeding higher lifetime
+    stats suppresses the tag, a committing match above them earns exactly the right
+    chips, and a follow-up match below the record stays clean.
 
 Notes on my odds: items 3, 4, 7 are solid fits for me — mostly reading code,
 small targeted edits, verifiable in place. Items 2, 6, 8, 9 need more taste but are doable.

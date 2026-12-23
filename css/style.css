@@ -641,6 +641,15 @@ label { display:block; font-size:10px; letter-spacing:2px; color:#b7c1c9; margin
 #healthBar { height:100%; transition:width .15s, background .15s; }
 #sprintWrap { height:3px; }
 #sprintBar { height:100%; background:#e0ecf7; }
+/* #38: a bottomed-out sprint locks the stamina line amber with one soft flash
+   at the exhaustion edge */
+#sprintWrap.locked #sprintBar { background:#ffbc50; }
+#sprintWrap.locked.pulse #sprintBar { animation:sprintLock .6s ease-out 1; }
+@keyframes sprintLock {
+  0% { opacity:.25; }
+  45% { opacity:1; }
+  100% { opacity:1; }
+}
 @media(max-width:820px) {
   .team-score .tname { display:none; }
   #killfeed { top:85px; max-width:42vw; }

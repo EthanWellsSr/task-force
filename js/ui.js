@@ -1217,6 +1217,17 @@ const UI = {
       hb.style.background = p.hp > 55 ? '#80e7c4' : p.hp > 25 ? '#ffbc50' : '#ff735e';
       this.$('vignette').style.opacity = p.hp < 100 ? Math.min(0.9, (100 - p.hp) / 90) * (p.hp < 40 ? 1 : 0.6) : 0;
     }
+    // #38: the vitals strip's stamina line had never been wired up — draw it
+    // from player.stamina, and mark the exhaustion lockout: amber held while
+    // winded, one soft flash at the moment sprint hard-locks out.
+    const st = Math.max(0, Math.min(1, p.stamina));
+    if (c.stam !== st) { c.stam = st; this.$('sprintBar').style.width = (st * 100).toFixed(1) + '%'; }
+    const winded = p.winded;
+    if (c.winded !== winded) {
+      c.winded = winded;
+      this.$('sprintWrap').classList.toggle('locked', winded);
+      if (winded) this.sprintLockoutPulse();
+    }
     // #24: critical-health warning — under 25% HP a red pulse rides the screen
     // edges and a slow heartbeat loops until healed or killed. Reduced motion
     // drops both cues (the base vignette and the red health bar still carry it).
@@ -1334,6 +1345,16 @@ const UI = {
       name.classList.remove('swapflash', 'swapanim');
       count.classList.remove('swapflash', 'swapanim');
     }, 800);
+  },
+
+  // #38: sprint just hard-locked out — one soft flash on the stamina line marks
+  // the moment; reduced motion keeps only the amber hold.
+  sprintLockoutPulse() {
+    if (this.settings.reducedMotion) return;
+    const el = this.$('sprintBar');
+    el.classList.remove('pulse');
+    void el.offsetWidth; // restart the flash on every lockout edge
+    el.classList.add('pulse');
   },
 
   // XP earned in quick succession adds up in one popup beside the crosshair.
