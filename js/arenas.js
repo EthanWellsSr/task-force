@@ -3653,6 +3653,31 @@ function buildDeadLease(scene, colliders) {
     texture.anisotropy = 4;
     return texture;
   }
+  // The wall UVs are world-aligned, including lintels and short returns.
+  const plaster = k.mat(INNER);
+  const {data:stucco,width:resolution} = plaster.map.image;
+  plaster.map = surface(resolution,218,(ctx,random) => {
+    const wash = ctx.createImageData(resolution,resolution);
+    wash.data.set(stucco);
+    for (let y=0;y<resolution*1.27/6;y++) {
+      const h = y*6/resolution;
+      const tint = h<.14 || (h>.99 && h<1.065) ? [.29,.35,.35] :
+        h<.16 || (h>=1.065 && h<1.08) ? [.64,.7,.68] :
+        h<1.18 ? [.43,.68,.72] : h>1.21 ? [1.15,.88,.46] : [1,1,1];
+      for (let x=0;x<resolution;x++) {
+        const i = 4*(y*resolution+x);
+        if (stucco[i]-stucco[i+2]>18 && h>.15) continue;
+        for (let c=0;c<3;c++) wash.data[i+c] *= tint[c];
+      }
+    }
+    ctx.putImageData(wash,0,0);
+    for (let i=0;i<240;i++) {
+      const x = random()*resolution, y = (i%2 ? random()*.35 : .93+random()*.34)*resolution/6;
+      ctx.fillStyle = i%3 ? '#251f193e' : '#efe2b955';
+      for (let j=0;j<5;j++) ctx.fillRect(x+random()*13,y+random()*3,random()*7,random()*1.5);
+    }
+  });
+
   const tiles = surface(1024,47,(ctx,random) => {
     ctx.fillStyle = '#585951';
     ctx.fillRect(0,0,1024,1024);
