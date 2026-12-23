@@ -3606,6 +3606,21 @@ function buildDeadLease(scene, colliders) {
         ctx.fillStyle = n%3 ? '#2a282336' : '#f7f3df49';
         ctx.fillRect(random()*512,random()*512,random()*2,1);
       }
+      // Dust, silt and trodden plaster over most of the pattern.
+      for (let n=0;n<230;n++) {
+        const x = random()*512, y = random()*512, r = 14+random()*62;
+        for (const a of [-512,0,512]) for (const b of [-512,0,512]) {
+          if (x+a<-r || x+a>512+r || y+b<-r || y+b>512+r) continue;
+          const dust = ctx.createRadialGradient(x+a,y+b,0,x+a,y+b,r), tone = ['#3b372a','#6f6a59','#2a271e','#8f8a78'][n%4];
+          dust.addColorStop(0,tone+'5c'); dust.addColorStop(1,tone+'00');
+          ctx.fillStyle = dust; ctx.fillRect(x+a-r,y+b-r,2*r,2*r);
+        }
+      }
+      for (let n=0;n<3400;n++) {
+        const s = random()**5*8+.7;
+        ctx.fillStyle = ['#a9a48f80','#8f8a7690','#3a362ab0','#6b6654a0'][n%4];
+        ctx.fillRect(random()*512,random()*512,s,s*(.4+random()*.6));
+      }
       for (let n=0;n<14;n++) {
         const x = 48+random()*416, y = 48+random()*416;
         const oil = ctx.createRadialGradient(x,y,3,x,y,45);
@@ -3656,8 +3671,8 @@ function buildDeadLease(scene, colliders) {
     }
   };
   const win = (c, w = 2.4) => [c, w, .95, 2.5];
-  out(376, 22, 564, 22, [], TALL, 1); out(376, 22, 376, 118, [[83.5, 2.3]], TALL, 1);
-  out(564, 22, 564, 118, [], TALL, -1); out(564, 118, 564, 148, [], H, -1);
+  out(376, 22, 564, 22, [], TALL); out(376, 22, 376, 118, [[83.5, 2.3]], TALL);
+  out(564, 22, 564, 118, [], TALL); out(564, 118, 564, 148, [], H, -1);
   out(309, 57, 376, 57, [win(330), win(343)], H, 1);
   out(309, 57, 309, 207, [win(106), win(137), win(168)], H, 1);
   out(309, 207, 376, 207, [[350, 3.2, 0, 2.6]], H, -1); out(376, 207, 376, 311, [[219, 2]], H, 1);
@@ -3733,7 +3748,7 @@ function buildDeadLease(scene, colliders) {
   wall(514.4, 258.4, 549.5, 258.4, [door(539.5)]);
 
   // Weather face over an inner wall. `side` picks the face it covers.
-  function clad(u1,v1,u2,v2,side,gaps = [],off = .08) {
+  function clad(u1,v1,u2,v2,side,gaps = [],off = .08,h = H) {
     const alongX = u1!==u2, along = q => alongX ? p.x(q) : p.z(q);
     const at = (alongX ? p.z(v1) : p.x(u1))+side*(off+.007);
     const [a,b] = (alongX ? [u1,u2] : [v1,v2]).map(along);
@@ -3745,10 +3760,11 @@ function buildDeadLease(scene, colliders) {
     let s = a;
     for (const [c,w,bottom = 0,top = 2.2] of gaps) {
       const l = along(c)-w/2, r = l+w;
-      sheet(s,l,0,H); sheet(l,r,0,bottom); sheet(l,r,top,H); s = r;
+      sheet(s,l,0,h); sheet(l,r,0,bottom); sheet(l,r,top,h); s = r;
     }
-    sheet(s,b,0,H);
+    sheet(s,b,0,h);
   }
+  clad(376,118,564,118,-1,[[532,3]],.08,TALL);
   clad(456,193,456,258,1,[],0);
   clad(456,193,491.5,193,1,[[485.3,1.75]]); clad(456,258,491.5,258,-1,[[460.5,1.65]]);
   clad(491.5,193,491.5,258,-1,[win(211),win(240)]);
@@ -3834,28 +3850,72 @@ function buildDeadLease(scene, colliders) {
     }
   });
 
-  const plaster = k.mat(INNER);
-  const {data:stucco,width:resolution} = plaster.map.image;
-  plaster.map = surface(resolution,218,(ctx,random) => {
-    const wash = ctx.createImageData(resolution,resolution);
-    wash.data.set(stucco);
-    for (let y=0;y<resolution*1.27/6;y++) {
-      const h = y*6/resolution;
-      const tint = h<.14 || (h>.99 && h<1.065) ? [.29,.35,.35] :
-        h<.16 || (h>=1.065 && h<1.08) ? [.64,.7,.68] :
-        h<1.18 ? [.49,.62,.62] : h>1.21 ? [.58,.62,.61] : [1,1,1];
-      for (let x=0;x<resolution;x++) {
-        const i = 4*(y*resolution+x);
-        if (stucco[i]-stucco[i+2]>18 && h>.15) continue;
-        for (let c=0;c<3;c++) wash.data[i+c] *= tint[c];
+  // Distemper over plaster: celadon dado, a brushed line, bare skim above.
+  // Mould creeps down from the slab and paint sheds in curled flakes.
+  k.mat(INNER).map = surface(1024,218,(ctx,random) => {
+    const m = 1024/6, dado = 1.22*m, head = 3.3*m;
+    ctx.fillStyle = '#cbc9bd'; ctx.fillRect(0,0,1024,1024);
+    ctx.fillStyle = '#93a68f'; ctx.fillRect(0,0,1024,dado);
+    ctx.fillStyle = '#6d8069'; ctx.fillRect(0,dado,1024,5);
+    ctx.fillStyle = '#5c5e53'; ctx.fillRect(0,0,1024,.13*m);
+    const blot = (x,y,r,tone,n = 9) => {
+      ctx.fillStyle = tone;
+      for (const w of [-1024,0,1024]) for (let i=0;i<n;i++) {
+        const a = i*2.4, q = r*Math.sqrt(i/n);
+        ctx.beginPath(); ctx.ellipse(x+w+Math.cos(a)*q,y+Math.sin(a)*q*.8,r*(.34+.1*(i%3)),r*(.26+.09*(i%4)),a,0,7); ctx.fill();
+      }
+    };
+    // Tidemarks and broad dirt.
+    for (let i=0;i<90;i++) {
+      const x = random()*1024, y = random()*1024, r = 50+random()*170;
+      const g = ctx.createRadialGradient(x,y,0,x,y,r), dark = random()<.6;
+      g.addColorStop(0,dark ? '#4f4c3b2c' : '#f5f2e424'); g.addColorStop(1,dark ? '#4f4c3b00' : '#f5f2e400');
+      ctx.fillStyle = g; ctx.fillRect(x-r,y-r,2*r,2*r);
+    }
+    // Shed paint. Periodic noise picks the bare areas, heaviest near the skirting
+    // and the slab, and its contour carries a pale torn lip.
+    const seed = Array.from({length:4096},random);
+    const field = (x,y,n) => {
+      const u = x/1024*n, v = y/1024*n, i = Math.floor(u), j = Math.floor(v), s = (u-i)*(u-i)*(3-2*(u-i)), t = (v-j)*(v-j)*(3-2*(v-j));
+      const at = (a,b) => seed[((a%n)*61+(b%n)*127+n*17)&4095];
+      return (at(i,j)*(1-s)+at(i+1,j)*s)*(1-t)+(at(i,j+1)*(1-s)+at(i+1,j+1)*s)*t;
+    };
+    const skin = ctx.getImageData(0,0,1024,1024), px = skin.data;
+    for (let y=0;y<1024;y++) for (let x=0;x<1024;x++) {
+      const h = y/m, n = field(x,y,7)*.5+field(x,y,19)*.25+field(x,y,53)*.15+field(x,y,140)*.1;
+      const bare = n-(.655-.1*Math.max(0,1-h/.7)-.07*Math.max(0,1-Math.abs(h-3.3)/.8));
+      if (bare<-.012) continue;
+      const i = (y*1024+x)*4, g = field(x,y,220)*26;
+      if (bare<0) { for (let c=0;c<3;c++) px[i+c] = Math.min(255,px[i+c]*1.16); continue; }
+      const deep = bare>.075, brick = deep && (y%22<2 || (x+(Math.floor(y/22)%2)*24)%48<2);
+      const tone = brick ? [120,114,100] : deep ? [128,100,80] : bare<.012 ? [84,80,68] : [150,146,132];
+      for (let c=0;c<3;c++) px[i+c] = tone[c]-13+g;
+    }
+    ctx.putImageData(skin,0,0);
+    // Mould below the ceiling line, with runs.
+    for (const top of [head,1024]) {
+      const g = ctx.createLinearGradient(0,top,0,top-.95*m);
+      g.addColorStop(0,'#26271fc4'); g.addColorStop(.35,'#3336297a'); g.addColorStop(1,'#3e413200');
+      ctx.fillStyle = g; ctx.fillRect(0,top-.95*m,1024,.95*m);
+      for (let i=0;i<620;i++) blot(random()*1024,top-random()**2.2*1.15*m,2+random()*11,'#23241c38',5);
+      for (let i=0;i<70;i++) {
+        const x = random()*1024, h = (.25+random()**2*1.5)*m, w = 3+random()*15;
+        const r = ctx.createLinearGradient(0,top,0,top-h);
+        r.addColorStop(0,'#25241ba0'); r.addColorStop(1,'#25241b00');
+        ctx.fillStyle = r; ctx.fillRect(x,top-h,w,h);
       }
     }
-    ctx.putImageData(wash,0,0);
-    for (let i=0;i<240;i++) {
-      const x = random()*resolution, y = (i%2 ? random()*.35 : .93+random()*.34)*resolution/6;
-      ctx.fillStyle = i%3 ? '#251f193e' : '#efe2b955';
-      for (let j=0;j<5;j++) ctx.fillRect(x+random()*13,y+random()*3,random()*7,random()*1.5);
+    const foot = ctx.createLinearGradient(0,0,0,.7*m);
+    foot.addColorStop(0,'#1f1e17d8'); foot.addColorStop(.4,'#3431256a'); foot.addColorStop(1,'#38352800');
+    ctx.fillStyle = foot; ctx.fillRect(0,0,1024,.7*m);
+    for (let i=0;i<260;i++) blot(random()*1024,random()**2*.7*m,2+random()*10,'#1f1e1840',5);
+    for (let i=0;i<14;i++) {
+      let x = random()*1024, y = random()*head, a = 1+random();
+      ctx.beginPath(); ctx.moveTo(x,y);
+      for (let j=0;j<34;j++) { a += random()*.8-.4; x += Math.cos(a)*9; y += Math.sin(a)*9; ctx.lineTo(x,y); }
+      ctx.strokeStyle = '#2b2920b0'; ctx.lineWidth = 1.5; ctx.stroke();
     }
+    for (let i=0;i<30000;i++) { ctx.fillStyle = i%2 ? '#3d3a2d30' : '#fbf9ec2b'; ctx.fillRect(random()*1024,random()*1024,1+random()*2,1); }
   });
 
   const tiles = surface(1024,47,(ctx,random) => {
@@ -3901,7 +3961,7 @@ function buildDeadLease(scene, colliders) {
 
   // ---- pillars, ceilings and lights
   for (const u of [397, 433, 507, 543.5]) for (const v of [44.5, 73, 103])
-    k.box(p.x(u), TALL / 2, p.z(v), .75, TALL, .75, INNER);
+    k.box(p.x(u), TALL / 2, p.z(v), .75, TALL, .75, SLAB);
   const roof = (u1, v1, u2, v2, h) => {
     const a = p.x(u1), b = p.x(u2), c = p.z(v1), d = p.z(v2);
     p.rooms.push([a, c, b, d, h]);
@@ -3914,17 +3974,21 @@ function buildDeadLease(scene, colliders) {
   roof(309, 57, 376, 207, H);
   roof(564, 148, 579, 177, H);
   k.mat(0xdceaf0).emissive.setHex(0xc0d1db);
+  const fixtures = [];
   const light = (u, v, h = H, long = 1.8) => {
-    k.box(p.x(u), h - .05, p.z(v), long, .1, .34, 0xd5d2c4, nsf);
-    k.box(p.x(u), h - .11, p.z(v), long - .12, .04, .24, 0xdceaf0, nsf);
-    p.lamps.push([p.x(u), h - .2, p.z(v)]);
+    // Most tubes failed long ago. A few still burn near junctions.
+    const live = (u*7+v*3)%5<2 || h>H;
+    k.box(p.x(u), h - .05, p.z(v), long, .1, .34, 0x9b998c, nsf);
+    k.box(p.x(u), h - .11, p.z(v), long - .12, .04, .24, live ? 0xdceaf0 : 0x77796f, nsf);
+    fixtures.push([p.x(u), h - .2, p.z(v)]);
+    if (live) p.lamps.push([p.x(u), h - .2, p.z(v)]);
   };
   for (const u of [415, 470, 525]) for (const v of [58, 88]) light(u, v, TALL, 3);
   for (const [u, v] of [[342, 74], [330, 118], [355, 118], [330, 150], [355, 150], [342, 185], [387, 160], [387, 200], [387, 245], [387, 290], [410, 133], [470, 133], [535, 133], [415, 162],
     [444, 185], [503, 165], [503, 200], [503, 245], [430, 266], [475, 266], [462, 293],
     [532, 162], [564, 162], [532, 215], [532, 243], [532, 285]]) light(u, v);
   k.trim(scene,add => {
-    for (const [x,y,z] of p.lamps) {
+    for (const [x,y,z] of fixtures) {
       const span = y>H ? 3 : 1.8;
       for (const s of [-1,1])
         add(x,y+.066,z+s*.144,span-.025,.075,.028,0x545952);
@@ -3941,13 +4005,13 @@ function buildDeadLease(scene, colliders) {
   // Recessed-looking light wells under the solid roof. Keep the existing
   // overhead cover, with frosted glazing and chipped steel mullions below.
   const glazing = surface(256,97,(ctx,random) => {
-    ctx.fillStyle = '#a7b9c1';
+    ctx.fillStyle = '#e9eee9';
     ctx.fillRect(0,0,256,256);
     for (let j=0;j<4;j++) {
       ctx.rotate(Math.PI/2);
       ctx.translate(0,-256);
       const edge = ctx.createLinearGradient(0,0,0,40);
-      edge.addColorStop(0,'#202b30b5');
+      edge.addColorStop(0,'#3b403890');
       edge.addColorStop(1,'#55626900');
       ctx.fillStyle = edge;
       ctx.fillRect(0,0,256,40);
@@ -3955,26 +4019,32 @@ function buildDeadLease(scene, colliders) {
       for (let i=0;i<360;i++) ctx.fillRect(random()*256,random()**3*50,random()*4,random()*8);
     }
   });
-  const skyPane = new THREE.MeshLambertMaterial({map:glazing,emissive:0x657786});
+  const skyPane = new THREE.MeshBasicMaterial({map:glazing,color:0xf4f7f2});
   const pane = new THREE.PlaneGeometry(1,1).rotateX(Math.PI/2);
-  // Bake a diffuse light footprint below each glazed grid. Keep it on
-  // the slab so the depth buffer masks it under desks and machinery.
-  const daylight = prints(surface(512,875,ctx => {
-    const edge = ctx.createRadialGradient(256,256,32,256,256,254);
-    edge.addColorStop(0,'#b7d8ff4b');
-    edge.addColorStop(.55,'#a4c6ed34');
-    edge.addColorStop(1,'#92b2dc00');
-    ctx.fillStyle = edge;
-    ctx.fillRect(0,0,512,512);
+  // Daylight lands as a hard grid with a soft fringe, slid along the sun.
+  // A faint shaft joins each opening to its patch.
+  const daylight = prints(surface(512,875,(ctx,random) => {
+    ctx.clearRect(0,0,512,512);
+    const halo = ctx.createRadialGradient(256,256,90,256,256,256);
+    halo.addColorStop(0,'#c9d2c640'); halo.addColorStop(1,'#c9d2c600');
+    ctx.fillStyle = halo; ctx.fillRect(0,0,512,512);
+    ctx.shadowColor = '#fbf6dfcc'; ctx.shadowBlur = 7;
+    ctx.fillStyle = '#fbf6dfb0'; ctx.fillRect(84,84,344,344);
+    ctx.shadowBlur = 0;
     ctx.globalCompositeOperation = 'destination-out';
-    ctx.shadowColor = '#000';
-    ctx.shadowBlur = 19;
-    ctx.fillStyle = '#0004';
-    for (let i=1;i<6;i++) {
-      ctx.fillRect(i*512/6-3,0,6,512);
-      ctx.fillRect(0,i*512/6-3,512,6);
-    }
+    ctx.fillStyle = '#000d';
+    for (let i=1;i<4;i++) { ctx.fillRect(84+i*86-6,60,12,392); if (i===2) ctx.fillRect(60,84+i*86-6,392,12); }
+    for (let i=0;i<420;i++) { ctx.fillStyle = '#0006'; ctx.fillRect(84+random()*344,84+random()*344,random()*9,random()*6); }
   }));
+  const shafts = [], beamTint = [];
+  function shaft(x,z,w,d,top,dx,dz) {
+    const hw = w/2, hd = d/2, up = [[-hw,-hd],[hw,-hd],[hw,hd],[-hw,hd]];
+    for (let i=0;i<4;i++) {
+      const [a,b] = up[i], [c,e] = up[(i+1)%4];
+      const q = [[x+a,top,z+b,1],[x+c,top,z+e,1],[x+dx+c,.05,z+dz+e,0],[x+dx+a,.05,z+dz+b,0]];
+      for (const n of [0,2,1,0,3,2]) { shafts.push(q[n][0],q[n][1],q[n][2]); const v = q[n][3] ? .085 : .018; beamTint.push(v,v*.99,v*.9); }
+    }
+  }
   k.trim(scene,add => {
     for (const [u,v,h,w,d] of [[342,135,H,6,2],[342,168,H,6,2],[387,221,H,2,5],
       [503,223,H,2,6],[463,286,H,5,2],[416,73,TALL,4,5],[525,73,TALL,4,5]]) {
@@ -3983,7 +4053,9 @@ function buildDeadLease(scene, colliders) {
       glass.scale.set(w,1,d);
       glass.position.set(x,h-.018,z);
       scene.add(glass);
-      daylight.place(x-Math.min(.88,w*.15),.026,z-.51,0,w*1.38,d*1.48,true);
+      const slip = Math.min(.9,w*.18);
+      daylight.place(x-slip,.03,z-.6,0,w*1.49,d*1.49,true);
+      shaft(x,z,w,d,h-.1,-slip,-.6);
       for (let i=0;i<=w;i++)
         add(x-w/2+i,h-.085,z,.07,.14,d+.08,0x343e41);
       for (let i=0;i<=d;i++)
@@ -3992,6 +4064,11 @@ function buildDeadLease(scene, colliders) {
   });
 
   daylight.finish(true);
+  const haze = new THREE.BufferGeometry();
+  haze.setAttribute('position',new THREE.Float32BufferAttribute(shafts,3));
+  haze.setAttribute('color',new THREE.Float32BufferAttribute(beamTint,3));
+  scene.add(new THREE.Mesh(haze,new THREE.MeshBasicMaterial({vertexColors:true,transparent:true,blending:THREE.AdditiveBlending,
+    side:THREE.DoubleSide,depthWrite:false,fog:false})));
 
   // Missing panels and loops of abandoned wiring away from light fixtures.
   const cable = new THREE.MeshLambertMaterial({color:0x211f19});
@@ -5338,14 +5415,14 @@ function buildDeadLease(scene, colliders) {
   const at = (u, v, yaw, ...rest) => [p.x(u), p.z(v), yaw, ...rest];
   const bounds = { x: W, z: D }, S = Math.PI, E = HALF_TURN;
   return {
-    name: 'DEAD LEASE', glow: .72, bounds, spawns, graph: p.graph(bounds, 2.7, spawns), rooms: p.rooms, lamps: p.lamps,
-    signs: [at(444, 148.2, 0, null, 'EXIT  ↓'), at(350, 206.2, S, null, 'EXIT  ↓'), at(457.8, 273.9, S, null, 'EXIT  ↓'),
-      at(560, 176.3, S, null, 'EXIT  ↓'), at(375.3, 219, -E, '01', 'ACCOUNTS'), at(376.7, 162, E, '02', 'SALES'),
-      at(535.7, 178, 0, '03', 'RECORDS'), at(535.7, 191.8, S, '04', 'ARCHIVE'), at(513.6, 283.5, -E, '05', 'STORAGE'),
-      at(532, 118.8, 0, '06', 'PLANT')],
+    name: 'DEAD LEASE', glow: .82, bounds, spawns, graph: p.graph(bounds, 2.7, spawns), rooms: p.rooms, lamps: p.lamps,
+    signs: [at(444, 148.2, 0, null, 'ВЫХОД ↓'), at(350, 206.2, S, null, 'ВЫХОД ↓'), at(457.8, 273.9, S, null, 'ВЫХОД ↓'),
+      at(560, 176.3, S, null, 'ВЫХОД ↓'), at(375.3, 219, -E, '01', 'БУХГАЛТЕРИЯ'), at(376.7, 162, E, '02', 'КОНТОРА'),
+      at(535.7, 178, 0, '03', 'АРХИВ'), at(535.7, 191.8, S, '04', 'КАРТОТЕКА'), at(513.6, 283.5, -E, '05', 'СКЛАД'),
+      at(532, 118.8, 0, '06', 'ЦЕХ № 2')],
     clock: at(397.4, 225, -E),
-    sun: { color: 0xf8f1df, intensity: 1.14, pos: [25, 38, 18] },
-    hemi: { sky: 0xb9bdb2, ground: 0x5f5a49, intensity: .82 },
+    sun: { color: 0xf8f1df, intensity: 1.26, pos: [25, 38, 18] },
+    hemi: { sky: 0xb9bdb2, ground: 0x6a6555, intensity: .84 },
     windows: k.windows,
   };
 }
