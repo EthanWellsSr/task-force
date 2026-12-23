@@ -276,26 +276,38 @@ function camoBlot(ctx, x, y, r, c, rng, lumps = 3) {
 // Paint fn(ctx, S, sh, rng): draws one seamless tile of size S for shades sh.
 const CAMO_PAINT = {
   camoDesert(ctx, S, sh, rng) {
+    // Desert tan with bold dark-brown patches: high-contrast blobs plus grit so
+    // the pattern still reads on a gun at gameplay distance.
     ctx.fillStyle = css(sh[3]); ctx.fillRect(0, 0, S, S);
-    const cols = [css(sh[2]), css(sh[1]), css(mixHex(sh[2], 0x6b6a4f, .5)), css(sh[0])];
-    for (let i = 0; i < 7; i++) camoBlot(ctx, rng() * S, rng() * S, 34 + rng() * 34, cols[i % 2], rng, 4);
-    for (let i = 0; i < 12; i++) camoBlot(ctx, rng() * S, rng() * S, 12 + rng() * 16, cols[(i + 1) % 3], rng, 2);
+    const dark = css(mixHex(sh[1], 0x402e1a, .55));
+    for (let i = 0; i < 6; i++) camoBlot(ctx, rng() * S, rng() * S, 48 + rng() * 44, i % 2 ? css(sh[1]) : dark, rng, 5);
+    for (let i = 0; i < 9; i++) camoBlot(ctx, rng() * S, rng() * S, 26 + rng() * 30, i % 2 ? css(mixHex(sh[2], sh[1], .4)) : dark, rng, 3);
     ctx.fillStyle = css(sh[0]);
-    for (let i = 0; i < 26; i++) { const r = 2 + rng() * 4; ctx.beginPath(); ctx.arc(rng() * S, rng() * S, r, 0, 7); ctx.fill(); }
+    for (let i = 0; i < 40; i++) { const r = 2 + rng() * 5; ctx.beginPath(); ctx.arc(rng() * S, rng() * S, r, 0, 7); ctx.fill(); }
   },
   camoWoodland(ctx, S, sh, rng) {
+    // Classic M81-style woodland: dense clusters of black, brown and green
+    // elongated blotches over the mid shade — big shapes that read as splotch
+    // masses at distance, with a few leaf blades for texture.
     ctx.fillStyle = css(sh[2]); ctx.fillRect(0, 0, S, S);
     const leaf = (x, y, a, l, w, c) => {
       ctx.save(); ctx.translate(x, y); ctx.rotate(a); ctx.fillStyle = c;
       ctx.beginPath(); ctx.ellipse(0, 0, l, w, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
     };
-    const cols = [css(sh[0]), css(sh[1]), '4a3a24'.replace(/^/, '#'), css(sh[3])];
-    for (let i = 0; i < 9; i++) {
-      const cx = rng() * S, cy = rng() * S, base = rng() * Math.PI;
-      for (let k = 0; k < 4; k++) leaf(cx + (rng() - .5) * 46, cy + (rng() - .5) * 46,
-        base + (rng() - .5) * 1.2, 26 + rng() * 30, 7 + rng() * 9, cols[k === 0 ? i % 3 : (i + k) % 4]);
-    }
-    for (let i = 0; i < 10; i++) camoBlot(ctx, rng() * S, rng() * S, 10 + rng() * 22, cols[(i + 2) % 4], rng, 2);
+    const brown = '#4a3a24';
+    const cluster = (x, y, r, c) => { // overlapping elongated blobs = one splotch mass
+      for (let k = 0; k < 6; k++) {
+        const a = rng() * Math.PI, d = r * .55 * rng();
+        leaf(x + Math.cos(a) * d, y + Math.sin(a) * d,
+          a + (rng() - .5) * .8, r * (.45 + rng() * .55), r * (.22 + rng() * .3), c);
+      }
+    };
+    for (let i = 0; i < 5; i++) cluster(rng() * S, rng() * S, 60 + rng() * 40, css(sh[0]));   // black masses
+    for (let i = 0; i < 5; i++) cluster(rng() * S, rng() * S, 48 + rng() * 36, brown);        // brown
+    for (let i = 0; i < 6; i++) cluster(rng() * S, rng() * S, 40 + rng() * 34, css(mixHex(sh[0], sh[1], .5))); // dark green
+    for (let i = 0; i < 8; i++) cluster(rng() * S, rng() * S, 26 + rng() * 22, i % 2 ? css(sh[3]) : css(mixHex(sh[1], sh[3], .5))); // light greens
+    for (let i = 0; i < 14; i++) leaf(rng() * S, rng() * S, rng() * Math.PI, 20 + rng() * 26, 5 + rng() * 7,
+      [css(sh[0]), brown, css(mixHex(sh[1], sh[3], .5)), css(sh[3])][rng() * 4 | 0]);        // scattered leaves
   },
   camoUrban(ctx, S, sh, rng) {
     ctx.fillStyle = css(sh[2]); ctx.fillRect(0, 0, S, S);
@@ -483,13 +495,13 @@ const CAMO_PAINT = {
     }
   },
   camoSplinter(ctx, S, sh, rng) {
-    // MARPAT-style: long sharp angular slivers at random bearings over the
-    // mid shade, a few near-black and tan ones for depth.
+    // MARPAT-style: dense field of long sharp angular slivers at random bearings
+    // over the mid shade — darks and tans mixed so no shade dominates.
     ctx.fillStyle = css(sh[2]); ctx.fillRect(0, 0, S, S);
-    const cols = [css(sh[0]), css(sh[1]), css(sh[3]), css(mixHex(sh[1], sh[0], .5))];
-    for (let i = 0; i < 46; i++) {
-      const x = rng() * S, y = rng() * S, a = rng() * Math.PI, l = 30 + rng() * 80, w = 4 + rng() * 10;
-      ctx.save(); ctx.translate(x, y); ctx.rotate(a); ctx.fillStyle = cols[rng() * 4 | 0];
+    const cols = [css(sh[0]), css(sh[1]), css(sh[3]), css(mixHex(sh[1], sh[0], .5)), css(sh[2])];
+    for (let i = 0; i < 110; i++) {
+      const x = rng() * S, y = rng() * S, a = rng() * Math.PI, l = 26 + rng() * 84, w = 3.5 + rng() * 9;
+      ctx.save(); ctx.translate(x, y); ctx.rotate(a); ctx.fillStyle = cols[rng() * 5 | 0];
       ctx.beginPath();
       ctx.moveTo(0, -w / 2); ctx.lineTo(l, -w / 4); ctx.lineTo(l * .92, w / 3); ctx.lineTo(-l * .1, w / 2.5);
       ctx.closePath(); ctx.fill(); ctx.restore();
