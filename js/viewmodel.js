@@ -944,7 +944,7 @@ const VM_RECIPES = {
     // inward-curving caps remain distinct, so the post is never mistaken for
     // a full circular hood in the sight picture.
     s(0.066, 0.026, 0.034, blued, 0, 0.043, -0.885);    // windage drum/base
-    s(0.009, 0.055, 0.012, black, 0, 0.069, -0.885);    // threaded post
+    s(0.012, 0.066, 0.012, black, 0, 0.071, -0.885);    // threaded post, tip at the ear tops
     const earL = s(0.012, 0.07, 0.018, blued, -0.03, 0.066, -0.885);
     const earR = s(0.012, 0.07, 0.018, blued, 0.03, 0.066, -0.885);
     const capL = s(0.024, 0.012, 0.018, blued, -0.022, 0.098, -0.885);
