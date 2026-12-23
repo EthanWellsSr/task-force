@@ -619,7 +619,7 @@ function buildBreachworks(scene, colliders) {
   }
 
   // Batch faces with the same texture without changing collision geometry.
-  function rangeFaces(texture, draw) {
+  function rangeFaces(texture, draw, unlit = false) {
     const pos = [], uv = [], indices = [];
     draw((x,y,z,across,along,u,v,du,dv) => {
       const base = pos.length/3;
@@ -634,7 +634,8 @@ function buildBreachworks(scene, colliders) {
     geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
     geometry.setIndex(indices);
     geometry.computeVertexNormals();
-    const material = new THREE.MeshLambertMaterial({map:texture,side:THREE.DoubleSide,
+    const Finish = unlit ? THREE.MeshBasicMaterial : THREE.MeshLambertMaterial;
+    const material = new Finish({map:texture,side:THREE.DoubleSide,
       polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2});
     const mesh = new THREE.Mesh(geometry,material);
     mesh.receiveShadow = true;
@@ -726,17 +727,72 @@ function buildBreachworks(scene, colliders) {
     sheet.frustumCulled = false;
     scene.add(sheet);
   }
-  // Keep the glowing tubes and frosted windows in a single unlit batch.
+  if (typeof document !== 'undefined') {
+    // Each bay occupies one atlas cell. The four-by-two pane boundaries
+    // line up with the steel mullions, even on the wider end walls.
+    const glass = paintLayer(1536,2080,318,(ctx,random) => {
+      for (let id=0;id<26;id++) for (let pane=0;pane<8;pane++) {
+        ctx.save();
+        ctx.translate((id%2)*768+(pane%4)*192,Math.floor(id/2)*160+Math.floor(pane/4)*80);
+        ctx.beginPath();
+        ctx.rect(0,0,192,80);
+        ctx.clip();
+        const shade = ctx.createLinearGradient(0,0,0,80);
+        const replacement = random()<.09;
+        shade.addColorStop(0,replacement ? '#78817e' : '#6d7876');
+        shade.addColorStop(.26,replacement ? '#a5a897' : '#9fb1b5');
+        shade.addColorStop(.9,replacement ? '#d2ccaa' : '#c6d8dc');
+        shade.addColorStop(1,'#839597');
+        ctx.fillStyle = shade;
+        ctx.fillRect(0,0,192,80);
+        for (let n=0;n<160;n++) {
+          ctx.fillStyle = n%3 ? '#37281419' : '#fff4e721';
+          ctx.fillRect(random()*192,random()**3*80,1+random()*4,random()**3*42+1);
+        }
+        for (const x of [0,192]) {
+          const dust = ctx.createLinearGradient(x,0,x===0 ? 22 : 170,0);
+          dust.addColorStop(0,'#37281793');
+          dust.addColorStop(1,'#62533800');
+          ctx.fillStyle = dust;
+          ctx.fillRect(x===0 ? 0 : 170,0,22,80);
+        }
+        if (random()<.26) {
+          const u = 24+random()*144, v = 16+random()*48;
+          for (let ray=0;ray<13;ray++) {
+            const angle = (ray+random()*.73)*Math.PI*2/13;
+            const r = 9+random()**2*107;
+            ctx.beginPath();
+            ctx.moveTo(u,v);
+            for (let j=1;j<=7;j++)
+              ctx.lineTo(u+r*j/7*Math.cos(angle)+random()*4-2,v+r*j/7*Math.sin(angle)+random()*4-2);
+            ctx.strokeStyle = ray%3 ? '#354342ab' : '#ffffffdc';
+            ctx.lineWidth = .65+random()*.86;
+            ctx.stroke();
+          }
+          ctx.fillStyle = '#e0e5dc';
+          ctx.beginPath();
+          ctx.arc(u,v,6,0,2*Math.PI);
+          ctx.fill();
+          ctx.fillStyle = '#353935';
+          ctx.beginPath();
+          ctx.arc(u,v,3.4,0,2*Math.PI);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+    });
+    rangeFaces(glass,face => wallBays((panel,width,id) => {
+      panel(face,4.3,1.2,.079,width-1.6,(id%2)/2,Math.floor(id/2)/13,.5,1/13);
+    }),true);
+  }
+
+  // Suspended lighting is independent of the window glazing.
   const lamps = new THREE.Group();
   k.trim(lamps, add => {
     for (let i = 0; i < 9; i++) {
       const z = -D + (i + .5) * bay;
       for (const x of [-9, 0, 9]) add(x, 7.96, z, .31, .05, 2.6, 0xfff2cc);
-      for (const sign of [-1, 1])
-        add(sign * (W - .04), 4.9, z, .08, 1.2, bay - 1.6, 0xa8bcc3);
     }
-    for (const sign of [-1, 1]) for (let i = 0; i < 4; i++)
-      add(-W + (i + .5) * W / 2, 4.9, sign * (D - .04), W / 2 - 1.6, 1.2, .08, 0xa8bcc3);
   });
   lamps.children[0].material = new THREE.MeshBasicMaterial();
   lamps.children[0].frustumCulled = false;
