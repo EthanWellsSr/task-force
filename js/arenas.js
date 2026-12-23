@@ -3633,13 +3633,75 @@ function buildDeadLease(scene, colliders) {
   wall(514.4, 258.4, 549.5, 258.4, [door(539.5)]);
   wall(549.5, 192.5, 549.5, 311, []);
 
+  // All printed finishes belong to this match. Stable local seeds leave
+  // the gameplay random stream alone and keep wear consistent on replay.
+  function sequence(seed) {
+    return () => {
+      seed = (Math.imul(seed,1664525)+1013904223)>>>0;
+      return seed/4294967296;
+    };
+  }
+  function surface(size,seed,paint,repeat=1) {
+    if (typeof document==='undefined') return surfaceGrain;
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = size;
+    paint(canvas.getContext('2d'),sequence(seed));
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.flipY = false;
+    texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+    texture.repeat.set(repeat,repeat);
+    texture.anisotropy = 4;
+    return texture;
+  }
+  const tiles = surface(1024,47,(ctx,random) => {
+    ctx.fillStyle = '#585951';
+    ctx.fillRect(0,0,1024,1024);
+    for (let x=0;x<1024;x+=128) for (let y=0;y<1024;y+=64) {
+      ctx.fillStyle = '#dad7c3';
+      ctx.fillRect(x+1,y+1,126,62);
+      ctx.fillStyle = ['#b7b6a9','#bcbbae','#c2bdb0','#aba99c'][Math.floor(random()*4)];
+      ctx.fillRect(x+2,y+2,124,60);
+      if (random()<.037) {
+        ctx.fillStyle = '#383d3b';
+        ctx.fillRect(x+3,y+3,122,58);
+        ctx.fillStyle = '#84857b';
+        for (let j=6;j<60;j+=5) ctx.fillRect(x+4,y+j,120,2);
+      }
+    }
+    for (let n=0;n<8;n++) {
+      const x = 60+random()*904, y = 60+random()*904, r = 13+random()*44;
+      ctx.save();
+      ctx.translate(x,y);
+      ctx.scale(1,.5+random()*.5);
+      ctx.beginPath();
+      for (let i=0;i<48;i++) {
+        const angle = i*Math.PI/24, radius = r*(.75+random()*.23);
+        ctx.lineTo(Math.cos(angle)*radius,Math.sin(angle)*radius);
+      }
+      const stain = ctx.createRadialGradient(0,0,0,0,0,r);
+      stain.addColorStop(0,'#573e2240');
+      stain.addColorStop(.62,'#83663571');
+      stain.addColorStop(.78,'#63472094');
+      stain.addColorStop(1,'#97815400');
+      ctx.fillStyle = stain;
+      ctx.fill();
+      ctx.restore();
+    }
+    for (let n=0;n<56000;n++) {
+      ctx.fillStyle = n%3 ? '#38362d62' : '#fffdeb6e';
+      ctx.fillRect(random()*1024,random()*1024,1+random(),1);
+    }
+  },.625);
+  const suspended = new THREE.MeshLambertMaterial({map:tiles});
+
   // ---- pillars, ceilings and lights
   for (const u of [397, 433, 507, 543.5]) for (const v of [44.5, 73, 103])
     k.box(p.x(u), TALL / 2, p.z(v), .75, TALL, .75, INNER);
   const roof = (u1, v1, u2, v2, h) => {
     const a = p.x(u1), b = p.x(u2), c = p.z(v1), d = p.z(v2);
     p.rooms.push([a, c, b, d, h]);
-    k.box((a + b) / 2, h + .11, (c + d) / 2, b - a, .22, d - c, CEIL);
+    const ceiling = k.box((a+b)/2,h+.11,(c+d)/2,b-a,.22,d-c,CEIL);
+    ceiling.material = h===TALL ? k.mat(CONC) : suspended;
     k.box((a + b) / 2, h + .32, (c + d) / 2, b - a + .3, .2, d - c + .3, ROOF, ns);
   };
   roof(376, 22, 564, 118, TALL); roof(376, 118, 564, 177, H); roof(376, 177, 549.5, 311, H);
@@ -3657,6 +3719,21 @@ function buildDeadLease(scene, colliders) {
     [362, 285], [387, 160], [387, 200], [387, 245], [387, 290], [410, 133], [470, 133], [535, 133], [415, 162],
     [444, 185], [503, 165], [503, 200], [503, 245], [474, 222], [430, 266], [475, 266], [462, 293],
     [532, 162], [564, 162], [532, 215], [532, 243], [532, 285]]) light(u, v);
+  k.trim(scene,add => {
+    for (const [x,y,z] of p.lamps) {
+      const span = y>H ? 3 : 1.8;
+      for (const s of [-1,1])
+        add(x,y+.066,z+s*.144,span-.025,.075,.028,0x545952);
+      for (let j=1;j<span/.18;j++)
+        add(x-span/2+j*.18,y+.068,z,.018,.026,.27,0x666a63);
+      add(x,y+.057,z,span-.04,.019,.022,0x5d635f);
+    }
+    for (const v of [44.5,73,103]) {
+      add(p.x(470),TALL-.23,p.z(v),40.3,.45,.39,0x555955);
+      add(p.x(470),TALL-.46,p.z(v),40.3,.07,.62,0x3c4342);
+    }
+  });
+
   // Sawtooth skylights over the warehouse and the desk wing.
   k.trim(scene, add => {
     for (let i = 0; i < 6; i++) add(p.x(391 + i * 31), TALL + .95, p.z(70), 3.4, 1.1, 18, i % 2 ? 0x59646b : 0x657079);
