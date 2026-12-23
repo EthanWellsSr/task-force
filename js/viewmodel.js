@@ -867,6 +867,7 @@ const VM_RECIPES = {
     // which belong to stamped AKM receivers this rifle is not.
     p(0.062, 0.09, 0.46, blued, 0, 0, -0.22);          // milled receiver
     p(0.054, 0.038, 0.36, bluedHi, 0, 0.052, -0.19);   // smooth top cover
+    p(0.006, 0.030, 0.072, black, 0.030, 0.004, -0.30); // ejection port door, right side
 
     // Reddish Soviet shellac furniture: fixed stock, separate pistol grip,
     // lower handguard and the smaller upper gas-tube handguard.
