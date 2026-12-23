@@ -2842,6 +2842,72 @@ function buildBreachworks(scene, colliders) {
   debris.frustumCulled = false;
   scene.add(debris);
 
+  // Discarded scoring slips stay near the benches. Torn target centres
+  // collect around the berm, leaving the approach lines unobscured.
+  if (typeof document !== 'undefined') {
+    const scraps = paintLayer(512,512,691,(ctx,random) => {
+      for (let i=0;i<8;i++) {
+        ctx.save();
+        ctx.translate(i%4*128,Math.floor(i/4)*256);
+        ctx.beginPath();
+        ctx.moveTo(5,4);
+        ctx.lineTo(120,4);
+        for (let j=0;j<26;j++)
+          ctx.lineTo(121-j*4.64,239-random()*20-(i<4 ? 0 : j*4.5));
+        ctx.closePath();
+        ctx.clip();
+        ctx.fillStyle = i%2 ? '#c1ae85' : '#dacba5';
+        ctx.fillRect(0,0,128,256);
+        if (i<4) {
+          ctx.fillStyle = '#453b2e';
+          ctx.font = 'bold 16px monospace';
+          ctx.fillText('BW / 0'+(i+1),18,32);
+          for (let row=0;row<10;row++) {
+            ctx.fillRect(14,42+row*17,98,2);
+            ctx.fillRect(17,46+row*17,random()*60,4);
+          }
+          ctx.fillRect(80,42,2,154);
+        } else {
+          ctx.fillStyle = '#383932';
+          ctx.fillRect(5,0,116,250);
+          ctx.strokeStyle = '#bcaf8d';
+          for (let r=12;r<128;r+=16) {
+            ctx.beginPath();
+            ctx.arc(16+i*8,64,r,0,2*Math.PI);
+            ctx.stroke();
+          }
+          ctx.fillStyle = '#ab4c20';
+          ctx.fillRect(8+i*8,56,16,16);
+        }
+        for (let n=0;n<240;n++) {
+          ctx.fillStyle = n%2 ? '#351e1275' : '#e7d8ac69';
+          ctx.fillRect(random()*128,random()*230,1+random()*7,2);
+        }
+        ctx.globalCompositeOperation = 'destination-out';
+        for (let n=0;n<8;n++) ctx.fillRect(random()*128,random()*162,5,6);
+        ctx.restore();
+      }
+    });
+    const paper = rangeFaces(scraps,face => {
+      const random = scatterSeed(918);
+      const slip = (x,z,i) => {
+        const a = random()*Math.PI*2, w = .105+random()*.121;
+        const u = w*Math.cos(a), v = w*Math.sin(a);
+        face(x,.004+random()*.003,z,[u,0,v],[2*v,0,-2*u],i%4*.25,Math.floor(i/4)*.5,.25,.5);
+      };
+      for (let i=0;i<6;i++) {
+        const x = p.x(432+16*i);
+        if (i%3) slip(x+.35+random()*.31,24.27+random()*.22,i%4);
+        for (let j=0;j<3;j++) slip(x+random()*2-.95,28.15+random()*.78,4+(i+j)%4);
+      }
+      for (const u of stations) {
+        slip(p.x(u)+random()*1.3,-30.08,1);
+        if (random()<.6) slip(p.x(u)-1.47,-29.87,3);
+      }
+    });
+    paper.alphaTest = .48;
+  }
+
   // One weathered paint atlas for the two stations and their firing ports.
   if (typeof document !== 'undefined') {
     const canvas = document.createElement('canvas');
