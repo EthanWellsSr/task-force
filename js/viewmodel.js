@@ -893,22 +893,27 @@ const VM_RECIPES = {
     p(0.03, 0.03, 0.09, blued, 0, -0.005, -1.025);    // thread protector
     p(0.009, 0.009, 0.64, bluedHi, 0, -0.038, -0.7);  // cleaning rod
 
-    // Strongly curved ribbed 30-round stamped-steel magazine. Extended Mags
-    // keeps the agreed 45-round game capacity and adds a fourth visible lower
-    // section so the attachment is not a stat-only change.
-    const magSeg = (y, z, rx, h, d) => {
-      const seg = m(0.05, h, d, blued, 0, y, z);
-      seg.rotation.x = rx;
-      return seg;
-    };
-    magSeg(-0.078, -0.18, 0.05, 0.07, 0.09);
-    magSeg(-0.132, -0.19, 0.18, 0.072, 0.088);
-    magSeg(-0.185, -0.215, 0.34, 0.07, 0.084);
-    for (const y of [-0.11, -0.155, -0.2]) m(0.055, 0.009, 0.088, black, 0, y, -0.205);
-    if (weapon.attachments && weapon.attachments.includes('extmags')) {
-      magSeg(-0.238, -0.255, 0.48, 0.072, 0.08);
-      m(0.055, 0.009, 0.084, black, 0, -0.25, -0.27);
+    // Strongly curved ribbed stamped-steel 30-round magazine. The sections walk
+    // a forward-bowing arc — each leans further forward than the last and its
+    // centre steps along that lean — with a black rib band at every joint, so
+    // the banana ends with its floorplate angled toward the muzzle like the
+    // real thing. A slightly wider steel lip caps the bottom. Extended Mags
+    // keeps the agreed 45-round game capacity and continues the arc with a
+    // fourth visible lower section.
+    const ext = !!(weapon.attachments && weapon.attachments.includes('extmags'));
+    let my = -0.076, mz = -0.178;                 // first section at the well mouth
+    let tilt = 0;
+    for (let i = 0; i < (ext ? 4 : 3); i++) {
+      tilt = 0.08 + i * 0.15;                     // each section leans further forward
+      const h = 0.07, d = 0.092 - i * 0.004;      // slight taper down the arc
+      m(0.05, h, d, blued, 0, my, mz).rotation.x = tilt;
+      if (i > 0) m(0.055, 0.010, d - 0.004, black, 0,
+        my + 0.024 * Math.cos(tilt), mz + 0.024 * Math.sin(tilt)).rotation.x = tilt; // rib at the joint
+      my -= (h - 0.014) * Math.cos(tilt);         // step the centre along the lean
+      mz -= (h - 0.014) * Math.sin(tilt);
     }
+    m(0.056, 0.013, 0.092 - ((ext ? 4 : 3) - 1) * 0.004 + 0.006, blued, 0,
+      my, mz).rotation.x = tilt;                  // floorplate lip under the last section
 
     // Real controls: the big left-side safety paddle every AK shooter knows,
     // the paddle mag release beside the magazine, and a trigger inside its
@@ -1605,8 +1610,10 @@ function buildViewModel(w, switching = false) {
     // the historically correct unmodified silhouette.
     if (w.key === 'ak47') {
       part(0.064, 0.016, 0.42, black, 0, mnt.y - 0.004, -0.21);
-      part(0.014, 0.075, 0.028, black, -0.045, mnt.y - 0.036, -0.08);
-      part(0.014, 0.075, 0.028, black, 0.045, mnt.y - 0.036, -0.08);
+      // Clamp legs bed into the receiver flats (faces at +-0.031) and tie
+      // under the bridge plate edges, so nothing floats off the sides.
+      part(0.014, 0.075, 0.028, black, -0.036, mnt.y - 0.036, -0.08);
+      part(0.014, 0.075, 0.028, black, 0.036, mnt.y - 0.036, -0.08);
     }
     for (const m of irons) m.visible = false;
     for (const m of opticObstructions) m.visible = false;
