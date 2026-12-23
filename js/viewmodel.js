@@ -883,7 +883,7 @@ const VM_RECIPES = {
     const grip = p(0.042, 0.105, 0.055, shellacDark, 0, -0.082, -0.035);
     grip.rotation.x = -0.18;
     p(0.068, 0.07, 0.27, shellac, 0, -0.015, -0.52);   // lower handguard
-    p(0.052, 0.045, 0.25, shellacDark, 0, 0.045, -0.51); // upper handguard
+    p(0.046, 0.030, 0.25, shellacDark, 0, 0.017, -0.51); // upper handguard hugging the gas tube
 
     // Long-stroke gas system, barrel, gas block and original straight muzzle
     // thread protector (no AKM slant brake on a Type 3).
