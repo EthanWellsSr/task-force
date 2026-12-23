@@ -3591,8 +3591,8 @@ function buildDeadLease(scene, colliders) {
       const step = carpet ? 64 : 32;
       for (let x=0;x<512;x+=step) for (let y=0;y<512;y+=step) {
         const alternate = ((x+y)/step)%2;
-        ctx.fillStyle = carpet ? (alternate ? '#657475' : '#606d71') :
-          (alternate ? '#b2ab98' : '#a29f90');
+        ctx.fillStyle = carpet ? (alternate ? '#596362' : '#556061') :
+          (alternate ? '#969993' : '#848988');
         ctx.fillRect(x+.5,y+.5,step-1,step-1);
         ctx.fillStyle = 'rgba(40,32,24,'+random()*.11+')';
         ctx.fillRect(x,y,step,step);
@@ -3605,6 +3605,14 @@ function buildDeadLease(scene, colliders) {
       for (let n=0;n<38000;n++) {
         ctx.fillStyle = n%3 ? '#2a282336' : '#f7f3df49';
         ctx.fillRect(random()*512,random()*512,random()*2,1);
+      }
+      for (let n=0;n<14;n++) {
+        const x = 48+random()*416, y = 48+random()*416;
+        const oil = ctx.createRadialGradient(x,y,3,x,y,45);
+        oil.addColorStop(0,'#241f1990');
+        oil.addColorStop(1,'#322e2200');
+        ctx.fillStyle = oil;
+        ctx.fillRect(x-45,y-45,90,90);
       }
       for (let n=0;n<42;n++) {
         ctx.save();
@@ -3700,7 +3708,7 @@ function buildDeadLease(scene, colliders) {
       const h = y*6/resolution;
       const tint = h<.14 || (h>.99 && h<1.065) ? [.29,.35,.35] :
         h<.16 || (h>=1.065 && h<1.08) ? [.64,.7,.68] :
-        h<1.18 ? [.43,.68,.72] : h>1.21 ? [1.15,.88,.46] : [1,1,1];
+        h<1.18 ? [.49,.62,.62] : h>1.21 ? [.58,.62,.61] : [1,1,1];
       for (let x=0;x<resolution;x++) {
         const i = 4*(y*resolution+x);
         if (stucco[i]-stucco[i+2]>18 && h>.15) continue;
@@ -3770,10 +3778,10 @@ function buildDeadLease(scene, colliders) {
   roof(309, 57, 376, 207, H); roof(303, 207, 376, 257, H); roof(349, 257, 376, 311, H);
   roof(564, 148, 579, 177, H);
   for (const [a, b, c, d] of [[549.5, 230, 559.5, 311], [559.5, 266, 570, 311]]) p.block(a, b, c, d, .42, ROOF, { y: H, ...ns });
-  k.mat(0xfff7d6).emissive.setHex(0xc5bf9f);
+  k.mat(0xdceaf0).emissive.setHex(0xc0d1db);
   const light = (u, v, h = H, long = 1.8) => {
     k.box(p.x(u), h - .05, p.z(v), long, .1, .34, 0xd5d2c4, nsf);
-    k.box(p.x(u), h - .11, p.z(v), long - .12, .04, .24, 0xfff7d6, nsf);
+    k.box(p.x(u), h - .11, p.z(v), long - .12, .04, .24, 0xdceaf0, nsf);
     p.lamps.push([p.x(u), h - .2, p.z(v)]);
   };
   for (const u of [415, 470, 525]) for (const v of [58, 88]) light(u, v, TALL, 3);
@@ -3830,9 +3838,9 @@ function buildDeadLease(scene, colliders) {
     ctx.fillRect(0,0,256,256);
     ctx.fillStyle = '#263c3e';
     ctx.font = 'bold 18px sans-serif';
-    ctx.fillText('MERIDIAN',15,26);
+    ctx.fillText('НАКЛАДНАЯ',15,26);
     ctx.font = '12px monospace';
-    ctx.fillText('INVOICE',183,26);
+    ctx.fillText('№ 0481',183,26);
     ctx.fillRect(15,34,226,3);
     for (let j=0;j<12;j++) {
       ctx.fillStyle = '#5c6660';
@@ -3847,7 +3855,7 @@ function buildDeadLease(scene, colliders) {
     ctx.lineWidth = 3;
     ctx.strokeRect(-44,-18,88,28);
     ctx.font = 'bold 19px monospace';
-    ctx.fillText('OVERDUE',-40,2);
+    ctx.fillText('СПИСАНО',-40,2);
   }));
   const clutter = sequence(844);
   function desk(x,z,w,d,computer) {
@@ -3961,14 +3969,14 @@ function buildDeadLease(scene, colliders) {
   const at = (u, v, yaw, ...rest) => [p.x(u), p.z(v), yaw, ...rest];
   const bounds = { x: W, z: D }, S = Math.PI, E = HALF_TURN;
   return {
-    name: 'DEAD LEASE', bounds, spawns, graph: p.graph(bounds, 2.7, spawns), rooms: p.rooms, lamps: p.lamps,
+    name: 'DEAD LEASE', glow: .72, bounds, spawns, graph: p.graph(bounds, 2.7, spawns), rooms: p.rooms, lamps: p.lamps,
     signs: [at(444, 148.2, 0, null, 'EXIT  ↓'), at(357.5, 310, S, null, 'EXIT  ↓'), at(457.8, 273.9, S, null, 'EXIT  ↓'),
       at(560, 176.3, S, null, 'EXIT  ↓'), at(350, 206.2, S, '01', 'ACCOUNTS'), at(376.7, 162, E, '02', 'SALES'),
       at(535.7, 178, 0, '03', 'RECORDS'), at(535.7, 191.8, S, '04', 'ARCHIVE'), at(513.6, 283.5, -E, '05', 'STORAGE'),
       at(532, 118.8, 0, '06', 'PLANT')],
     clock: at(397.4, 225, -E),
-    sun: { color: 0xe8e4d8, intensity: .85, pos: [25, 38, 18] },
-    hemi: { sky: 0xaab4bc, ground: 0x6a645a, intensity: .95 },
+    sun: { color: 0xcad4da, intensity: .83, pos: [25, 38, 18] },
+    hemi: { sky: 0xa2b1bf, ground: 0x5a6061, intensity: .95 },
     windows: k.windows,
   };
 }
