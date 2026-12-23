@@ -122,10 +122,14 @@ async function run() {
       DEBUG.G.state = 'playing';
       const p = DEBUG.player.pos;
       damagePlayer(999, { pos: new p.constructor(p.x, p.y, p.z + 6), team: 'enemy' }, 'RIFLE', false, true);
+      // killcam is up in this same tick: any in-flight numbers must be hidden
+      // under the replay chrome, not floating over the cinematic
+      const floatDisplay = getComputedStyle(document.getElementById('dmgFloats')).display;
       if (DEBUG.G.state === 'killcam') finishKillCam(null, 'RIFLE');
-      return DEBUG.G.state;
+      return { state: DEBUG.G.state, floatDisplay };
     });
-    assert.strictEqual(death, 'dead', 'lethal hit did not kill the player');
+    assert.strictEqual(death.state, 'dead', 'lethal hit did not kill the player');
+    assert.strictEqual(death.floatDisplay, 'none', 'damage floats show through the killcam chrome');
 
     const post = await page.evaluate(() => {
       DEBUG.player.respawnT = 0;

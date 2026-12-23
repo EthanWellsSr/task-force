@@ -138,7 +138,7 @@ kbd {
 }
 
 /* Replays drop the live HUD so stale health and ammo don't read as yours. */
-#hud.replay > :is(#vitals,#ammoBox,#streaks,#minimap,#crosshair,#reloadHint,#objText,#targetName,#xpPop,#killMsg,#dmgIndicator,#vignette,#streakBanner,#scorebar,#killfeed,#rewardFeed,#scopeOverlay) { display:none; }
+#hud.replay > :is(#vitals,#ammoBox,#streaks,#minimap,#crosshair,#reloadHint,#objText,#targetName,#xpPop,#killMsg,#dmgIndicator,#dmgFloats,#vignette,#streakBanner,#scorebar,#killfeed,#rewardFeed,#scopeOverlay) { display:none; }
 #hud.replay::before, #hud.replay::after { content:""; position:absolute; left:0; right:0; height:11vh; background:#05080b; }
 #hud.replay::before { top:0; }
 #hud.replay::after { bottom:0; }
