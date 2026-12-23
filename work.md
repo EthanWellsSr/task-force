@@ -1,123 +1,147 @@
 # TASK FORCE — candidate work items (from the local model, Qwen4)
 
-Scope rules I'm using: single-file or tight edits to existing modules, testable by
-opening index.html or running checks/*.cjs, no new toolchains or assets beyond what's
+New focus for the loop: make the guns read as real hardware instead of
+hand-drawn blocks. Every weapon needs a look over — bodies, sights, furniture,
+barrels, magazines, and camos. Scope rules I'm using: single-file or tight
+edits to existing modules (mostly js/viewmodel.js), testable by opening
+index.html or running checks/*.cjs, no new toolchains or assets beyond what's
 in the repo. Easiest first:
 
-58. Combat record ignores personal bests. The record dialog (showRecord,
-    js/ui.js) lists twelve lifetime totals, but since the profile started
-    tracking per-match direct-kill and headshot maxima (Profile.bests), no
-    screen ever surfaces a single one — your best match ever reads exactly
-    like a mediocre one in the only stats view the game has. Add two rows to
-    the combat-record grid — 'Best match kills' and 'Best match headshots'
-    from Profile.load().bests, zero until a committed match sets a record —
-    styled like the existing rows; verify in Playwright that seeded bests
-    render on both rows with their numbers, a fresh profile shows zeros, and
-    hand-edited junk bests coerce to zero instead of rendering NaN.
+(Old candidates 58–66 were HUD/gameplay tells; this pass replaces them with a
+full gun-realism sweep, renumbered to continue the sequence.)
 
-59. Armed C4 tell. A remote charge sticks silently once it leaves the hand —
-    a throw that lands behind cover gives no live cue that a detonation waits
-    on the same key, and C4's help text is a one-time line, not state (#46
-    gave the tomahawk an amber THROWN chip beside the ammo block for exactly
-    this). While a player-owned remote charge is live (in flight or stuck),
-    pin a static amber "C4 ARMED — [detonate]" chip beside the ammo block;
-    clear it the instant the charge detonates, despawns with the owner's death
-    (P43), or the match resets. Static so reduced motion changes nothing;
-    verify in Playwright that throwing C4 raises exactly one chip, detonating
-    clears it, dying mid-throw clears it, and an idle loadout stays quiet.
+67. Iron sight rebuild. Every non-optic gun aims past two thin rectangular
+    parts pushed into the `irons` array (e.g. js/viewmodel.js line ~997: a
+    single beveled box for the front post and one for the rear), so the
+    silhouette reads as furniture chips, not a sight: no aperture geometry, no
+    protective ears, front and rear at heights that don't line up into a
+    believable sight picture. Give irons actual anatomy — a blade front post
+    with a notch cut through it (two prongs on an ear base), a rear aperture
+    or notch sighted in along the same axis, both raised to consistent height
+    above the receiver with proper overhang depth. Rebuild inside the
+    `sight`/`irons` machinery so every existing recipe converts for free;
+    verify in Playwright that an iron-sighted weapon carries tagged aperture
+    meshes at the expected heights, that a sight-alignment raycast from the
+    camera through adsPos passes unobstructed with irons equipped and blocked
+    by an optic (existing attachment logic unchanged), and that a full
+    `npm test` still passes.
 
-60. Care-package content preview. A friendly crate marks itself on the minimap
-    as a gold square, but its contents stay sealed until pickup — claimCarePackage
-    (js/streaks.js) is the first place the reward name ever appears, so crossing
-    half the map toward an unknown box can land you on ammo when you were hoping
-    for a UAV. While any friendly package is within ~30 m, pin one small chip
-    beside the streak tag reading "PACKAGE: <reward name>" for the nearest one
-    (pkg.reward.name), refreshing as packages are claimed or expire; static text
-    so reduced motion changes nothing; verify in Playwright that an injected
-    friendly package raises exactly one chip with its reward name, stepping out
-    of range or claiming it clears the chip, and enemy-only packages stay quiet.
+68. Optic housing bodies. Red dot, holo, ACOG, and scopes are currently built
+    from bare glowing reticle boxes plus one small emissive "front lens" box
+    (js/viewmodel.js ~1083-1147) — the emitter reads as a floating light with
+    no tube, no hood, no mount. Give each optic real hardware: a housing tube
+    or block body over the receiver (LatheGeometry for round bodies), a mount
+    footprint clamped at the VM_OPTIC z, a hood/lens shroud around the front
+    element, and ejection-window cutouts where the host gun has an ejection
+    port. Keep every reticle's position exact — `userData.adsPos` must stay on
+    the aim point — so all existing ADS checks pass untouched; verify in
+    Playwright that each optic type adds housing meshes parented under vmGun,
+    that adsPos for reddot/holo/acog/scope weapons is unchanged versus before,
+    and that a screenshot at full ADS shows the reticle centered inside a
+    housing rather than floating beside one.
 
-61. Smoke-in tell. Smoke blocks sight lines past two metres of dense cloud
-    (SMOKE_SEE_THROUGH in js/throwables.js) and bots treat that the same way,
-    but a player wrapped in their own or an enemy's cloud gets no signal at all —
-    crosshair name-IDs fail silently and vision cuts out with nothing explaining
-    why. While the player's eye point sits inside any active smoke cloud, pin one
-    small static "IN SMOKE" tag near the bottom of the HUD and hide it the moment
-    they step out or the cloud dissipates; static text so reduced motion changes
-    nothing; verify in Playwright that dropping a synthetic cloud around the
-    player raises exactly one tag, stepping out of its radius clears it, and no
-    cloud leaves the tag dark.
+69. Lens glass discipline. Optic lenses are solid emissive boxes today
+    (js/viewmodel.js ~1174: a glowing front lens), which makes every optic
+    read as a flashlight bulb aimed at the player. Replace the emissive slab
+    with a tinted transparent front element — a thin disc or box in
+    MeshPhongMaterial with low opacity, a specular highlight facing the eye,
+    and the reticle glow kept separate so only the reticle emits; add a faint
+    lens ring around each optic body from item 68's housing. Tint per optic
+    family (neutral gray for irons-class optics, amber for ACOG-style) but
+    keep total emissive luminance at or below what a red dot shows today so
+    bloom does not spike; verify in Playwright that mounted optics expose a
+    transparent front mesh with opacity under 0.5 and that the reticle mesh is
+    still separately visible, and run checks/attachnotice.cjs plus the full
+    suite to confirm nothing regressed.
 
-62. Live accuracy chip during a match. The per-match hit counters are live —
-    shotsFired ticks in js/main.js and hits per trigger pull in js/combat.js,
-    reset each match by js/matchflow.js — but they only surface afterwards via
-    UI.accPct on the scoreboard, so mid-fight a spray that is flying wide gives
-    no read at all. While the player has fired at least one shot this match, pin
-    one small static chip beside the streak tag reading "ACC <pct>%" from those
-    counters, updating as shots land or miss; hide it before the first shot and
-    on match reset so a fresh lobby never shows a stale number; text is static
-    so reduced motion changes nothing; verify in Playwright that firing four
-    rounds with one registered hit raises a chip reading 25%, an untouched player
-    stays chip-less, and clearing the counters hides it again.
+70. Signature rifle fore-end pass. The standout guns share one flat beveled-box
+    handguard each in their VM_RECIPES entry (m4a1, ak47, scar, tar21, acr,
+    famas...), which is the single biggest "hand-drawn block" tell on screen —
+    real fore-ends have profiles, heat shields, or wrap texture. Give the top
+    offenders per-key recipes: M4-style ribbed quad-rail with visible slot
+    lines, AK lower handguard with wood grain (the `wood` material path in
+    part() already handles stock grain — reuse it), SCAR polymer panels with a
+    seam line, TARIQ/ACR smooth shrouds with front-sight tower cutouts. Keep
+    VM_GRIP entries valid (support fist anchors to the underside) and lengths
+    within recipe `len` so recoil/bloom stats don't shift; verify in Playwright
+    that each reworked weapon exposes more than one fore-end mesh, that the
+    support hand still grips at its VM_GRIP anchor after a reload animation,
+    and that checks/recoilpunch.cjs and checks/weaponswap.cjs pass.
 
-63. Equipped-perk readout during a match. Perks are picked three-deep on the
-    loadout screen (PERKS in js/weapons.js, committed into player.perks) but
-    nothing mid-match says which ones are running — ninja's quieter steps,
-    hardline's discounted streaks, scavenger's corpse dots all fire invisibly,
-    and the only place a loadout ever lists them again is the post-match profile
-    card. Pin one small static chip near the vitals block listing the equipped
-    perk names (perkById lookups, tier order) for as long as the match runs;
-    perks never change mid-match so it can render once at deploy and hide when
-    the set empties; text-only so reduced motion needs no path; verify in
-    Playwright that committing one perk per tier raises a chip naming all three,
-    an empty perk set stays dark, and names map through perkById rather than raw
-    ids.
+71. Magazine geometry by family. Mags are single mid-gray boxes on every gun
+    (magp calls in the recipes), so an AR magazine with no curve reads wrong on
+    a curving 5.56 well and a straight AK box floats out of a curved well —
+    and nothing shows what's actually feeding. Reshape magParts per family:
+    a slight forward curve plus floorplate and witness-hole groove for STANAG
+    mags (m4a1, scar, acr...), a properly curved banana for AKs, straight
+    boxes only for pistols/SMGs where they belong; add a follower disc visible
+    at the top of the well that rides down as rounds are spent and springs up
+    on reload (hook into the existing mag cycle — `cycleParts`/reload flow in
+    viewmodel.js); verify in Playwright that an AK and an M4 each carry a
+    curved mag mesh, that firing empties lowers the follower toward zero, and
+    that a completed reload restores it without overlapping the receiver.
 
-64. Reduced-motion paths for the two infinite HUD pulses. Nearly every animated
-    cue already has a reduced-motion story — text-only chips need none, and the
-    scorebar and next-streak flashes keep color-only .rm twins when settings.
-    reducedMotion is on (ui.js) or prefers-reduced-motion fires (style.css).
-    But two animations loop forever with no gate at all: #nukeCountdown's
-    nukePulse dips its opacity every second while a nuke is inbound — the most
-    important readout in the match, pulsing at the player the whole countdown —
-    and #fragDanger.urgent's fragDangerPulse is a hard .28 s steps(2) strobe
-    while a grenade closes in. Add house-style .rm twins for both: static text
-    for the countdown, a slow gentle dip instead of the fast strobe for the
-    danger tag, wired the same way ui.js already adds 'rm' per element under
-    settings.reducedMotion; verify in Playwright that with the setting on the
-    countdown goes static and the strobe slows to a dip while both states are
-    live, and that turning it off restores the original loops.
+72. Ejection ports and brass for cycle guns. Nothing ejects from any weapon —
+    the bolt cycles (cycleParts) but no port is cut and no casing ever leaves
+    the gun, so even a fully-animated AK feels like a toy hammering into solid
+    metal. Cut a dark inset ejection-port rectangle on the right side of each
+    cycle-able receiver inside its recipe, then spawn one small tumbling brass
+    casing per fired shot for those guns: a tiny cylinder with spin kicked out
+    of the port, arcing under the existing battlefx gravity budget and
+    despawning within ~1.5 s; gate it on reduced motion (no casings) the same
+    way effects.js gates its other spawns; verify in Playwright that firing an
+    M4 raises exactly one casing mesh with port-side origin, that casings are
+    gone after 2 s, and that a reduced-motion player fires clean.
 
-65. CUAV jam-window readout for the deployer. Buying a Counter-UAV opens a
-    15 s window where enemy bots lose all gunfire intel (deployCounterUav
-    writes G.jamUntil/jamTeam, js/streaks.js) — the push timing that window
-    buys is exactly what a deployer needs to know, yet the only cue is one
-    audio sting: #jamTag lights when YOUR comms jam (#56 now counts it down),
-    and since bots never deploy streaks your own enemy-side jam gets no readout
-    at all. While a jam window is live that does NOT affect you
-    (G.jamUntil > G.time and !commsJammed(player)), pin one small amber chip in
-    the #streaks block reading "CUAV JAM nS" ticking from G.jamUntil — same
-    per-frame slot as the UAV uptime chip, hidden the instant the window lapses
-    or your own comms jam (#jamTag owns that readout), and FFA's all-lobby jam
-    counts since you deploy into it unharmed; text-only so reduced motion needs
-    no path; verify in Playwright that a real KILLSTREAKS.cuav.deploy() raises
-    the chip with a plausible countdown, an expired window hides it, your own
-    jammed side suppresses it, and a fresh match stays quiet.
+73. Camo patterns that earn their names. Camos (VM_CAMOS, js/viewmodel.js
+    ~142-157) all share one blotchy camoTexture() with four shade-ramp colors,
+    so digital looks like woodland, tiger stripes read as random blobs, and
+    hex reads as noise — the label is doing all the work. Build real pattern
+    maps per camo family inside the texture factory: pixel-block tiles for
+    camoDigital, bold vertical/angled stripes for camoTiger, a tessellated
+    hex grid for camoHex, topo contour lines for camoTopo, splinter shards for
+    camoSplinter; keep the shade-ramp tinting and camoOn routing exactly as-is
+    so mounted attachments still stay black. Cache generated canvases per camo
+    id like weaponGrain does; verify in Playwright that three distinct camos
+    produce pixel-hashes differing by more than a threshold on a shared test
+    render, that every existing camo attachment still swaps the gun's shade
+    ramp (checks touching attachments pass), and that gold stays pattern-free.
 
-66. Team alive-count tell on the scorebar. The scorebar shows each side's
-    points but never how many of them are still standing — knowing whether
-    you're down to three against five is the difference between pushing and
-    holding, yet nothing reads it out anywhere (G.bots carries every bot's
-    alive flag and team; only your own vitals speak for themselves). In
-    team-play modes pin one small count per segment with the living heads on
-    that side — surviving bots plus you while alive — refreshed as kills and
-    respawns move it, hiding entirely in FFA and gun game where every
-    combatant scores their own line; static text so reduced motion needs no
-    path; verify in Playwright that a TDM deploy shows the full roster counts,
-    killing or deactivating one bot decrements exactly that side's count while
-    the other stays put, your own death drops your side by one, and FFA never
-    shows one.
+74. Edge wear beyond blued steel. The rubbed-edge treatment (vertexColors wear
+    from bevel normals, js/viewmodel.js ~913-926) fires only on dark red/blue
+    steel parts; polymer handguards, painted furniture, and mags stay perfect
+    forever next to worn barrels, which breaks the material story. Extend wear
+    to molded polymer (lighter scuffing amplitude than metal), add muzzle-crown
+    abrasion rings where the barrel meets the flash (a thin brighter band via
+    vertex colors on the muzzle section of cyl() parts), and let wear scale
+    subtly with shots fired this match on heavily-fired guns; keep camo parts
+    fully masked by the existing camoOn gate so patterns never get scuffed
+    white; verify in Playwright that a polymer-handguard weapon carries a
+    vertexColors attribute after a few volleys, that camo-equipped weapons show
+    no wear shading change from firing, and that checks/ammoamber.cjs and the
+    full suite pass.
 
+75. Barrel profiles and crowns. Barrels are uniform-radius cylinders with a
+    flat open end on every gun (cyl()/tube() in the recipes), so snipers have
+    pencil barrels that should taper or bull, pistons show no crown at all,
+    and DI guns like the M4 have no gas block to tie the front sight to. Per
+    class: taper or thicken sniper barrels (LatheGeometry profile over the
+    cyl call), add a chamfered darker crown ring at every muzzle face, mount a
+    gas block + front-sight base on DI-pattern rifles where the recipe lacks
+    one, and keep bore tubes aligned with VM_OPTIC/VM_GRIP z coordinates so
+    nothing shifts the sight line; verify in Playwright that barrett/intervention
+    expose a barrel mesh wider than 1.2x at mid-length versus before, that each
+    rifle shows a gas-block mesh between handguard and muzzle, and that ADS
+    alignment checks still pass for every affected weapon key.
 
-Notes on my odds: items 3, 4, 7 are solid fits for me — mostly reading code,
-small targeted edits, verifiable in place. Items 2, 6, 8, 9 need more taste but are doable.
+76. Stock and furniture realism pass. Stocks are single boxes behind the
+    receiver on most guns — no cheek rest, no tube, no skeleton cutouts — so
+    ARs should carry a collapsible six-position stock on a buffer tube with a
+    latch line, snipers (barrett, intervention) a skeletal chassis or thumbhole
+    stock, and pump shotguns (r870, spas12) a heat-shielded fore-end wood.
+    Rebuild the stock sections inside each recipe using shell()/part() geometry,
+    keep grip-hand VM_HANDS anchors on the pistol-grip part unchanged so
+    shooting poses never break, and preserve `len` for swap framing; verify in
+    Playwright that m4a1 shows a tube-plus-stock mesh group, barrett shows more
+    stock geometry than before, the firing-hand fist still sits at its VM_HANDS
+    anchor after deploy, and checks/weaponswap.cjs plus the full suite pass.
