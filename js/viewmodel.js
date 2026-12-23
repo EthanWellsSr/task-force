@@ -1037,6 +1037,47 @@ function buildViewModel(w, switching = false) {
   const opticId = w.attachments && w.attachments.find(id =>
     id === 'reddot' || id === 'holo' || id === 'acog' || id === 'variableScope');
   const mnt = VM_OPTIC[w.key] || VM_OPTIC[type] || { y: 0.045, z: -0.12 };
+  // Shared optic furniture: tinted clear glass you look through, plus a
+  // collector tagging every mesh the mounted optic adds so checks can find
+  // housing/lens/reticle pieces again. Glass draws in the transparent pass
+  // without writing depth, so the reticle behind a lens stays visible.
+  const opq = [];
+  const addOp = m => { m.userData.optic = true; opq.push(m); return m; };
+  const opticBox = (...a) => addOp(part(...a));
+  const opticVcyl = (r, l, c, x, y, z) => addOp(vcyl(r, l, c, x, y, z));
+  const opticTube = (r, l, c, x, y, z) => addOp(tube(r, l, c, x, y, z));
+  const opticRing = (outer, inner, c, x, y, z) => {   // lathe rim around the bore
+    const lip = (outer - inner) * .22;
+    const profile = [[outer,-.004],[outer,.002],[outer-lip,.003],
+      [inner+lip,.003],[inner,.002],[inner,-.004],[outer,-.004]];
+    const geo = new THREE.LatheGeometry(profile.map(([r,z])=>new THREE.Vector2(r,z)),40);
+    geo.rotateX(Math.PI/2);
+    g.add(new THREE.Mesh(geo, mat(c)));
+    return addOp(g.children[g.children.length-1]);
+  };
+  const opticCylX = (r, l, c, x, y, z) => {           // cylinder on a side axis
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, l, 20), mat(c));
+    m.rotation.z = Math.PI / 2;
+    m.position.set(x, y, z);
+    g.add(m);
+    return addOp(m);
+  };
+  const opticLens = (r, x, y, z) => {                 // clear coated glass disc
+    const m = new THREE.Mesh(new THREE.CircleGeometry(r, 24),
+      new THREE.MeshPhongMaterial({ color: 0x8fb6a8, transparent: true, opacity: .17,
+        shininess: 130, specular: 0xd6efe6, depthWrite: false, side: THREE.DoubleSide }));
+    m.position.set(x, y, z);
+    m.userData.lens = true;
+    g.add(m);
+    return addOp(m);
+  };
+  const glow = () => new THREE.MeshBasicMaterial({ color: w.reticleColor || 0xff2020, side: THREE.DoubleSide });
+
+  // Riflescope body shared by the sniper's built-in fixed 6x and the mounted
+  // variable scope: stepped objective bell -> main tube -> ocular flare on a
+  // ringed rail mount, turrets (real glass has them either way) and a knurled
+  // magnification ring only on the variable. The bore stays open (openEnded
+  // tubes) so the eyeline runs clear to the reticle.
   const scopeCross = (retY, z) => {
     const material = new THREE.MeshBasicMaterial({ color: 0x090909, side: THREE.DoubleSide });
     const hbar = new THREE.Mesh(new THREE.BoxGeometry(VM_RETICLE.scopeArm, VM_RETICLE.scopeHair, 0.003), material);
@@ -1045,25 +1086,49 @@ function buildViewModel(w, switching = false) {
     const vbar = new THREE.Mesh(new THREE.BoxGeometry(VM_RETICLE.scopeHair, VM_RETICLE.scopeArm, 0.003), material.clone());
     vbar.position.set(0, retY, z);
     g.add(vbar);
+    addOp(hbar);
+    addOp(vbar);
+    g.userData.reticle = hbar;
   };
   const mountScope = variable => {
     const retY = mnt.y + 0.052;
     const length = variable ? 0.34 : 0.25;
     const centerZ = mnt.z - (variable ? 0.025 : 0);
-    part(0.052, 0.012, 0.13, black, 0, mnt.y + 0.008, centerZ); // rail base
-    for (const z of [centerZ - length * 0.27, centerZ + length * 0.27]) {
-      part(0.01, 0.052, 0.014, black, -0.022, mnt.y + 0.034, z); // ring legs
-      part(0.01, 0.052, 0.014, black, 0.022, mnt.y + 0.034, z);
-      tube(0.032, 0.018, black, 0, retY, z);                       // mounting ring
+    const bellR = variable ? 0.040 : 0.036;           // objective diameter steps
+    const ocularR = variable ? 0.034 : 0.031;
+    opticBox(0.052, 0.012, length * 0.82, black, 0, mnt.y + 0.006, centerZ); // rail base
+    for (const dz of [-length * 0.27, length * 0.27]) {
+      const z = centerZ + dz;
+      opticBox(0.034, 0.016, 0.028, black, 0, mnt.y + 0.014, z); // saddle foot to ring
+      opticVcyl(0.007, 0.012, mid, 0, mnt.y + 0.016, z - 0.010); // clamp screw
+      opticRing(0.0345, 0.0265, black, 0, retY, z);              // ring band over tube
     }
-    tube(0.026, length, black, 0, retY, centerZ);                  // hollow main tube
-    tube(variable ? 0.04 : 0.036, 0.058, black, 0, retY, centerZ - length * 0.48); // objective bell
-    tube(variable ? 0.034 : 0.031, 0.05, black, 0, retY, centerZ + length * 0.48); // eyepiece
+    const bellZ = centerZ - length * 0.44;
+    opticTube(bellR, 0.062, black, 0, retY, bellZ);               // objective bell
+    opticRing(bellR + 0.004, bellR - 0.005, black, 0, retY, bellZ - 0.030);
+    opticLens(bellR - 0.006, 0, retY, bellZ - 0.027);             // objective glass
+    opticTube(0.027, length * 0.62, black, 0, retY, centerZ + length * 0.03); // main tube
+    const ocuZ = centerZ + length * 0.44;
+    opticTube(ocularR, 0.058, black, 0, retY, ocuZ);              // ocular flare
+    opticRing(ocularR + 0.003, ocularR - 0.004, black, 0, retY, ocuZ + 0.028);
+    opticLens(ocularR - 0.005, 0, retY, ocuZ + 0.023);            // ocular glass
     if (variable) {
-      vcyl(0.016, 0.05, black, 0, retY + 0.044, centerZ);          // elevation turret
-      vcyl(0.021, 0.009, mid, 0, retY + 0.071, centerZ);           // knurled cap
-      vcyl(0.013, 0.042, black, 0.045, retY, centerZ);             // windage turret
+      opticTube(0.033, 0.034, mid, 0, retY, centerZ + length * 0.16); // magnification ring
+      for (let i = 0; i < 12; i++) {                                // knurl ridges on it
+        const a = i / 12 * Math.PI * 2;
+        const ridge = new THREE.Mesh(new THREE.CylinderGeometry(0.0025, 0.0025, 0.036, 8), mat(mid));
+        ridge.rotation.x = Math.PI / 2;
+        ridge.position.set(Math.cos(a) * 0.031, retY + Math.sin(a) * 0.031, centerZ + length * 0.16);
+        g.add(ridge);
+        addOp(ridge);
+      }
     }
+    opticVcyl(0.016, 0.030, black, 0, retY + 0.038, centerZ + length * 0.16); // elevation turret
+    opticVcyl(0.020, 0.009, mid, 0, retY + 0.056, centerZ + length * 0.16);   // knurled cap
+    opticCylX(0.012, 0.030, black, 0.040, retY, centerZ + length * 0.16);     // windage turret
+    opticCylX(0.015, 0.008, mid, 0.052, retY, centerZ + length * 0.16);       // its cap
+    const lever = opticBox(0.014, 0.010, 0.030, black, -0.020, retY - 0.030, ocuZ - 0.018);
+    lever.rotation.x = 0.5;                                               // throw lever under ocular
     scopeCross(retY, centerZ + length * 0.51);
     g.userData.adsPos.y = -retY;
   };
@@ -1080,34 +1145,53 @@ function buildViewModel(w, switching = false) {
     }
     for (const m of irons) m.visible = false;
     for (const m of opticObstructions) m.visible = false;
-    const glow = () => new THREE.MeshBasicMaterial({ color: w.reticleColor || 0xff2020, side: THREE.DoubleSide });
     let retY;
     if (opticId === 'reddot') {
-      part(0.04, 0.014, 0.08, black, 0, mnt.y + 0.007, mnt.z);        // rail base
+      // Micro red dot: low tube body seated in a rail cradle, square-edged
+      // rims and glass both ends, emitter wedge under the front lens and a
+      // side battery turret.
+      opticBox(0.038, 0.020, 0.074, black, 0, mnt.y + 0.010, mnt.z);  // rail cradle
       retY = mnt.y + 0.039;
-      part(0.007, 0.05, 0.026, black, -0.0215, retY, mnt.z);          // tube walls
-      part(0.007, 0.05, 0.026, black, 0.0215, retY, mnt.z);
-      part(0.05, 0.007, 0.026, black, 0, mnt.y + 0.0675, mnt.z);      // tube top
+      opticTube(0.0235, 0.066, black, 0, retY, mnt.z);                // body tube
+      opticRing(0.027, 0.0185, black, 0, retY, mnt.z - 0.031);        // front rim
+      opticRing(0.027, 0.0185, black, 0, retY, mnt.z + 0.031);        // rear rim
+      opticLens(0.0185, 0, retY, mnt.z - 0.029);                      // front glass
+      opticLens(0.0185, 0, retY, mnt.z + 0.029);                      // rear glass
+      opticBox(0.016, 0.012, 0.020, black, 0, retY - 0.014, mnt.z - 0.018); // emitter wedge
+      opticCylX(0.0075, 0.010, mid, 0.026, retY + 0.008, mnt.z + 0.008);    // battery turret
       const dot = new THREE.Mesh(new THREE.BoxGeometry(VM_RETICLE.reddot, VM_RETICLE.reddot, 0.004), glow());
       dot.position.set(0, retY, mnt.z);
       g.add(dot);
+      addOp(dot);
+      g.userData.reticle = dot;
     } else if (opticId === 'acog') {
-      // P54: ACOG — closed magnifier silhouette built as an open-eyeline
-      // frame (solid boxes would black out screen center at ADS): riser,
-      // four tube walls, a wider objective-bell collar up front. Crosshair
-      // reticle (two thin bars) sits on the eyepiece plane and tints with
-      // the same per-class reticle color as the dot/holo.
-      part(0.04, 0.014, 0.08, black, 0, mnt.y + 0.007, mnt.z);        // rail base
+      // P54: ACOG — closed magnifier silhouette built as an open-eyeline body
+      // (solid boxes would black out screen center at ADS): square side plates
+      // and a flat top over the bore, objective and ocular steps with glass,
+      // the fiber-optic light collector along the top and side turrets — the
+      // cues that read TA31. Crosshair or chevron reticle sits on the eyepiece
+      // plane, tinted with the same per-class color as the dot/holo.
+      opticBox(0.038, 0.012, 0.076, black, 0, mnt.y + 0.006, mnt.z);  // rail base
       retY = mnt.y + 0.043;
-      part(0.03, 0.012, 0.03, black, 0, mnt.y + 0.017, mnt.z);        // riser
-      part(0.007, 0.042, 0.12, black, -0.0215, retY, mnt.z);          // tube walls
-      part(0.007, 0.042, 0.12, black, 0.0215, retY, mnt.z);
-      part(0.05, 0.007, 0.12, black, 0, retY + 0.0215, mnt.z);
-      part(0.05, 0.007, 0.12, black, 0, retY - 0.0215, mnt.z);
-      part(0.008, 0.056, 0.02, black, -0.028, retY, mnt.z - 0.068);   // objective bell collar
-      part(0.008, 0.056, 0.02, black, 0.028, retY, mnt.z - 0.068);
-      part(0.064, 0.008, 0.02, black, 0, retY + 0.028, mnt.z - 0.068);
-      part(0.064, 0.008, 0.02, black, 0, retY - 0.028, mnt.z - 0.068);
+      opticBox(0.030, 0.012, 0.030, black, 0, mnt.y + 0.017, mnt.z);  // riser
+      opticTube(0.026, 0.150, black, 0, retY, mnt.z);                 // main tube
+      opticBox(0.050, 0.010, 0.150, black, 0, retY + 0.024, mnt.z);   // flat top over the bore
+      opticBox(0.008, 0.044, 0.150, black, -0.028, retY, mnt.z);      // square side plates
+      opticBox(0.008, 0.044, 0.150, black, 0.028, retY, mnt.z);
+      opticTube(0.0285, 0.030, black, 0, retY, mnt.z - 0.060);        // objective step
+      opticRing(0.032, 0.021, black, 0, retY, mnt.z - 0.073);         // objective collar rim
+      opticTube(0.0295, 0.026, black, 0, retY, mnt.z + 0.062);        // ocular step
+      opticRing(0.033, 0.021, black, 0, retY, mnt.z + 0.073);         // ocular rim
+      opticLens(0.020, 0, retY, mnt.z - 0.070);                       // objective glass
+      opticLens(0.020, 0, retY, mnt.z + 0.070);                       // ocular glass
+      const fiber = new THREE.Mesh(new THREE.BoxGeometry(0.010, 0.006, 0.110),
+        new THREE.MeshPhongMaterial({ color: 0x9fd44a, transparent: true, opacity: .85,
+          shininess: 90, specular: 0xeaffc0 }));
+      fiber.position.set(0, retY + 0.031, mnt.z);                     // fiber light collector
+      g.add(fiber);
+      addOp(fiber);
+      opticCylX(0.008, 0.014, black, -0.030, retY - 0.006, mnt.z + 0.048); // windage cap
+      opticVcyl(0.008, 0.012, black, 0.016, retY + 0.030, mnt.z + 0.048);  // elevation cap
       const hair = VM_RETICLE.acogHair;
       const arm = VM_RETICLE.acogArm;
       if (w.acogReticle === 'chevron') {
@@ -1117,6 +1201,7 @@ function buildViewModel(w, switching = false) {
           // The inner ends meet above the outer ends: an upright ^ chevron.
           ch.rotation.z = -sign * 0.72;
           g.add(ch);
+          addOp(ch);
         }
       } else {
         const hbar = new THREE.Mesh(new THREE.BoxGeometry(arm, hair, 0.003), glow());
@@ -1125,24 +1210,35 @@ function buildViewModel(w, switching = false) {
         const vbar = new THREE.Mesh(new THREE.BoxGeometry(hair, arm, 0.003), glow());
         vbar.position.set(0, retY, mnt.z);
         g.add(vbar);
+        addOp(hbar);
+        addOp(vbar);
+        g.userData.reticle = hbar;
       }
     } else if (opticId === 'variableScope') {
       mountScope(true);
       retY = -g.userData.adsPos.y;
     } else {
-      // holo: wide flat open window frame with a circle-dot reticle
-      part(0.04, 0.014, 0.08, black, 0, mnt.y + 0.007, mnt.z);        // rail base
+      // holo: EOTech-style hooded window — boxy body with an electronics bulge
+      // under the rear of the sight, glass pane across the open face, and the
+      // circle-dot reticle floating in the middle of it.
+      opticBox(0.040, 0.012, 0.086, black, 0, mnt.y + 0.006, mnt.z);   // rail base
       retY = mnt.y + 0.046;
-      part(0.008, 0.056, 0.03, black, -0.034, retY, mnt.z);           // window side walls
-      part(0.008, 0.056, 0.03, black, 0.034, retY, mnt.z);
-      part(0.076, 0.008, 0.03, black, 0, retY + 0.032, mnt.z);        // frame top
-      part(0.076, 0.012, 0.04, black, 0, retY - 0.034, mnt.z);        // emitter shelf
+      opticBox(0.078, 0.024, 0.056, black, 0, retY - 0.030, mnt.z + 0.014); // electronics bulge
+      opticVcyl(0.010, 0.012, mid, 0.030, retY - 0.026, mnt.z + 0.030);     // battery cap
+      opticBox(0.010, 0.054, 0.034, black, -0.037, retY, mnt.z);           // window side walls
+      opticBox(0.010, 0.054, 0.034, black, 0.037, retY, mnt.z);
+      opticBox(0.086, 0.010, 0.040, black, 0, retY + 0.030, mnt.z - 0.004); // hood over the top
+      opticBox(0.086, 0.010, 0.016, black, 0, retY + 0.026, mnt.z - 0.026); // hood front lip
+      opticLens(0.033, 0, retY, mnt.z - 0.004);                          // window glass
       const ring = new THREE.Mesh(new THREE.RingGeometry(VM_RETICLE.holoRingInner, VM_RETICLE.holoRingOuter, 20), glow());
       ring.position.set(0, retY, mnt.z);
       g.add(ring);
+      addOp(ring);
       const dot = new THREE.Mesh(new THREE.BoxGeometry(VM_RETICLE.holoDot, VM_RETICLE.holoDot, 0.003), glow());
       dot.position.set(0, retY, mnt.z);
       g.add(dot);
+      addOp(dot);
+      g.userData.reticle = dot;
     }
     g.userData.adsPos.y = -retY; // camera-space y=0 at full ADS -> reticle exactly on the aim point
   }
