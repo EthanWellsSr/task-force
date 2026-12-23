@@ -3582,7 +3582,7 @@ function buildDeadLease(scene, colliders) {
   k.finish('concrete', FLOOR, CONC, 0x7c7468, 0x74716a, ROOF);
   k.finish('asphalt', ASPHALT); k.finish('stucco', OFFICE, INNER, CEIL, BRICK);
   k.finish('corrugated', RUST);
-  k.box(0, -.55, 0, 1200, 1, 1200, 0x5f6a52, nsf);
+  k.box(0, -.55, 0, 1200, 1, 1200, 0x5b5743, nsf);
   k.box(0, -.5, 0, W * 2 + 8, 1, D * 2 + 8, ASPHALT);
   const floor = (u1, v1, u2, v2, color) => p.block(u1, v1, u2, v2, .024, color, nsf);
   function flooring(carpet) {
@@ -3651,9 +3651,11 @@ function buildDeadLease(scene, colliders) {
   floor(564, 147, 579, 177, 0x7c7468).material = vinyl;
 
   // ---- outline of the grounds
-  p.fence([[309, 124.5], [246, 124.5], [246, 428]], 2.6, CONC);
-  p.fence([[289, 457], [493, 457], [493, 393]], 2.6, CONC);
-  p.fence([[549, 354], [614, 354], [614, 149], [579, 149]], 2.6, CONC);
+  const yards = [[309,124.5,246,124.5,1],[246,124.5,246,428,1],[289,457,493,457,-1],[493,457,493,393,-1],[549,354,614,354,-1],[614,149,579,149,1]];
+  for (const [a,b,c,d] of yards) p.fence([[a,b],[c,d]],2.6,CONC);
+  // The street side is mesh on a low plinth. Its hull still runs full height.
+  p.wall(614,354,614,149,.8,CONC,{t:.3});
+  k.blocker(p.x(614),6.8,p.z(251.5),.3,12,205*.215);
   p.mass(246, 340, 291.5, 361, 6, BRICK); p.mass(246, 361, 281, 412, 6, BRICK);
   p.mass(244.5, 428, 289, 478, 7.5, OFFICE); p.mass(493, 339, 549.5, 393, 6.5, BRICK);
 
@@ -5343,7 +5345,7 @@ function buildDeadLease(scene, colliders) {
   }
   // Along the street, behind the walls, and one bare trunk in the courtyard.
   for (const [u,v,h] of [[236,138,9],[229,186,11],[238,236,8.5],[231,292,10.5],[236,338,9],[229,398,11],[330,470,9],[388,476,10.5],[452,469,8.5],
-    [517,408,9.5],[545,428,11],[583,372,9],[624,166,10.5],[631,222,9],[623,282,11],[630,338,9.5],[292,104,9.5],[262,86,11],[588,132,10],[604,100,11]])
+    [517,408,9.5],[545,428,11],[583,372,9],[665,166,10.5],[667,222,9],[664,272,11],[666,322,9.5],[665,372,10],[292,104,9.5],[262,86,11],[588,132,10],[604,100,11]])
     birch(p.x(u),p.z(v),h,3);
   birch(p.x(476),p.z(229),6.4,0,.03);
   k.blocker(p.x(476),1.5,p.z(229),.34,3,.34);
@@ -5599,8 +5601,118 @@ function buildDeadLease(scene, colliders) {
   tyreWear.position.set(p.x(391),.022,p.z(393));
   scene.add(tyreWear);
 
+  // ---- perimeter: precast diamond panels round the yards, mesh along the street
+  function perimeter() {
+    // One 3 m panel. Each raised pyramid takes the light on its upper left.
+    const panel = surface(512,877,(ctx,random) => {
+      ctx.fillStyle = '#a9a799'; ctx.fillRect(0,0,512,512);
+      const w = 512/4, h = 470/4;
+      ctx.save(); ctx.beginPath(); ctx.rect(14,22,484,474); ctx.clip();
+      for (let i=-1;i<5;i++) for (let j=-1;j<9;j++) {
+        const x = (i+(j&1 ? .5 : 0)+.5)*w, y = 22+j*h/2;
+        for (const [a,b,c] of [[-1,1,'#bebcad'],[1,1,'#9b998b'],[1,-1,'#737166'],[-1,-1,'#8d8b7e']]) {
+          ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(x+a*(w/2-3),y); ctx.lineTo(x,y+b*(h/2-3)); ctx.fill();
+        }
+      }
+      ctx.restore();
+      for (let i=0;i<90;i++) {
+        const x = random()*512, l = 40+random()**2*400, g = ctx.createLinearGradient(0,512,0,512-l);
+        g.addColorStop(0,'#2b2a2160'); g.addColorStop(1,'#2b2a2100');
+        ctx.fillStyle = g; ctx.fillRect(x,512-l,2+random()*13,l);
+      }
+      const damp = ctx.createLinearGradient(0,0,0,150); damp.addColorStop(0,'#272a1cc8'); damp.addColorStop(1,'#33362600');
+      ctx.fillStyle = damp; ctx.fillRect(0,0,512,150);
+      for (let i=0;i<15000;i++) { ctx.fillStyle = i%2 ? '#1f1e1a28' : '#dedbca26'; ctx.fillRect(random()*512,random()*512,1+random()*2,1+random()*2); }
+      for (let i=0;i<9;i++) {
+        const x = random()*512, y = random()*512;
+        for (let j=0;j<40;j++) { ctx.fillStyle = j%3 ? '#6a675c' : '#8b4e2f'; ctx.fillRect(x+random()*24-12,y+random()*16-8,random()*8,random()*5); }
+      }
+    });
+    if (panel !== surfaceGrain) panel.flipY = true;
+    const cast = prints(panel), concrete = 0x8f8d80;
+    k.trim(scene,add => {
+      for (const [u1,v1,u2,v2,side] of yards) {
+        const alongX = v1===v2, from = alongX ? p.x(Math.min(u1,u2)) : p.z(Math.min(v1,v2)), to = alongX ? p.x(Math.max(u1,u2)) : p.z(Math.max(v1,v2));
+        const face = alongX ? p.z(v1) : p.x(u1), n = Math.max(1,Math.round((to-from)/3)), w = (to-from)/n;
+        const put = (at,y,off,a,h,t,c) => alongX ? add(at,y,face+off,a,h,t,c) : add(face+off,y,at,t,h,a,c);
+        for (let i=0;i<=n;i++) {
+          const at = from+i*w;
+          put(at,1.36,0,.2,2.72,.42,concrete); put(at,.17,0,.62,.34,.62,0x7c7a6e);
+          put(at,2.95,side*-.1,.05,.6,.05,0x3b3c36);
+          if (i===n) break;
+          for (const s of [-1,1]) {
+            const yaw = alongX ? (s>0?0:Math.PI) : s*Math.PI/2, x = alongX ? at+w/2 : face+s*.156, z = alongX ? face+s*.156 : at+w/2;
+            cast.place(x,1.31,z,yaw,w-.2,2.58);
+          }
+          for (const y of [2.85,3.03,3.2]) put(at+w/2,y,side*-.1,w,.014,.014,0x55483a);
+        }
+      }
+    });
+    cast.finish();
+
+    // Diamond mesh. Its alpha averages away with distance instead of flickering.
+    const mesh = surface(128,41,ctx => {
+      ctx.strokeStyle = '#8d8f86'; ctx.lineWidth = 3.4;
+      for (let i=-128;i<256;i+=32) for (const s of [-1,1]) { ctx.beginPath(); ctx.moveTo(i,s>0?0:128); ctx.lineTo(i+128,s>0?128:0); ctx.stroke(); }
+    },1);
+    const z1 = p.z(149), z2 = p.z(354), x = p.x(614), g = new THREE.PlaneGeometry(z2-z1,1.85).rotateY(Math.PI/2);
+    const uv = g.attributes.uv; for (let i=0;i<uv.count;i++) uv.setXY(i,uv.getX(i)*(z2-z1)/.36,uv.getY(i)*1.85/.36);
+    const net = new THREE.Mesh(g,new THREE.MeshLambertMaterial({map:mesh,transparent:true,depthWrite:false,side:THREE.DoubleSide}));
+    net.position.set(x,1.74,(z1+z2)/2); scene.add(net);
+    k.trim(scene,add => {
+      const n = Math.round((z2-z1)/2.75), w = (z2-z1)/n;
+      for (let i=0;i<=n;i++) { add(x,1.75,z1+i*w,.06,1.95,.06,0x5d625b); add(x-.09,2.84,z1+i*w,.035,.34,.035,0x5d625b); }
+      for (const y of [.86,2.66]) add(x,y,(z1+z2)/2,.045,.045,z2-z1,0x676c64);
+      for (const y of [2.78,2.94]) add(x-.09,y,(z1+z2)/2,.013,.013,z2-z1,0x5c4d3d);
+      add(x,.82,(z1+z2)/2,.4,.09,z2-z1,concrete);
+    });
+  }
+
+  // ---- the street outside, seen through the mesh
+  {
+    const road = k.box(44.2,-.012,0,7,.03,190,ASPHALT,nsf); road.receiveShadow = true;
+    k.box(-45,-.012,20,5.5,.03,190,ASPHALT,nsf);
+    k.trim(scene,add => {
+      for (const x of [40.55,47.85]) add(x,.06,0,.3,.16,190,0x8f8d82);
+      add(49.2,.05,0,2.4,.12,190,0x7d7b71);
+      for (let i=-15;i<16;i++) add(44.2,.008,i*6,.12,.006,2.4,0xa6a392);
+    });
+    // Slab-sided delivery vans with a snub nose, laid up at the far kerb.
+    function van(x,z,yaw,colour) {
+      const g = new THREE.Group(); g.position.set(x,0,z); g.rotation.y = yaw; scene.add(g);
+      const s = new THREE.Shape(), r = .42;
+      s.moveTo(-2.15,.42); s.lineTo(2.1,.42); s.lineTo(2.15,1.15); s.lineTo(1.86,1.95); s.quadraticCurveTo(1.76,2.2,1.45,2.2);
+      s.lineTo(-1.95,2.2); s.quadraticCurveTo(-2.15,2.2,-2.17,1.95); s.lineTo(-2.15,.42);
+      const hull = new THREE.ExtrudeGeometry(s,{depth:1.6,bevelThickness:.16,bevelSize:.1,bevelSegments:3,curveSegments:6}); hull.translate(0,0,-.8); hull.rotateY(Math.PI/2);
+      const body = new THREE.Mesh(hull,k.mat(colour)); body.castShadow = body.receiveShadow = true; g.add(body);
+      k.trim(g,add => {
+        for (const e of [-1,1]) {
+          for (const [c,w] of [[-1.25,.75],[-.3,.75],[.6,.75],[1.38,.6]]) add(e*.97,1.68,-c,.012,.5,w,0x20272a);
+          add(e*.975,1.12,-.1,.014,.05,4,0x4c5049); add(e*.978,1.3,-.95,.016,1.55,.02,0x34382f); add(e*.978,1.3,-1.72,.016,1.55,.02,0x34382f);
+          add(e*.62,.86,-2.27,.24,.24,.03,0xcfcab4); add(e*.45,1.68,2.29,.6,.5,.012,0x20272a);
+        }
+        add(0,.5,-2.32,1.9,.16,.1,0x3b3d38); add(0,.5,2.32,1.9,.16,.1,0x3b3d38);
+        const glass = [0,1.7,-2.13,1.55,.56,.02]; add(...glass,0x20272a);
+      });
+      p.wheels(g,[[-.82,-1.3],[.82,-1.3],[-.82,1.25],[.82,1.25]],.37,.24);
+    }
+    van(46.4,12,0,0x7d8a7c); van(46.4,-15,.03,0x9c988a); van(46.3,34,Math.PI,0x6b7f8a);
+    // Concrete lamp standards, and the timber line that feeds the works.
+    k.trim(scene,add => {
+      for (const z of [-34,-12,10,32]) { add(48.35,3.7,z,.22,7.4,.22,0x8b897d); add(47.5,7.35,z,1.9,.09,.09,0x6c6e68); add(46.7,7.28,z,.62,.13,.26,0x9b9d95); }
+      for (const z of [-20,4,28]) { add(-41.5,4.2,z,.24,8.4,.24,0x4b3f31); add(-41.5,7.8,z,1.9,.11,.11,0x4b3f31); add(-41.5,7.2,z,1.4,.1,.1,0x4b3f31);
+        for (const o of [-.85,-.35,.35,.85]) add(-41.5+o,7.94,z,.07,.16,.07,0xa7aca2); }
+    });
+    const wire = [];
+    for (const [x,y,stops] of [[-42.35,8,[-44,-20,4,28,52]],[-41.85,8,[-44,-20,4,28,52]],[-41.15,8,[-44,-20,4,28,52]],[-40.65,8,[-44,-20,4,28,52]],[47.7,7.4,[-56,-34,-12,10,32,54]]])
+      for (let i=1;i<stops.length;i++) for (let j=0;j<10;j++) for (const t of [j/10,(j+1)/10])
+        wire.push(x,y-.75*4*t*(1-t),mix(stops[i-1],stops[i],t));
+    const cable = new THREE.BufferGeometry(); cable.setAttribute('position',new THREE.Float32BufferAttribute(wire,3));
+    scene.add(new THREE.LineSegments(cable,new THREE.LineBasicMaterial({color:0x23241f})));
+  }
+
   // ---- beyond the wall: flats, water tower and stacks
-  p.flats([[-58, -20, 16, 13, 40], [-56, 30, 14, 10, 26], [60, -8, 16, 15, 44], [58, 40, 18, 11, 24],
+  p.flats([[-58, -20, 16, 13, 40], [-56, 30, 14, 10, 26], [60, -8, 16, 15, 44], [61, 40, 18, 11, 24],
     [-24, -66, 34, 12, 16], [26, -68, 30, 16, 16], [-10, 70, 40, 12, 18], [36, 72, 24, 16, 18]], [0x8d8b84, 0x9b8f80, 0x7f868a]);
   p.waterTower(-47, -34); p.waterTower(50, 24);
   for (const [x, z, h] of [[24, -58, 24], [30, -59, 20]]) {
@@ -5626,7 +5738,7 @@ function buildDeadLease(scene, colliders) {
   scene.add(new THREE.Mesh(grass,new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide})));
 
   plant();
-  p.boundary(W,D,false);
+  perimeter();
   const spawns = {
     tf: p.points([[388, 52], [415, 34], [448, 40], [470, 34], [520, 36], [552, 48], [415, 90], [522, 90]]),
     sp: p.points([[300, 448], [335, 443], [366, 451], [400, 446], [418, 449], [448, 449], [480, 444], [482, 400]]),
