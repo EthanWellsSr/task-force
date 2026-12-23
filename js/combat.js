@@ -101,6 +101,8 @@ function registerKill(killer, victim, weaponName, headshot) {
     }
     if (killer.isPlayer) {
       AudioSys.hit(true);
+      // #19: kill pulse, a touch stronger the deeper the multi-kill chain runs
+      Gamepad.rumble({ duration: 130, strong: Math.min(1, 0.5 + 0.15 * ((killer._killStreakCount || 1) - 1)), weak: 0.45 });
       // P4/P5: XP + lifetime stats by kill source. Nuke kills award nothing
       // (the +1000 nuke bonus lands at deployNuke); napalm is a killstreak
       // kill (never a direct kill); melee/headshot bonuses stack on direct.
@@ -177,6 +179,8 @@ function damagePlayer(dmg, attacker, weaponName, headshot, bypassProtect, shot) 
   player.sinceDamage = 0;
   recordDamage(player, attacker); // #16d
   AudioSys.hurt();
+  // #19: hurt pulse scales with the hit; silent no-op without a pad
+  Gamepad.rumble({ duration: 70 + Math.min(220, dmg * 4), strong: Math.min(1, 0.35 + dmg / 60), weak: Math.min(1, 0.2 + dmg / 90) });
   if (attacker) {
     const worldAng = Math.atan2(attacker.pos.x - player.pos.x, attacker.pos.z - player.pos.z);
     let rel = worldAng - (player.yaw + Math.PI);

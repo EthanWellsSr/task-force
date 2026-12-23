@@ -71,9 +71,29 @@ const Gamepad = (() => {
     prev = bits;
   }
 
+  // #19: short dual-rumble pulse on the active pad's vibration actuator.
+  // Additive by design — no pad, no actuator, or reduced motion all make this
+  // a silent no-op, and a throwing playEffect can never break gameplay.
+  // Returns true only when a pulse actually went out (checks stub it to count).
+  function rumble(opts = {}) {
+    if (typeof UI !== 'undefined' && UI.settings && UI.settings.reducedMotion) return false;
+    const gp = firstPad();
+    const act = gp && gp.vibrationActuator;
+    if (!act || typeof act.playEffect !== 'function') return false;
+    try {
+      act.playEffect('dual-rumble', {
+        duration: opts.duration != null ? opts.duration : 120,
+        strongMagnitude: opts.strong != null ? opts.strong : 0.6,
+        weakMagnitude: opts.weak != null ? opts.weak : 0.4,
+      });
+      return true;
+    } catch (e) { return false; }
+  }
+
   // publish update on the same singleton consumers read flags from, so a
   // pad-agnostic call site is just `Gamepad.update()` in loop() and
   // `Gamepad.fireHeld` at consumption points.
   state.update = update;
+  state.rumble = rumble;
   return state;
 })();
