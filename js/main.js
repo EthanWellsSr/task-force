@@ -733,6 +733,10 @@ function switchWeapon(idx) {
   player.reloadWasEmpty = false;
   player.burstQueue = 0;
   player.adsToggle = false;
+  // #37: a mid-match swap earns one amber highlight on the name + ammo block.
+  // The opening draw and gun-game rotations never route through here, so they
+  // stay quiet by construction.
+  UI.weaponSwapTell();
   buildViewModel(curW().def, true);
 }
 

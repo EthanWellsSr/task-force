@@ -600,6 +600,16 @@ label { display:block; font-size:10px; letter-spacing:2px; color:#b7c1c9; margin
   25% { filter:brightness(1.9); text-shadow:0 0 8px rgba(255,255,255,.55); }
   100% { filter:brightness(1); text-shadow:none; }
 }
+/* #37: a mid-match weapon swap flashes the name and ammo block amber once, so
+   a crosshair-fixed eye still catches which gun came up. Reduced motion keeps
+   only the color hold — the animation class is never added there. */
+#weaponName.swapflash { color:#ffbc50; text-shadow:0 0 6px rgba(255,188,80,.4); }
+#ammoCount.swapflash { text-shadow:0 0 7px rgba(255,188,80,.5); }
+#weaponName.swapflash.swapanim, #ammoCount.swapflash.swapanim { animation:swapFlash .6s ease-out 1; }
+@keyframes swapFlash {
+  0% { filter:brightness(1.6); }
+  100% { filter:brightness(1); }
+}
 #fireMode { font:bold 11px monospace; letter-spacing:2px; color:#ffaf72; }
 #zoomLevel { font-size:12px; letter-spacing:2px; color:#8fd0e0; font-weight:700; margin-top:2px; }
 #grenadeCount, #tacCount, #smokeCount { font-size:11px; letter-spacing:1px; color:#edf5fa; margin-top:8px; }

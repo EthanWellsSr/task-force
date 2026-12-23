@@ -1317,6 +1317,25 @@ const UI = {
     this._reloadTickT = setTimeout(() => el.classList.remove('tick'), 450);
   },
 
+  // #37: the drawn weapon just changed mid-match — one brief amber highlight on
+  // the name and ammo block so a crosshair-focused eye catches the new gun.
+  // Reduced motion keeps only the color hold, never the animation.
+  weaponSwapTell() {
+    const name = this.$('weaponName'), count = this.$('ammoCount');
+    const rm = this.settings.reducedMotion;
+    for (const el of [name, count]) {
+      el.classList.remove('swapflash', 'swapanim');
+      void el.offsetWidth; // restart the highlight on every swap
+      el.classList.add('swapflash');
+      if (!rm) el.classList.add('swapanim');
+    }
+    clearTimeout(this._swapT);
+    this._swapT = setTimeout(() => {
+      name.classList.remove('swapflash', 'swapanim');
+      count.classList.remove('swapflash', 'swapanim');
+    }, 800);
+  },
+
   // XP earned in quick succession adds up in one popup beside the crosshair.
   showXp(xp) {
     if (!xp) return;

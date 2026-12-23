@@ -4,13 +4,6 @@ Scope rules I'm using: single-file or tight edits to existing modules, testable 
 opening index.html or running checks/*.cjs, no new toolchains or assets beyond what's
 in the repo. Easiest first:
 
-37. Weapon-swap tell. Swapping weapons rewrites #weaponName silently — if your
-    eyes are on the crosshair, you lose track of which gun is in hand until the
-    ammo numbers happen to change. Flash #weaponName and #ammoCount with one
-    brief amber highlight at the moment the drawn weapon changes mid-match (not
-    the opening draw; animation suppressed under reduced motion, color cue only);
-    verify in Playwright that switching rifle-to-pistol pulses both elements, the
-    opening draw stays quiet, and re-selecting the same slot changes nothing.
 38. Sprint-exhaustion lockout cue. Stamina bottoms out and sprint hard-locks
     until it regenerates past the hysteresis floor — but #sprintBar just sits
     empty, so the lockout reads as "still regenerating" rather than "locked".
@@ -70,6 +63,14 @@ in the repo. Easiest first:
     it lapses or the player dies; suppressed under reduced motion; verify in
     Playwright that deploying raises the cue and ticks it down to zero, an expired
     window never shows it again mid-match, and a fresh respawn re-arms it.
+46. Tomahawk retrieval tell. A thrown axe empties the hand — #ammoMag just sits
+    at 0 with no word for where it went, and the only feedback until you walk it
+    back is a dry click on the trigger (js/main.js #16c). While the throw is in
+    flight or the axe waits to be retrieved, mark the ammo block with a small
+    amber "THROWN" state (a pickup-direction arrow if one is cheap to add), clear
+    it the instant the axe is back in hand, and keep it quiet under reduced motion;
+    verify in Playwright that throwing raises the cue, retrieval clears it, a
+    second throw re-arms it, and the dry-click behavior never changes.
 
 Notes on my odds: items 3, 4, 7 are solid fits for me — mostly reading code,
 small targeted edits, verifiable in place. Items 2, 6, 8, 9 need more taste but are doable.
