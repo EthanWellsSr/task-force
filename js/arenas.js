@@ -972,6 +972,67 @@ function buildBreachworks(scene, colliders) {
         ctx.fillStyle = i%3 ? '#24140850' : '#fffde1a1';
         ctx.fillRect(random()*1024,random()*1024,random()**5*29+1,1);
       }
+      // Reserve two atlas strips for windscreens and side windows.
+      // A dark interior backs missing panes because the cabin blocks shots.
+      function pane(x,y,w,broken) {
+        ctx.save();
+        ctx.translate(x,y);
+        ctx.beginPath();
+        ctx.rect(0,0,w,80);
+        ctx.clip();
+        const sky = ctx.createLinearGradient(0,0,15,80);
+        sky.addColorStop(0,'#151818');
+        sky.addColorStop(.65,'#354344');
+        sky.addColorStop(1,'#667676');
+        ctx.fillStyle = sky;
+        ctx.fillRect(0,0,w,80);
+        for (let i=0;i<250;i++) {
+          ctx.fillStyle = '#e7ead622';
+          ctx.fillRect(random()*w,random()*80,1,random()*13);
+        }
+        for (let i=0;i<(w>300 ? 5 : 2);i++) {
+          const u = w*(.09+random()*.82), v = 12+random()*55;
+          for (let ray=0;ray<13;ray++) {
+            const angle = ray*.48+random()*.31;
+            const length = 6+random()**2*91;
+            ctx.strokeStyle = ray%3 ? '#cde5e092' : '#edf6e8c9';
+            ctx.lineWidth = .4+random()*.9;
+            ctx.beginPath();
+            ctx.moveTo(u,v);
+            for (let n=1;n<=6;n++)
+              ctx.lineTo(u+Math.cos(angle)*length*n/6+random()*4-2,
+                v+Math.sin(angle)*length*n/10+random()*3-1.5);
+            ctx.stroke();
+          }
+          ctx.fillStyle = '#080907';
+          ctx.beginPath();
+          ctx.ellipse(u,v,6,3.8,0,0,Math.PI*2);
+          ctx.fill();
+          ctx.stroke();
+        }
+        if (broken) {
+          ctx.beginPath();
+          for (let i=0;i<52;i++) {
+            const a = i*Math.PI/26, r = .74+random()*.37;
+            ctx.lineTo(w*(.51+.48*r*Math.cos(a)),40+37*r*Math.sin(a));
+          }
+          ctx.closePath();
+          ctx.fillStyle = '#0b0c0b';
+          ctx.fill();
+          ctx.strokeStyle = '#a4b4ad';
+          ctx.lineWidth = 1.3;
+          ctx.stroke();
+        }
+        ctx.strokeStyle = '#0e100f';
+        ctx.lineWidth = 6;
+        ctx.strokeRect(0,0,w,80);
+        ctx.restore();
+      }
+      for (const y of [160,416]) {
+        pane(0,y,510,y===416 && variant<0);
+        pane(512,y,254,(y===160)===(variant<0));
+        pane(768,y,254,y===416);
+      }
     });
   }
 
@@ -991,10 +1052,20 @@ function buildBreachworks(scene, colliders) {
       const rgb = new THREE.Color(tint);
       for (const [u,y,v] of [a,b,c,d]) {
         positions.push(u,y,v);
+        if (tint === glass) {
+          const start = axis===2 ? 0 : a[2]<0 ? 512 : 768;
+          const span = axis===2 ? 510 : 254;
+          const right = positions.length/3-base === 2 || positions.length/3-base === 3;
+          uvs.push((start+(right ? span-1 : 1))/1024,((sign<0 ? 160 : 416)+(y>1.3 ? 79 : 1))/1024);
+          colours.push(1,1,1);
+          continue;
+        }
         colours.push(rgb.r,rgb.g,rgb.b);
-        if (axis === 0) uvs.push(.5+v*.23,(sign<0 ? 0 : .25)+y*.14);
+        // Fold pillar coordinates back into the painted part of the strip.
+        const height = y>1.1 ? 2.2-y : y;
+        if (axis === 0) uvs.push(.5+v*.23,(sign<0 ? 0 : .25)+height*.14);
         if (axis === 1) uvs.push(.5+v*.23,.625+u*.12);
-        if (axis === 2) uvs.push((sign<0 ? .25 : .75)+u*.24,.75+y*.14);
+        if (axis === 2) uvs.push((sign<0 ? .25 : .75)+u*.24,.75+height*.14);
       }
       const edge = q => new THREE.Vector3(q[0]-a[0],q[1]-a[1],q[2]-a[2]);
       const order = edge(b).cross(edge(d)).getComponent(axis)*sign >= 0
