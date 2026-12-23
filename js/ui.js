@@ -1242,8 +1242,11 @@ const UI = {
   // Reload progress, or a prompt when the magazine needs attention.
   updateReload(p, state) {
     const reloading = p.reloadT > 0;
+    // #33: per-shot guns (crossbow) hand-load one round at a time — their
+    // re-cock gets its own "drawing" tell instead of looking like a magazine swap.
+    const drawing = reloading && !!state.def.perShotReload;
     const low = state.mag <= Math.max(1, Math.floor(state.def.mag * 0.2)) && state.mag < state.def.mag;
-    const mode = reloading ? 'RELOADING' : state.def.perShotReload || state.bottomless ? '' :
+    const mode = reloading ? (drawing ? 'DRAWING BOLT' : 'RELOADING') : state.def.perShotReload || state.bottomless ? '' :
       !state.mag && !state.reserve ? 'NO AMMO' : !state.reserve ? '' :
       !state.mag || low ? '[' + this.bindLabel('reload') + ']  RELOAD' : '';
     const c = this._hudCache;
@@ -1253,6 +1256,7 @@ const UI = {
       el.classList.toggle('hidden', !mode);
       el.classList.toggle('active', reloading);
       el.classList.toggle('empty', !reloading && !state.mag);
+      el.classList.toggle('draw', drawing);
       this.$('reloadText').textContent = mode;
     }
     if (reloading && p.reloadDuration)

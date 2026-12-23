@@ -4,12 +4,6 @@ Scope rules I'm using: single-file or tight edits to existing modules, testable 
 opening index.html or running checks/*.cjs, no new toolchains or assets beyond what's
 in the repo. Easiest first:
 
-33. Crossbow draw tell. A fired crossbow spends ~1.2 s re-cocking, and during that
-    window the HUD says nothing — per-shot guns suppress the reload hint and #ammoMag
-    just reads 0 while a fresh bolt seats on the rail. Show a subtle drawing state on
-    the ammo counter while player.reloadT drives a perShotReload gun, clear it the
-    instant the bolt is ready, and verify in Playwright that the tell appears right
-    after a shot, clears when re-cocked, and never fires for ordinary magazines.
 34. Low-ammo band agreement. The amber tint (#ammoCount.low) uses `mag <= max(3, mag*0.2)`
     while the RELOAD prompt (updateReload) uses `mag <= max(1, floor(mag*0.2))`, so on
     small magazines the warning lights one to two rounds before the hint suggests
@@ -65,6 +59,13 @@ in the repo. Easiest first:
     (a subtle screen-edge desaturation or crosshair wobble plus a small icon) that
     fades out with the effect, suppressed under reduced motion; verify in Playwright
     that arming stunT raises the cue, draining the timer clears it, and RM keeps it quiet.
+42. Out-of-combat regen tell. After 4 s without taking damage HP silently refills at
+    42/s (js/main.js) — the bar just climbs with no word for it, so a player who backs
+    off to heal can't tell regen started from a pickup or perk effect. On the first heal
+    tick after an engagement ends, flash #healthBar once (soft green pulse) and keep a
+    small "REGENERATING" tint while healing continues; suppressed under reduced motion;
+    verify in Playwright that damage suppresses it, crossing the sinceDamage threshold
+    fires the cue once per engagement, and healing back to full ends it.
 
 Notes on my odds: items 3, 4, 7 are solid fits for me — mostly reading code,
 small targeted edits, verifiable in place. Items 2, 6, 8, 9 need more taste but are doable.

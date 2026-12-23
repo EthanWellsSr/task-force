@@ -629,6 +629,8 @@ label { display:block; font-size:10px; letter-spacing:2px; color:#b7c1c9; margin
   font-size:12px; font-weight:800; letter-spacing:2px; color:#fff; text-shadow:0 0 3px #000,0 1px 4px #000; white-space:pre;
 }
 #reloadHint.empty { color:#ff8a76; }
+/* #33: the crossbow's hand-load draws in amber so a re-cock never reads as a magazine swap */
+#reloadHint.draw { color:#ffbc50; }
 #reloadHint > div { height:4px; margin-top:7px; background:#0009; visibility:hidden; }
 #reloadHint.active > div { visibility:visible; }
 #reloadBar { height:100%; background:#ff863d; transform:scaleX(0); transform-origin:left; }
