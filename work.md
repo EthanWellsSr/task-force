@@ -4,11 +4,6 @@ Scope rules I'm using: single-file or tight edits to existing modules, testable 
 opening index.html or running checks/*.cjs, no new toolchains or assets beyond what's
 in the repo. Easiest first:
 
-26. Spawn protection readout. While the #18a spawn invuln is active, show a slim amber
-    shield timer on the HUD; it must vanish the instant firing cancels the protect (same
-    rule) and once the 3 s lapse; wire player.spawnProtectT into the ui.js HUD update and
-    verify in a Playwright run that the element appears on deploy, hides on first shot, and
-    is gone again after a timed run with no shots.
 27. Scorebar score pulse. When either team scores, flash that side's scorebar segment
     (brief brightness/scale pulse); reduced motion keeps only the color flash. Verify
     with Playwright by awarding points and watching the matching segment's style change
@@ -54,6 +49,12 @@ in the repo. Easiest first:
     reloading. Unify both bands in ui.js on one helper so tint, dry click, and prompt
     edge together, and verify in Playwright across a pistol and a rifle that the three
     signals flip on the same round.
+35. Bot spawn-protection tell. Enemy bots get the same #18a invuln at spawn and it
+    ends when they fire, but nothing on screen says so — a protected enemy you keep
+    shooting looks broken. Show a slim amber shield pip beside #targetName while that
+    bot's spawnProtectT is up (same vanish rule: their firing or the 3 s lapse), and
+    verify in Playwright by spawning an enemy, watching the pip appear, then clearing
+    it through the bot fire path.
 
 Notes on my odds: items 3, 4, 7 are solid fits for me — mostly reading code,
 small targeted edits, verifiable in place. Items 2, 6, 8, 9 need more taste but are doable.

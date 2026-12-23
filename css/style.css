@@ -586,6 +586,12 @@ label { display:block; font-size:10px; letter-spacing:2px; color:#b7c1c9; margin
 }
 #healthValue::before { content:"+"; margin-right:6px; color:#80e7c4; }
 #vitals.shielded #healthValue::after { content:"SPAWN SHIELD"; margin-left:10px; font-size:10px; letter-spacing:1px; color:#8fdcff; }
+/* #26: spawn-protection readout — a slim amber countdown bar that drains
+   across the 3 s invuln window and vanishes the moment it ends */
+#shieldTimer { width:170px; margin-top:6px; display:flex; align-items:center; gap:8px; }
+#shieldSecs { font-size:10px; letter-spacing:1px; color:#ffbc50; min-width:2ch; text-align:right; }
+#shieldBarWrap { flex:1; height:3px; background:#ffffff2a; }
+#shieldBar { height:100%; background:#ffbc50; transform-origin:left center; }
 #healthWrap, #sprintWrap { width:170px; background:#ffffff33; margin-top:6px; }
 #healthWrap { height:7px; mask-image:repeating-linear-gradient(90deg,black 0 32px,transparent 32px 34px); }
 #healthBar { height:100%; transition:width .15s, background .15s; }

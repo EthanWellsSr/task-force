@@ -1535,7 +1535,7 @@ function loop() {
         Math.tan(THREE.MathUtils.degToRad(G.camera.fov / 2)) * (window.innerHeight / 2);
       UI.crosshairSpread(6 + spreadPx, player.adsAmt < 0.5 && !player.sprinting);
       UI.updateReload(player, curW());
-      UI.setProtected(player.spawnProtectT > 0);
+      UI.setProtected(player.spawnProtectT); // #26: seconds, so the HUD can show a drain timer
       if (isGunGameMode()) {
         const tier = player.tier || 0, up = GUN_LADDER[tier + 1];
         UI.updateNextStreak(up ? 'NEXT: ' + WEAPONS[up].name : 'FINAL WEAPON', tier + 1, GUN_LADDER.length);

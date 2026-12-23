@@ -1264,10 +1264,22 @@ const UI = {
     }));
   },
 
-  setProtected(on) {
-    if (this._hudCache.shield === on) return;
-    this._hudCache.shield = on;
-    this.$('vitals').classList.toggle('shielded', on);
+  // #26: spawn-protection readout — takes seconds remaining (not a boolean);
+  // the slim amber block + countdown show while protect is up and vanish the
+  // instant it ends, whether by firing or by the 3 s lapse. Driven every frame
+  // from main.js with player.spawnProtectT.
+  setProtected(secs) {
+    const t = secs > 0 ? secs : 0, on = t > 0;
+    if (this._hudCache.shield !== on) {
+      this._hudCache.shield = on;
+      this.$('vitals').classList.toggle('shielded', on);
+      this.$('shieldTimer').classList.toggle('hidden', !on);
+    }
+    if (!on) return;
+    // the bar drains left-to-right across the full 3 s window
+    const frac = Math.min(1, t / 3);
+    this.$('shieldBar').style.transform = 'scaleX(' + frac.toFixed(3) + ')';
+    this.$('shieldSecs').textContent = String(Math.ceil(t));
   },
 
   // XP earned in quick succession adds up in one popup beside the crosshair.
