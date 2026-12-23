@@ -873,21 +873,117 @@ function buildBreachworks(scene, colliders) {
   }
 
   // ---- containers, wrecks and stacked cover
-  k.cargo(p.x(357.5), 1.3, p.z(222), 6.4, 2.6, 2.45, 0x3d6b64);
-  const yaw = -Math.PI / 4, cx = p.x(395), cz = p.z(268.5);
-  k.finish('enamel', 0x8a4b34);
-  p.turnedBox(cx, cz, 6.1, 2.6, 2.44, yaw, 0x8a4b34);
-  const ribs = new THREE.Group();
-  ribs.position.set(cx, 0, cz); ribs.rotation.y = yaw;
-  k.trim(ribs, add => {
-    for (const s of [-1, 1]) {
-      for (let x = -2.85; x < 3; x += .32) add(x, 1.3, s * 1.24, .08, 2.3, .06, 0x5d3223);
-      for (const y of [.06, 2.54]) add(0, y, s * 1.22, 6.16, .12, .12, 0x2b2f31);
-      for (const x of [-3.03, 3.03]) add(x, 1.3, s * 1.18, .12, 2.6, .12, 0x2b2f31);
-      for (const z of [-.8, -.3, .3, .8]) add(s * 3.08, 1.3, z, .05, 2.2, .06, 0x919695);
+  // Fold continuous steel sheets around the original two container hulls.
+  // Paint the lettering before the corrosion so it wears with the ribs.
+  function rangeContainer(x,z,length,depth,yaw,colour,id) {
+    const half = length/2, side = depth/2;
+    k.finish('enamel',colour);
+    if (yaw) p.turnedBox(x,z,length,2.6,depth,yaw,colour);
+    else k.box(x,1.3,z,length,2.6,depth,colour);
+    const unit = new THREE.Group();
+    unit.position.set(x,0,z);
+    unit.rotation.y = yaw;
+    scene.add(unit);
+    const skin = typeof document === 'undefined' ? surfaceGrain :
+      paintLayer(1024,1024,id,(ctx,random) => {
+        for (let i=0;i<2;i++) {
+          ctx.save();
+          ctx.translate(0,(i+1)*512);
+          ctx.scale(1,-1);
+          ctx.fillStyle = '#'+colour.toString(16);
+          ctx.fillRect(0,0,1024,512);
+          ctx.fillStyle = '#dfd5b4';
+          ctx.font = 'italic 900 114px Arial';
+          ctx.fillText(yaw ? 'KESTREL' : 'MISTRAL',85,258,586);
+          ctx.fillRect(85,281,589,7);
+          ctx.font = 'bold 31px monospace';
+          ctx.fillText('TFXU '+id,715,194);
+          ctx.fillText('22G1',715,238);
+          ctx.fillStyle = '#e0a746';
+          for (let n=0;n<3;n++) ctx.fillRect(717+n*33,270,24,18);
+          for (let n=0;n<230;n++) {
+            const u = random()*1024, v = random()*512, r = 10+random()*90;
+            const fade = ctx.createRadialGradient(u,v,0,u,v,r);
+            fade.addColorStop(0,n%3 ? '#241b1440' : '#f0d7ae38');
+            fade.addColorStop(1,'#46302000');
+            ctx.fillStyle = fade;
+            ctx.fillRect(u-r,v-r,r*2,r*2);
+          }
+          for (let n=0;n<370;n++) {
+            const u = random()*1024, v = n%4 ? (n%2 ? 508 : 4) : random()*512;
+            const run = random()**2*142;
+            const rust = ctx.createLinearGradient(u,v,u,v+(v>450 ? -run : run));
+            rust.addColorStop(0,'#3a1f12eb');
+            rust.addColorStop(.33,'#a14a1cbf');
+            rust.addColorStop(1,'#9a391000');
+            ctx.fillStyle = rust;
+            ctx.fillRect(u,v,1+random()*6,v>450 ? -run : run);
+            for (let t=0;t<17;t++) {
+              ctx.fillStyle = t%2 ? '#592713bb' : '#bd58279c';
+              ctx.fillRect(u+random()*17,v+random()*25-12,random()*8,random()*5);
+            }
+          }
+          for (let n=0;n<20;n++) {
+            ctx.fillStyle = '#21160f38';
+            ctx.fillRect(n*51.2,0,11,512);
+            ctx.fillStyle = '#f3d7aa33';
+            ctx.fillRect(n*51.2+17,0,2,512);
+          }
+          for (let n=0;n<2350;n++) {
+            ctx.fillStyle = n%3 ? '#201a14a8' : '#e7ce9f7a';
+            ctx.fillRect(random()*1024,random()*512,random()**5*12+1,1+random()*2);
+          }
+          ctx.restore();
+          for (let n=0;n<7;n++)
+            metalHits(ctx,random,100+random()*824,i*512+115+random()*245,10,71,3.1);
+        }
+      });
+    const pos = [], uv = [], idx = [];
+    for (const s of [-1,1]) {
+      const pitch = (length-.18)/20;
+      for (let i=0;i<20;i++) {
+        const profile = [[0,.008],[.2,.008],[.34,.054],[.78,.054],[.92,.008],[1,.008]];
+        for (let j=0;j<profile.length;j++) {
+          const [t,rise] = profile[j];
+          const u = -.5*length+.09+(i+t)*pitch;
+          const base = pos.length/3;
+          for (const v of [0,1]) {
+            pos.push(u*s,.105+v*2.39,s*(side+rise));
+            uv.push((i+t)/20,(s>0 ? .5 : 0)+.002+v*.496);
+          }
+          if (j) idx.push(base-2,base,base+1,base-2,base+1,base-1);
+        }
+      }
     }
-  });
-  scene.add(ribs);
+    const panels = new THREE.BufferGeometry();
+    panels.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+    panels.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+    panels.setIndex(idx);
+    panels.computeVertexNormals();
+    const sheet = new THREE.Mesh(panels,new THREE.MeshPhongMaterial({map:skin,shininess:9,specular:0x141312}));
+    sheet.receiveShadow = true;
+    unit.add(sheet);
+    const frame = new THREE.Color(colour).multiplyScalar(.61).getHex();
+    k.trim(unit,add => {
+      for (const s of [-1,1]) {
+        for (const y of [.06,2.54]) {
+          add(0,y,s*side,length,.12,.14,frame);
+          add(s*half,y,0,.1,.12,depth,frame);
+        }
+        for (const t of [-1,1]) {
+          add(s*half,1.3,t*(side-.03),.19,2.6,.19,0x383631);
+          for (const offset of [.25,.88]) {
+            add(s*(half+.04),1.3,t*offset,.057,2.36,.056,0x81796a);
+            add(s*(half+.079),.78,t*offset,.046,.073,.31,0x52585d);
+          }
+        }
+        add(s*(half+.01),1.3,0,.04,2.4,.048,0x282724);
+      }
+    });
+  }
+  rangeContainer(p.x(357.5),p.z(222),6.4,2.45,0,0x3d6b64,321074);
+  rangeContainer(p.x(395),p.z(268.5),6.1,2.44,-Math.PI/4,0x8a4b34,615903);
+
   // Use a light torn edge, a recessed centre and a rusty run below older hits.
   function metalHits(ctx, random, x, y, count, spread, size) {
     for (let i=0;i<count;i++) {
@@ -1384,7 +1480,6 @@ function buildBreachworks(scene, colliders) {
     tf: p.points([[350, 78], [385, 78], [420, 78], [455, 78], [490, 78], [528, 78]]),
     sp: p.points([[350, 420], [380, 425], [412, 418], [440, 422], [472, 422], [518, 422]]),
   };
-  k.paintCargo();
   const bounds = { x: W, z: D };
   return {
     name: 'BREACHWORKS', bounds, spawns,
