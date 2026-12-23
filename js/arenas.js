@@ -3627,8 +3627,15 @@ function buildDeadLease(scene, colliders) {
   }
   const carpet = flooring(true), vinyl = flooring(false);
   floor(376, 22, 564, 118, 0x7c7468);
-  floor(376, 118, 564, 311, 0x7c7468).material = vinyl;
-  floor(309, 57, 376, 311, 0x7c7468).material = carpet;
+  floor(376, 118, 564, 177, 0x7c7468).material = vinyl;
+  floor(376, 177, 549.5, 311, 0x7c7468).material = vinyl;
+  floor(549.5, 177, 564, 230, CONC);
+  floor(309, 57, 376, 257, 0x7c7468).material = carpet;
+  floor(349, 257, 376, 311, 0x7c7468).material = carpet;
+  floor(309, 257, 349, 311, CONC);
+  floor(282, 125, 303, 329, ASPHALT);
+  floor(303, 125, 309, 207, CONC);
+  floor(303, 257, 309, 329, CONC);
   floor(303, 207, 309, 257, 0x7c7468).material = carpet;
   floor(564, 147, 579, 177, 0x7c7468).material = vinyl;
   floor(290, 330, 492, 456, 0x74716a);
@@ -3913,7 +3920,7 @@ function buildDeadLease(scene, colliders) {
       const yaw = angle*Math.PI/2, c = Math.cos(yaw), s = Math.sin(yaw);
       const x = p.x(u)+s*(offset+.009), z = p.z(v)+c*(offset+.009);
       spall.place(x,1.1+rubble()*.65,z,yaw,1.05+rubble()*1.35,.88+rubble());
-      const base = v===311 || (u===309 && angle<0) ? 0 : .024;
+      const base = v===311 ? 0 : .024;
       for (let j=0;j<23;j++) {
         const a = rubble()*2.3-1.15, b = .06+rubble()**2*.8, size = .018+rubble()**2*.13;
         add(x+c*a+s*b,base+size*.15,z-s*a+c*b,size,size*.34,size*(.4+rubble()),
@@ -4074,6 +4081,63 @@ function buildDeadLease(scene, colliders) {
   k.car(p.x(585), p.z(255), 0x6a6660, true);
   const drums = (u, v) => { for (const a of [-.42, .42]) for (const b of [-.42, .42]) k.barrel(p.x(u) + a, p.z(v) + b, a * b > 0 ? 0x4e6572 : 0x8a4a35); };
   drums(304, 168); drums(289, 335); drums(311, 262); drums(372, 262); drums(330, 262); drums(536, 335); drums(484, 420);
+
+  // Broken paint at the parking stops and container aprons.
+  const stripe = prints(surface(256,722,(ctx,random) => {
+    ctx.fillStyle = '#b8a675';
+    ctx.fillRect(0,0,256,256);
+    for (let i=0;i<1800;i++)
+      ctx.clearRect(random()*256,random()*256,random()*29,random()*3);
+  }),.5);
+  for (let i=0;i<5;i++) {
+    const x = 26.8+i*3.2;
+    stripe.place(x,.009,-9,0,.115,5.8,true);
+    stripe.place(x,.009,20,0,.115,5.8,true);
+  }
+  for (const z of [-11.9,22.9]) stripe.place(33.2,.009,z,Math.PI/2,.12,12.8,true);
+  for (const x of [-10.65,-6.45,-2.7,1.33,6.03,10.02]) {
+    for (const z of [29.55,37.85]) stripe.place(x,.033,z,0,.115,6.9,true);
+  }
+  stripe.finish();
+
+  const seep = prints(surface(256,47,(ctx,random) => {
+    for (let j=0;j<230;j++) {
+      const r = random()*random()*83, a = random()*2*Math.PI;
+      ctx.fillStyle = j%3 ? '#302e28' : '#252827';
+      ctx.beginPath();
+      ctx.arc(128+Math.cos(a)*r,128+Math.sin(a)*r,.6+random()**3*14,0,2*Math.PI);
+      ctx.fill();
+    }
+  }),.45);
+  for (const [u,v] of [[592,196],[566,330],[585,255],[405,338],[291,298],[273,250]])
+    seep.place(p.x(u),v===338 || u===291 ? .034 : .012,p.z(v)-1.8,u,4,3,true);
+  seep.finish();
+
+  // Tussocks rooted in expansion joints and against the perimeter.
+  const weeds = sequence(728), blades = [], colors = [];
+  function verge(u,v,length,across=false) {
+    for (let j=0;j<length*2;j++) {
+      const t = weeds()*length, off = weeds()*.65;
+      const x = p.x(u)+(across?t:off), z = p.z(v)+(across?off:t);
+      const height = .13+weeds()*.32;
+      for (let i=0;i<32;i++) {
+        const a = weeds()*Math.PI*2, dx = Math.cos(a), dz = Math.sin(a);
+        const r = weeds()*.38, xx = x+r*dx, zz = z+r*dz;
+        const h = height*(.45+weeds()*.55), w = .012+weeds()*.028;
+        blades.push(xx-w*dz,0,zz+w*dx,xx+w*dz,0,zz-w*dx,xx+dx*h*.62,h,zz+dz*h*.62);
+        const tone = .29+weeds()*.3;
+        colors.push(.12,.13,.07,.18,.18,.1,tone,tone*.94,tone*.52);
+      }
+    }
+  }
+  verge(249,131,43); verge(301,130,14); verge(297,212,9);
+  verge(255,199,6,true); verge(306,267,8,true); verge(610,155,22);
+  verge(573,313,7,true); verge(584,153,5,true); verge(553,186,8);
+  const tufts = new THREE.BufferGeometry();
+  tufts.setAttribute('position',new THREE.Float32BufferAttribute(blades,3));
+  tufts.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+  tufts.computeVertexNormals();
+  scene.add(new THREE.Mesh(tufts,new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide})));
 
   // ---- gated bay in the car park
   p.wall(599.4, 266, 599.4, 311, 2.4, RUST, { gaps: [[288, 3]], t: .08 });
