@@ -1149,6 +1149,11 @@ const UI = {
     setTimeout(() => { if (div.parentNode) div.parentNode.removeChild(div); }, 5000);
   },
 
+  // #34: one definition of "low ammo" so the amber tint (#ammoCount.low),
+  // the dry-click edge, and the RELOAD prompt all flip on the same round —
+  // a quarter of the full mag with a floor of 3 for hand-sized magazines.
+  lowAmmoBand(defMag) { return Math.max(3, defMag * 0.2); },
+
   // Called every frame — only touch the DOM when a value actually changed.
   _hudCache: {},
   updateHud(p, weapon, state) {
@@ -1170,7 +1175,7 @@ const UI = {
     if (c.weapon !== weapon.name) { c.weapon = weapon.name; this.$('weaponName').textContent = weapon.name; }
     const mode = fireModeLabel(weapon);
     if (c.mode !== mode) { c.mode = mode; this.$('fireMode').textContent = mode; }
-    const low = state.mag < weapon.mag && state.mag <= Math.max(3, weapon.mag * 0.2);
+    const low = state.mag < weapon.mag && state.mag <= this.lowAmmoBand(weapon.mag);
     if (c.low !== low) {
       const droppingUnder = low && !c.low; // false->true edge: the mag just crossed under a quarter
       c.low = low;
@@ -1245,7 +1250,7 @@ const UI = {
     // #33: per-shot guns (crossbow) hand-load one round at a time — their
     // re-cock gets its own "drawing" tell instead of looking like a magazine swap.
     const drawing = reloading && !!state.def.perShotReload;
-    const low = state.mag <= Math.max(1, Math.floor(state.def.mag * 0.2)) && state.mag < state.def.mag;
+    const low = state.mag <= this.lowAmmoBand(state.def.mag) && state.mag < state.def.mag;
     const mode = reloading ? (drawing ? 'DRAWING BOLT' : 'RELOADING') : state.def.perShotReload || state.bottomless ? '' :
       !state.mag && !state.reserve ? 'NO AMMO' : !state.reserve ? '' :
       !state.mag || low ? '[' + this.bindLabel('reload') + ']  RELOAD' : '';

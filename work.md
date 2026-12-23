@@ -4,12 +4,6 @@ Scope rules I'm using: single-file or tight edits to existing modules, testable 
 opening index.html or running checks/*.cjs, no new toolchains or assets beyond what's
 in the repo. Easiest first:
 
-34. Low-ammo band agreement. The amber tint (#ammoCount.low) uses `mag <= max(3, mag*0.2)`
-    while the RELOAD prompt (updateReload) uses `mag <= max(1, floor(mag*0.2))`, so on
-    small magazines the warning lights one to two rounds before the hint suggests
-    reloading. Unify both bands in ui.js on one helper so tint, dry click, and prompt
-    edge together, and verify in Playwright across a pistol and a rifle that the three
-    signals flip on the same round.
 35. Bot spawn-protection tell. Enemy bots get the same #18a invuln at spawn and it
     ends when they fire, but nothing on screen says so — a protected enemy you keep
     shooting looks broken. Show a slim amber shield pip beside #targetName while that
@@ -66,6 +60,13 @@ in the repo. Easiest first:
     small "REGENERATING" tint while healing continues; suppressed under reduced motion;
     verify in Playwright that damage suppresses it, crossing the sinceDamage threshold
     fires the cue once per engagement, and healing back to full ends it.
+43. Attachment unlock progress chip. Locked rows in the attachment picker show a bare
+    "LVL n" lock chip with no sense of distance — a weapon one level short reads the
+    same as one five levels out. Give each locked chip its per-weapon XP progress toward
+    that unlock level (a slim fill bar or an x/y count from Profile.weaponSpecificXp),
+    only on rows that are actually locked; verify in Playwright that a locked row's
+    progress matches the profile state, unlocked rows stay clean, and the chip updates
+    after weapon XP is applied.
 
 Notes on my odds: items 3, 4, 7 are solid fits for me — mostly reading code,
 small targeted edits, verifiable in place. Items 2, 6, 8, 9 need more taste but are doable.
