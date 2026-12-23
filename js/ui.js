@@ -1521,6 +1521,26 @@ const UI = {
     el.classList.remove('hidden');
   },
 
+  // #55: tomahawk/knife pickup locator — the care-package locator's arrow +
+  // distance language in amber, matching the THROWN chip's state cue.
+  updateAxeLocator(info) {
+    const c = this._hudCache;
+    const el = this.$('axeLoc');
+    if (!el) return;
+    if (!info) {
+      if (c.axeLoc !== 'hidden') { c.axeLoc = 'hidden'; el.classList.add('hidden'); }
+      return;
+    }
+    const dist = Math.max(0, Math.round(info.distance));
+    const key = dist + ':' + info.angle.toFixed(2) + ':' + info.kind;
+    if (c.axeLoc === key) return;
+    c.axeLoc = key;
+    el.style.setProperty('--axe-angle', info.angle.toFixed(3) + 'rad');
+    el.querySelector('.axe-label').textContent =
+      (info.kind === 'knife' ? 'KNIFE ' : 'AXE ') + dist + 'm';
+    el.classList.remove('hidden');
+  },
+
   updateModeLabels(mode, scoreLimit) {
     if (!mode) return;
     if (mode.structure === 'ffa') {

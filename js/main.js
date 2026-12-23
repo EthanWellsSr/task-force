@@ -1620,6 +1620,7 @@ function loop() {
     UI.updateCarePackageLocator(carePackageLocatorInfo());
     updateGrenadePreview();
     updateTomahawks(dt); // #16c
+    UI.updateAxeLocator(axeLocatorInfo()); // #55: rides the pickup state this frame
     updateSmokeClouds(dt);
     updateCarePackages(dt);
     updateNapalm(dt);

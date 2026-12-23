@@ -1040,6 +1040,44 @@ function updateTomahawks(dt) {
   }
 }
 
+// #55: locator for resting axe/knife pickups — the same camera-relative
+// bearing-and-distance language as carePackageLocatorInfo, so an axe pinned
+// over a roof or behind cover still points the way back to it. Only pickups
+// retrieval would actually take count (the gates below mirror the walk-over
+// rules exactly), and the nearest of those wins.
+function axeLocatorInfo() {
+  if (G.state !== 'playing' || !player.alive) return null;
+  const slot = player.weapons.find(wp => wp.def.throwWeapon);
+  const tomahawkWanted = !!slot && slot.mag < 1;
+  const knifeWanted = player.equip === 'throwingknife' &&
+    (player.equipLeft || 0) < THROWABLES.throwingknife.count;
+  let best = null;
+  for (const pk of _axePickups) {
+    if (pk.kind === 'knife' ? !knifeWanted : !tomahawkWanted) continue;
+    const dist = Math.hypot(pk.pos.x - player.pos.x, pk.pos.z - player.pos.z);
+    if (!best || dist < best.dist) best = { pk, dist };
+  }
+  if (!best) return null;
+  G.camera.getWorldDirection(_fragDangerForward);
+  _fragDangerForward.y = 0;
+  if (_fragDangerForward.lengthSq() < 1e-5) _fragDangerForward.set(0, 0, -1);
+  else _fragDangerForward.normalize();
+  _fragDangerRight.crossVectors(_fragDangerForward, _grenWorldUp).normalize();
+  _fragDangerDelta.set(
+    best.pk.pos.x - player.pos.x,
+    0,
+    best.pk.pos.z - player.pos.z
+  );
+  if (_fragDangerDelta.lengthSq() < 1e-5) _fragDangerDelta.copy(_fragDangerForward);
+  else _fragDangerDelta.normalize();
+  return {
+    kind: best.pk.kind,
+    distance: best.dist,
+    angle: Math.atan2(_fragDangerDelta.dot(_fragDangerRight),
+      _fragDangerDelta.dot(_fragDangerForward)),
+  };
+}
+
 // blast center is knee height (+0.4) so table/crate tops don't shadow a
 // bot standing right next to them; victims checked at chest height.
 // Returns dist/radius (0 = ground zero, 1 = edge), or -1 when out of

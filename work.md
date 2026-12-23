@@ -4,20 +4,6 @@ Scope rules I'm using: single-file or tight edits to existing modules, testable 
 opening index.html or running checks/*.cjs, no new toolchains or assets beyond what's
 in the repo. Easiest first:
 
-55. Tomahawk pickup locator. A thrown axe or knife sticks wherever it lands —
-    _axePickups in js/throwables.js keeps resting pickups at their world
-    positions until someone walks back over them (1.3 m retrieval, no expiry) —
-    but the only mid-match cue is #46's THROWN chip on the ammo block, which
-    says the hand is empty and nothing about where to walk. An axe that flies
-    over a roof or pins behind cover leaves the instant-kill secondary
-    unreachable with no trail at all. While the thrown hand sits empty (throw
-    weapon mag 0), pin one small locator chip near the care-package locator
-    showing the nearest unretrieved pickup's distance and camera-relative
-    bearing angle, mirroring carePackageLocatorInfo's math; it hides the moment
-    retrieval refills the slot, and being text-only reduced motion needs no
-    path; verify in Playwright that throwing an axe off to the side raises the
-    chip with a plausible distance and angle, walking over the pickup clears it,
-    two pickups rank by nearest, and a full hand never shows one.
 56. Jam-window countdown on the comms tag. A Counter-UAV jam blacks out your
     minimap and kills its UAV benefit for 15 s (G.jamUntil, js/streaks.js),
     but #jamTag is a static ON/OFF strip — with nothing counting down, a jam
@@ -111,6 +97,21 @@ in the repo. Easiest first:
     Playwright that committing one perk per tier raises a chip naming all three,
     an empty perk set stays dark, and names map through perkById rather than raw
     ids.
+
+64. Reduced-motion paths for the two infinite HUD pulses. Nearly every animated
+    cue already has a reduced-motion story — text-only chips need none, and the
+    scorebar and next-streak flashes keep color-only .rm twins when settings.
+    reducedMotion is on (ui.js) or prefers-reduced-motion fires (style.css).
+    But two animations loop forever with no gate at all: #nukeCountdown's
+    nukePulse dips its opacity every second while a nuke is inbound — the most
+    important readout in the match, pulsing at the player the whole countdown —
+    and #fragDanger.urgent's fragDangerPulse is a hard .28 s steps(2) strobe
+    while a grenade closes in. Add house-style .rm twins for both: static text
+    for the countdown, a slow gentle dip instead of the fast strobe for the
+    danger tag, wired the same way ui.js already adds 'rm' per element under
+    settings.reducedMotion; verify in Playwright that with the setting on the
+    countdown goes static and the strobe slows to a dip while both states are
+    live, and that turning it off restores the original loops.
 
 
 Notes on my odds: items 3, 4, 7 are solid fits for me — mostly reading code,
