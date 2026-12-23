@@ -31,7 +31,7 @@ const VM_OPTIC = {
   m4a1: { y: 0.059, z: -0.18 },
   scar: { y: 0.063, z: -0.14 },
   ak47: { y: 0.069, z: -0.24 },
-  acr: { y: 0.041, z: -0.16 },
+  acr: { y: 0.059, z: -0.20 },
   tar21: { y: 0.048, z: -0.1 },
   famas: { y: 0.066, z: -0.13 },
   fal: { y: 0.04, z: -0.12 },
@@ -63,7 +63,7 @@ const VM_GRIP = {
   m4a1: { y: -0.039, z: -0.5 },
   scar: { y: -0.028, z: -0.44 },
   ak47: { y: -0.043, z: -0.52 },
-  acr: { y: -0.043, z: -0.47 },
+  acr: { y: -0.044, z: -0.47 },
   tar21: { y: -0.066, z: -0.5 },
   famas: { y: -0.045, z: -0.36 },
   fal: { y: -0.042, z: -0.46 },
@@ -1022,17 +1022,92 @@ const VM_RECIPES = {
     s(0.004, 0.028, 0.007, dark, 0, 0.070, -0.585);   // hooded blade; tip meets the aperture
     return 0.86;
   },
-  acr({ p, s, m, dark, mid }) {
-    const poly = 0x454a52;
-    p(0.055, 0.082, 0.4, poly, 0, 0, -0.22);         // upper
-    p(0.06, 0.07, 0.26, dark, 0, -0.008, -0.5);      // wide handguard
-    p(0.024, 0.024, 0.16, mid, 0, 0.006, -0.7);      // barrel
-    m(0.038, 0.13, 0.09, dark, 0, -0.1, -0.17);      // mag
-    p(0.046, 0.085, 0.18, poly, 0, -0.005, 0.08);    // folding stock
-    p(0.03, 0.07, 0.035, dark, 0, -0.072, -0.04);    // grip
-    s(0.014, 0.042, 0.02, dark, 0, 0.06, -0.56);
-    s(0.018, 0.034, 0.02, dark, 0, 0.056, -0.1);
-    return 0.78;
+  // Remington ACR (military carbine): billet aluminium upper under a
+  // continuous slotted top rail, the five-sided alloy RAS forend with its own
+  // slotted side and bottom rails, polymer lower with every control
+  // ambidextrous, Magpul PMag, six-position telescoping stock, MBUS flip-ups.
+  acr({ p, s, m, ring, cyl, dark, mid, black }) {
+    const alu = 0x2f3237, aluDk = 0x24272b, poly = 0x232529, hi = 0x3a3e44;
+    // Upper receiver and the takedown seam into the polymer lower.
+    p(0.056, 0.078, 0.28, alu, 0, 0.017, -0.16);
+    p(0.0575, 0.004, 0.27, aluDk, 0, -0.020, -0.155);
+    p(0.052, 0.052, 0.24, poly, 0, -0.031, -0.14, true);
+    // The defining silhouette: one full-length picatinny top, slatted, running
+    // from the receiver rear over the forend to its nose.
+    p(0.046, 0.012, 0.60, alu, 0, 0.047, -0.30);
+    for (let i = 0; i < 29; i++) p(0.048, 0.006, 0.012, aluDk, 0, 0.056, -0.010 - i * 0.020);
+    for (const z of [-0.045, -0.130, -0.265])       // takedown/pivot pins across both faces
+      cyl(0.0055, 0.062, mid, 0, -0.014, z).rotation.set(0, 0, Math.PI / 2);
+    // Wide ejection port on the right with its case-deflector ridge ahead, and
+    // the non-reciprocating charging handle: a small SCAR-size knob on the left
+    // riding symmetric cut channels on both faces.
+    p(0.004, 0.030, 0.090, aluDk, 0.029, 0.020, -0.150);
+    p(0.010, 0.040, 0.016, alu, 0.027, 0.020, -0.098);
+    p(0.013, 0.017, 0.030, black, -0.030, 0.036, -0.052);
+    for (const side of [-1, 1])
+      p(0.004, 0.008, 0.110, aluDk, side * 0.0285, 0.036, -0.100);
+    // Lower controls: ambidextrous fire selector over the grip, guarded mag
+    // release button, and the XM8-style hold-open double levers on the guard bow.
+    p(0.010, 0.024, 0.048, hi, -0.027, -0.012, -0.050).rotation.x = 0.18;
+    p(0.008, 0.020, 0.030, hi, 0.027, -0.012, -0.050);
+    const mr = cyl(0.010, 0.014, mid, -0.027, -0.038, -0.140); mr.rotation.set(0, 0, Math.PI / 2);
+    p(0.005, 0.006, 0.036, poly, -0.028, -0.038, -0.140);     // fence bar over the button
+    for (const side of [-1, 1]) p(0.007, 0.018, 0.010, hi, side * 0.009, -0.052, -0.112);
+    // Trigger and its polymer bow.
+    p(0.034, 0.010, 0.080, poly, 0, -0.084, -0.072, true);
+    p(0.030, 0.034, 0.010, poly, 0, -0.064, -0.106, true);
+    p(0.006, 0.028, 0.010, mid, 0, -0.060, -0.086);
+    // Magwell flare and the Magpul PMag: straight polymer body with side witness
+    // lines, angled floorplate and the rear latch the release catches.
+    p(0.058, 0.008, 0.100, poly, 0, -0.060, -0.170, true);
+    m(0.041, 0.132, 0.084, 0x202226, 0, -0.110, -0.170);
+    for (const side of [-1, 1]) for (const z of [-0.190, -0.166, -0.142])
+      m(0.004, 0.100, 0.008, 0x191b1e, side * 0.021, -0.112, z);
+    m(0.045, 0.012, 0.090, black, 0, -0.180, -0.170);
+    m(0.016, 0.018, 0.012, mid, 0, -0.140, -0.126);
+    // Raked magpul grip with its watertight storage-cap pad on the backstrap.
+    p(0.036, 0.098, 0.054, poly, 0, -0.076, -0.028, true).rotation.x = -0.26;
+    p(0.040, 0.016, 0.050, poly, 0, -0.034, -0.014, true);
+    p(0.030, 0.052, 0.006, hi, 0, -0.082, 0.006);
+    // Five-sided alloy RAS forend: narrow slab under the rail with slotted side
+    // rails and a bottom rail strip the foregrip hangs from.
+    p(0.046, 0.068, 0.30, 0x33373c, 0, -0.002, -0.45);
+    p(0.032, 0.008, 0.29, aluDk, 0, -0.040, -0.45);
+    for (const side of [-1, 1]) {
+      p(0.007, 0.034, 0.29, hi, side * 0.0255, -0.006, -0.45);
+      for (let i = 0; i < 13; i++)
+        p(0.008, 0.036, 0.006, 0x1d1f22, side * 0.0255, -0.006, -0.318 - i * 0.0215);
+    }
+    // Gas block with its two-position adjuster nub at the forend nose, free-
+    // floated barrel ahead, then the birdcage flash hider at the muzzle.
+    p(0.040, 0.032, 0.050, aluDk, 0, 0.022, -0.575);
+    p(0.012, 0.016, 0.020, mid, 0.023, 0.024, -0.570);
+    cyl(0.012, 0.16, mid, 0, 0.006, -0.68);
+    cyl(0.0185, 0.050, aluDk, 0, 0.006, -0.785);
+    p(0.006, 0.008, 0.036, black, 0, 0.022, -0.780);
+    for (const side of [-1, 1]) p(0.008, 0.006, 0.036, black, side * 0.0165, 0.006, -0.780);
+    // Six-position telescoping stock: castle nut endplate, buffer tube, polymer
+    // housing with cheek step and butt column, rubber pad, length-of-pull lever.
+    p(0.058, 0.016, 0.032, alu, 0, 0.012, 0.004);
+    cyl(0.020, 0.150, mid, 0, 0.012, 0.080);
+    p(0.054, 0.070, 0.104, poly, 0, -0.006, 0.096, true);
+    p(0.048, 0.026, 0.086, poly, 0, 0.036, 0.104, true);
+    p(0.050, 0.092, 0.050, poly, 0, -0.016, 0.176, true);
+    p(0.044, 0.088, 0.014, black, 0, -0.014, 0.208, true);
+    p(0.016, 0.022, 0.044, hi, 0, -0.044, 0.150);
+    // MBUS flip-ups folded flat on the rail: rear aperture ring between its
+    // protective cheeks at the eye line, hooded front blade in leaning ears at
+    // the gas-block joint. Irons go through `s` so an optic hides them.
+    s(0.034, 0.012, 0.034, black, 0, 0.065, -0.020, true);
+    s(0.016, 0.010, 0.010, black, 0, 0.073, -0.020, true);
+    for (const side of [-1, 1]) s(0.007, 0.032, 0.012, black, side * 0.0205, 0.086, -0.020, true);
+    ring(0.017, 0.012, black, 0, 0.082, -0.020);
+    s(0.030, 0.013, 0.036, black, 0, 0.0655, -0.585, true);
+    for (const side of [-1, 1]) s(0.006, 0.034, 0.014, aluDk, side * 0.012, 0.084, -0.585).rotation.z = side * 0.12;
+    s(0.004, 0.030, 0.007, black, 0, 0.068, -0.585);
+    // Standoff tying the shared laser emitter box to the right side rail.
+    p(0.012, 0.034, 0.060, poly, 0.031, -0.036, -0.45, true);
+    return 0.81;
   },
   tar21({ p, s, m, dark }) {
     const olive = 0x565e49;
