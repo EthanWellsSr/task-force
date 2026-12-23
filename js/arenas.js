@@ -521,6 +521,38 @@ function buildBreachworks(scene, colliders) {
     }
   });
 
+  weatherFinish([STEEL, STEEL2], 810, (ctx, random) => {
+    // Fasteners sit four texels into every second rib. Oxide bleeds
+    // downwards from the bolt and collects under horizontal laps.
+    for (let y = 0; y <= 512; y += 64) {
+      for (let x = 4; x < 512; x += 32) {
+        if (random() < .49) continue;
+        const length = 9 + random()**2 * 96;
+        const drip = ctx.createLinearGradient(x,y,x,y-length);
+        drip.addColorStop(0, '#682c10ed');
+        drip.addColorStop(.22, '#aa48159c');
+        drip.addColorStop(1, '#ae642400');
+        ctx.fillStyle = drip;
+        for (let n = 0; n < 4; n++)
+          ctx.fillRect(x + random()*7-4,y,1+random()*2,-length*random());
+        ctx.fillStyle = '#34241b';
+        ctx.fillRect(x-1,y-1,3,3);
+      }
+      if (y%128) continue;
+      for (let n = 0; n < 115; n++) {
+        ctx.fillStyle = n%3 ? '#85371465' : '#65301596';
+        ctx.fillRect(random()*512,y+random()*5,random()*9,-random()*9);
+      }
+    }
+    for (let i = 0; i < 84; i++) {
+      const x = random()*512, y = random()*512;
+      for (let j = 0; j < 16; j++) {
+        ctx.fillStyle = j%4 ? '#963a1670' : '#562b19b8';
+        ctx.fillRect(x+(random()-.5)*12,y+(random()-.5)*22,1+random()*3,random()*5);
+      }
+    }
+  });
+
   // World-sized overlay keeps cracks unique and tyre marks under the wrecks.
   if (typeof document !== 'undefined') {
     const map = paintLayer(1024, 2048, 541, (ctx, random) => {
@@ -602,6 +634,12 @@ function buildBreachworks(scene, colliders) {
   }
   for (const [x, width] of [[-14.3, 4.6], [0, 11], [14.3, 4.6]]) {
     const sheet = new THREE.Mesh(new THREE.PlaneGeometry(width, D * 2), k.mat(STEEL));
+    // Match the roof rib pitch to the cladding instead of stretching
+    // one tile across the entire length of the shed.
+    const uv = sheet.geometry.attributes.uv;
+    for (let i = 0; i < uv.count; i++)
+      uv.setXY(i, (x + uv.getX(i)*width)/6, uv.getY(i)*D/3);
+
     sheet.rotation.x = Math.PI / 2;
     sheet.position.set(x, roof, 0);
     sheet.castShadow = true;
