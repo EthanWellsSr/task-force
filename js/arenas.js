@@ -3802,15 +3802,101 @@ function buildDeadLease(scene, colliders) {
     for (let i = 0; i < 6; i++) add(p.x(342), H + .85, p.z(70 + i * 23), 12, .9, 2.4, i % 2 ? 0x59646b : 0x657079);
   });
 
+  // Collect flat prints sharing a texture into one mesh. Canvas row zero
+  // is the top edge of each print. Yaw zero faces south, or up when flat.
+  function prints(map) {
+    const xyz = [], uv = [], indices = [];
+    function place(x,y,z,yaw,w,h,flat=false) {
+      const c = Math.cos(yaw), s = Math.sin(yaw), base = xyz.length/3;
+      for (const [u,v] of [[0,0],[0,1],[1,1],[1,0]]) {
+        const a = (u-.5)*w, b = (v-.5)*h;
+        xyz.push(x+c*a+(flat?s*b:0),y-(flat?0:b),z-s*a+(flat?c*b:0));
+        uv.push(u,v);
+      }
+      indices.push(base,base+1,base+2,base,base+2,base+3);
+    }
+    function finish() {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position',new THREE.Float32BufferAttribute(xyz,3));
+      g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+      g.setIndex(indices);
+      g.computeVertexNormals();
+      scene.add(new THREE.Mesh(g,new THREE.MeshLambertMaterial({map})));
+    }
+    return {place,finish};
+  }
+  const invoices = prints(surface(256,49,(ctx,random) => {
+    ctx.fillStyle = '#aca693';
+    ctx.fillRect(0,0,256,256);
+    ctx.fillStyle = '#263c3e';
+    ctx.font = 'bold 18px sans-serif';
+    ctx.fillText('MERIDIAN',15,26);
+    ctx.font = '12px monospace';
+    ctx.fillText('INVOICE',183,26);
+    ctx.fillRect(15,34,226,3);
+    for (let j=0;j<12;j++) {
+      ctx.fillStyle = '#5c6660';
+      ctx.fillRect(15,50+j*12,35+random()*90,3);
+      ctx.fillRect(194,50+j*12,44,3);
+      ctx.fillStyle = '#ababa0';
+      ctx.fillRect(15,57+j*12,224,1);
+    }
+    ctx.translate(114,217);
+    ctx.rotate(-.27);
+    ctx.strokeStyle = ctx.fillStyle = '#983d2d';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(-44,-18,88,28);
+    ctx.font = 'bold 19px monospace';
+    ctx.fillText('OVERDUE',-40,2);
+  }));
+  const clutter = sequence(844);
+  function desk(x,z,w,d,computer) {
+    p.desk(x,z,w,d,computer);
+    const wide = w>d, span = Math.max(w,d), depth = Math.min(w,d);
+    k.trim(scene,add => {
+      const part = (u,y,v,a,b,c,color) => wide ?
+        add(x+u,y,z+v,a,b,c,color) : add(x+v,y,z-u,c,b,a,color);
+      for (const end of [-1,1]) for (const side of [-1,1]) {
+        for (let i=0;i<3;i++) {
+          const u = end*(span/2-.36), v = side*depth/2;
+          part(u,.23+i*.25,v,.19,.054,.018,0x302f2d);
+          part(u,.245+i*.25,v+side*.012,.17,.018,.022,0xa8a28f);
+        }
+      }
+      const u = (wide ? -.69 : .69), folders = 1+Math.floor(clutter()*5);
+      for (let j=0;j<folders;j++) {
+        const offset = u+clutter()*.055;
+        part(offset,.966+j*.035,-.15,.34,.032,.25,0xbfb69c);
+        part(offset,.983+j*.035,-.15,.35,.006,.26,[0x956640,0xc39752,0x52675f][j%3]);
+      }
+      if (!computer && clutter()>.35) {
+        for (let j=0;j<4;j++) {
+          const pos = -.12+j*.078;
+          part(pos,1.11,-.24,.073,.32,.26,j===1?0x883c32:0x37494e);
+          part(pos,1.16,-.107,.055,.15,.007,0xd0c6a5);
+          part(pos,1.04,-.107,.024,.024,.009,0x191d1c);
+        }
+      }
+    });
+    invoices.place(x+(wide ? .55 : .1),.967,z+(wide ? .1 : .6),Math.PI/2,.22,.30,true);
+    const loose = Math.floor(clutter()*6);
+    for (let j=0;j<4;j++) {
+      const a = (clutter()-.5)*1.65, b = depth/2+.27+clutter()*.82;
+      invoices.place(x+(wide?a:b),.029+j*.001,z+(wide?b:a),clutter()*6.28,.22,.30,true);
+    }
+  }
+
   // ---- desk wing, records and the machine floor
   for (const [u, v, long] of [[326, 126], [326, 154], [343, 159, 1], [361, 154], [358, 121, 1], [343, 128, 1], [326, 186], [361, 184]])
-    p.desk(p.x(u), p.z(v), long ? 2.3 : 1.05, long ? 1.05 : 2.3, true);
+    desk(p.x(u), p.z(v), long ? 2.3 : 1.05, long ? 1.05 : 2.3, true);
   for (const [u, v, long] of [[320, 230], [335, 229], [365, 234, 1], [318, 247, 1], [362, 278]])
-    p.desk(p.x(u), p.z(v), long ? 2.2 : 1, long ? 1 : 2.2);
-  p.desk(p.x(320), p.z(74), 1, 2.2, true); p.desk(p.x(366), p.z(80), 1, 2);
-  p.desk(p.x(522), p.z(206), 1, 2.2, true); p.desk(p.x(541), p.z(222), 1, 2.2); p.desk(p.x(523), p.z(242), 2.2, 1);
-  p.desk(p.x(530), p.z(300), 2.2, 1, true); p.desk(p.x(543), p.z(275), 1, 2);
-  p.desk(p.x(408), p.z(154), 1, 2); p.desk(p.x(424), p.z(154), 1, 2);
+    desk(p.x(u), p.z(v), long ? 2.2 : 1, long ? 1 : 2.2);
+  desk(p.x(320), p.z(74), 1, 2.2, true); desk(p.x(366), p.z(80), 1, 2);
+  desk(p.x(522), p.z(206), 1, 2.2, true); desk(p.x(541), p.z(222), 1, 2.2); desk(p.x(523), p.z(242), 2.2, 1);
+  desk(p.x(530), p.z(300), 2.2, 1, true); desk(p.x(543), p.z(275), 1, 2);
+  desk(p.x(408), p.z(154), 1, 2); desk(p.x(424), p.z(154), 1, 2);
+  invoices.finish();
+
   for (const [u, v, w, d] of [[482, 232, .5, 4], [468, 210, 3, .5], [440, 124.5, 5, .6], [488, 124.5, 4, .6],
     [394.5, 178, .5, 2.6], [394.5, 236, .5, 3], [511.5, 222, .5, 3], [496, 299, .5, 3]]) p.cabinet(p.x(u), p.z(v), w, d, LOCKER);
   for (const [u, v] of [[460, 63], [485, 63], [460, 94], [486, 94]]) {
