@@ -4,14 +4,6 @@ Scope rules I'm using: single-file or tight edits to existing modules, testable 
 opening index.html or running checks/*.cjs, no new toolchains or assets beyond what's
 in the repo. Easiest first:
 
-47. End-screen personal-best tag. The match recap grid renders nine plain cells —
-    an all-time kill or headshot high looks identical to a routine game, so the
-    career beat passes unannounced (ui.js endStats cells, profile.js holds lifetime
-    totals but no per-match bests). Track match-kill and headshot maxima in the
-    profile at commit time, then tag any recap cell that beats its old best with
-    a small amber "BEST" chip; verify in Playwright that seeding higher lifetime
-    stats suppresses the tag, a committing match above them earns exactly the right
-    chips, and a follow-up match below the record stays clean.
 48. End-screen level-up callout. commitMatch recomputes the career level from
     total XP — multi-level jumps included (js/profile.js) — but the recap never
     mentions it, so an earned rank passes silently into the next queue. When a
@@ -85,6 +77,19 @@ in the repo. Easiest first:
     needs no path; verify in Playwright that an enemy napalm raise shows the tag
     with a plausible bearing and countdown, a friendly strike never shows it, a
     fully-landed strike clears it, and the whiz audio is untouched.
+56. Jam-window countdown on the comms tag. A Counter-UAV jam blacks out your
+    minimap and kills its UAV benefit for 15 s (G.jamUntil, js/streaks.js),
+    but #jamTag is a static ON/OFF strip — with nothing counting down, a jam
+    that just landed reads the same as one about to expire, and re-pushing into
+    a dead window feels like a bug. While commsJammed(player) holds, swap the
+    tag text to "COMMS JAMMED nS" ticking from G.jamUntil (refresh on the
+    jam-start/end transition drawMinimap already tracks, plus per-frame while
+    shown); it reverts to the plain strip the moment the window lapses or the
+    jam lifts; text-only so reduced motion needs no path; verify in Playwright
+    that a deployed enemy CUAV shows a plausible countdown ticking down, an
+    expired jam never shows one, and a friendly-side deployer never sees the
+    tag at all.
+
 
 Notes on my odds: items 3, 4, 7 are solid fits for me — mostly reading code,
 small targeted edits, verifiable in place. Items 2, 6, 8, 9 need more taste but are doable.

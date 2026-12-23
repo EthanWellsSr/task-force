@@ -1974,8 +1974,12 @@ const UI = {
         + ' · ' + (+e.kd || 0).toFixed(2) + ' K/D';
       formEl.append(row);
     }
-    const cells = [['Place', '#' + place], ['Kills', me.kills], ['Deaths', me.deaths], ['Assists', me.assists || 0],
-      ['K/D', (me.kills / Math.max(1, me.deaths)).toFixed(2)], ['Headshots', commit ? commit.stats.headshots : 0], ['Accuracy', this.accPct(me)],
+    // #47: recap cells that beat an established personal best carry a static
+    // amber BEST chip — text-only, so reduced motion has nothing to suppress.
+    const bb = (commit && commit.bestBeats) || {};
+    const tagBest = flag => flag ? ' <span class="bestchip">BEST</span>' : '';
+    const cells = [['Place', '#' + place], ['Kills', me.kills + tagBest(bb.kills)], ['Deaths', me.deaths], ['Assists', me.assists || 0],
+      ['K/D', (me.kills / Math.max(1, me.deaths)).toFixed(2)], ['Headshots', (commit ? commit.stats.headshots : 0) + tagBest(bb.headshots)], ['Accuracy', this.accPct(me)],
       ['Damage Dealt', (me.dmgDealt || 0).toLocaleString()], ['Damage Taken', (me.dmgTaken || 0).toLocaleString()]];
     this.$('endStats').innerHTML = cells.map(([label, value]) => `<div><dt>${label}</dt><dd>${value}</dd></div>`).join('');
     this.renderBoards(this.$('endBoards'), mode, combatants, scores, frag);

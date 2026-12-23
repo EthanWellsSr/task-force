@@ -854,6 +854,15 @@ label { display:block; font-size:10px; letter-spacing:2px; color:#b7c1c9; margin
 #endStats div + div { border-left:1px solid #ffffff1c; }
 #endStats dt { font-size:10px; letter-spacing:1px; text-transform:uppercase; color:#aebbc5; }
 #endStats dd { margin-top:4px; font-size:25px; font-weight:800; font-variant-numeric:tabular-nums; }
+/* #47: BEST chip on a recap cell whose count beat an established personal
+   best — static amber text pinned to the number, no animation at all, so
+   reduced motion has nothing to suppress. */
+#endStats dd .bestchip {
+  display:inline-block; margin-left:6px; padding:2px 5px; vertical-align:super;
+  border:1px solid rgba(255,188,80,.5); background:rgba(28,18,4,.65);
+  color:#ffbc50; font-size:9px; font-weight:800; letter-spacing:1px;
+  text-shadow:0 0 6px rgba(255,188,80,.4);
+}
 /* #17 recent match form — compact strip of the last five committed results */
 .rf-strip { display:flex; flex-direction:column; gap:2px; align-items:center; margin-bottom:14px; }
 .rf-strip:empty { display:none; }

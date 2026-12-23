@@ -75,6 +75,9 @@ const Profile = {
       nukeMapsVeteran: {},
       // #17: the last five match results, newest first — { map, mode, outcome, kd }
       recentForm: [],
+      // #47: per-match maxima for the direct-kill and headshot counters —
+      // the highest MatchStats.kills / .headshots from any committed match.
+      bests: { kills: 0, headshots: 0 },
       stats: this.defaultStats(),
     };
   },
@@ -136,6 +139,11 @@ const Profile = {
           kd: typeof e.kd === 'number' && isFinite(e.kd) ? e.kd : 0,
         });
       }
+    }
+    // #47: per-match bests — keep only the two valid counters, coerce junk
+    if (raw.bests && typeof raw.bests === 'object') {
+      p.bests.kills = this._int(raw.bests.kills, 0, 0);
+      p.bests.headshots = this._int(raw.bests.headshots, 0, 0);
     }
     const s = raw.stats;
     if (s && typeof s === 'object')
@@ -439,6 +447,18 @@ const Profile = {
     const earned = this.MatchXP.total;
     const weaponEarned = this.MatchWeaponXP.snapshot();
     const p = this.load();
+    // #47: per-match personal bests — direct-kill/headshot maxima across all
+    // committed matches. A chip only fires when the count strictly beats an
+    // ESTABLISHED (>0) record, so a first match never gets spammed with BEST;
+    // MatchStats counts direct kills only (streak kills go to killstreakKills),
+    // which keeps the recap comparison consistent across matches.
+    if (!p.bests || typeof p.bests !== 'object') p.bests = { kills: 0, headshots: 0 };
+    const bestBeats = { kills: false, headshots: false };
+    for (const k of ['kills', 'headshots']) {
+      const now = this.MatchStats[k];
+      if (now > p.bests[k] && p.bests[k] > 0) bestBeats[k] = true;
+      if (now > p.bests[k]) p.bests[k] = now;
+    }
     const oldLevel = p.level;
     const oldWeaponLevels = {};
     for (const cat of this.WEAPON_CATEGORIES) oldWeaponLevels[cat] = this.weaponCategoryLevel(cat, p);
@@ -482,6 +502,7 @@ const Profile = {
       oldWeaponSpecificLevels,
       newWeaponSpecificLevels,
       leveledUp: p.level > oldLevel,
+      bestBeats,
       totalXp: p.xp,
       progress: this.progressToNext(p.xp),
     };
