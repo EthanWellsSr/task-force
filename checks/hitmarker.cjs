@@ -38,6 +38,7 @@ async function run() {
         const d = new THREE.Vector3(target.x - G.camera.position.x, (target.y + dy) - G.camera.position.y, target.z - G.camera.position.z);
         p.yaw = Math.atan2(-d.x, -d.z);
         p.pitch = Math.asin(THREE.MathUtils.clamp(d.y / d.length(), -1, 1));
+        p.recoilPunch = 0; // scripted shots must aim exactly: no inherited camera kick (#40)
         updateCameraAndViewmodel(0);
         const hm = document.getElementById('hitmarker');
         hm.classList.add('hidden'); clearTimeout(UI._hmT); // isolate this shot's result

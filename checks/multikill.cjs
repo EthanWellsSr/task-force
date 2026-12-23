@@ -43,6 +43,7 @@ async function run() {
         const d = new THREE.Vector3(b.pos.x - G.camera.position.x, (b.pos.y + 1) - G.camera.position.y, b.pos.z - G.camera.position.z);
         p.yaw = Math.atan2(-d.x, -d.z);
         p.pitch = Math.asin(THREE.MathUtils.clamp(d.y / d.length(), -1, 1));
+        p.recoilPunch = 0; // chained kills must not inherit the last shot's camera kick (#40)
         updateCameraAndViewmodel(0);
         firePlayerShot(curW());
         const banner = document.getElementById('multiBanner');
