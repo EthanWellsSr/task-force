@@ -4585,7 +4585,75 @@ function buildDeadLease(scene, colliders) {
     .forEach(([u, v], i) => p.container(p.x(u), p.z(v), 0, paint[i], { hollow: i === 3 || i === 4 }));
   for (const [a, b, c, d, gaps] of [[322, 379, 363, 379], [363, 379, 363, 422, [[400, 1.7, 0, 1]]], [322, 422, 363, 422], [322, 379, 322, 422]])
     p.wall(a, b, c, d, 1, CONC, { gaps, t: .3 });
-  for (const u of [334, 351]) p.tank(p.x(u), p.z(400.5), 6.6, 1.15, 0x9b9a8c);
+  // End-cap hardware stays within the concrete tank pen. Instance the
+  // round fittings together, including the oxidized bolts and valve hubs.
+  const fittings = [], wheels = [];
+  const corrosion = prints(surface(512,378,(ctx,random) => {
+    ctx.beginPath();
+    ctx.arc(256,256,253,0,Math.PI*2);
+    ctx.clip();
+    for (let i=0;i<160;i++) {
+      const x = random()*512, y = 256+(i%3 ? 1 : -1)*Math.sqrt(x*(512-x));
+      for (let n=0;n<40;n++) {
+        ctx.fillStyle = n%3 ? '#513724ab' : '#735033cc';
+        ctx.fillRect(x+random()*17-8,y+random()*72-47,random()*5,random()*5);
+      }
+      ctx.fillRect(x,y,random()*4,random()*122);
+    }
+  }),.45);
+  const fuel = prints(surface(256,342,(ctx,random) => {
+    ctx.fillStyle = '#8c3221';
+    ctx.fillRect(0,0,256,256);
+    ctx.strokeStyle = ctx.fillStyle = '#e0d9bc';
+    ctx.lineWidth = 5;
+    ctx.strokeRect(8,10,240,236);
+    ctx.font = 'bold 48px sans-serif';
+    ctx.fillText('ДИЗЕЛЬ',23,81,210);
+    ctx.fillRect(20,102,216,4);
+    ctx.font = 'bold 100px monospace';
+    ctx.fillText('1202',19,210,218);
+    for (let i=0;i<1350;i++) ctx.clearRect(random()*256,random()*256,random()*7,random()*4);
+  }),.5);
+  for (const u of [334,351]) {
+    const x = p.x(u), z = p.z(400.5);
+    p.tank(x,z,6.6,1.15,u===334 ? 0x9b9a8c : 0x858f8b);
+    for (const side of [-1,1]) {
+      const cap = z+side*3.3;
+      const flange = (dx,y,d,r,len,color) => fittings.push([x+dx,y,cap+side*d,r,len,color]);
+      flange(0,1.5,0,1.16,.045,0x544e42);
+      flange(0,1.5,.027,1.115,.026,0x878577);
+      corrosion.place(x,1.5,cap+side*.043,side>0?0:Math.PI,2.22,2.22);
+      const off = side*(u===334 ? -.39 : .39);
+      flange(off,1.51,.061,.424,.057,0x393c38);
+      flange(off,1.51,.092,.316,.036,0x686b62);
+      flange(off,1.51,.144,.115,.11,0x3d423e);
+      flange(off,1.51,.207,.061,.09,0x732f1f);
+      for (let n=0;n<12;n++) {
+        const a = n*Math.PI/6;
+        flange(off+.366*Math.sin(a),1.51+.366*Math.cos(a),.094,.024,.036,0x958673);
+      }
+      wheels.push([x+off,1.51,cap+side*.232]);
+      fuel.place(x-off,1.71,cap+side*.046,side>0?0:Math.PI,.49,.37);
+    }
+  }
+  fuel.finish();
+  corrosion.finish();
+  k.trim(scene,add => {
+    for (const [x,y,z] of wheels) {
+      add(x,y,z,.42,.026,.025,0x8f3724);
+      add(x,y,z,.026,.42,.025,0x8f3724);
+    }
+  });
+  const caps = new THREE.InstancedMesh(new THREE.CylinderGeometry(1,1,1,32).rotateX(Math.PI/2),
+    k.mat(0xffffff),fittings.length);
+  fittings.forEach(([x,y,z,r,d,tint],i) => {
+    caps.setMatrixAt(i,new THREE.Matrix4().makeScale(r,r,d).setPosition(x,y,z));
+    caps.setColorAt(i,new THREE.Color(tint));
+  });
+  const valves = new THREE.InstancedMesh(new THREE.TorusGeometry(.21,.024,7,24),k.mat(0x903922),wheels.length);
+  wheels.forEach(([x,y,z],i) => valves.setMatrixAt(i,new THREE.Matrix4().makeTranslation(x,y,z)));
+  caps.receiveShadow = valves.receiveShadow = true;
+  scene.add(caps,valves);
   k.sandbags(p.x(357.5), .5, p.z(318.5), 2.2, 1, .8, 0x8f8060);
   for (const [u, v, s] of [[300, 440, 1.3], [306, 436, 1], [445, 440, 1.2], [372, 444, 1.1], [448, 345, 1.1]]) k.crate(p.x(u), p.z(v), s, CRATE);
   floor(355, 326, 400, 330, 0x4a4a46);
