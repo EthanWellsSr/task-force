@@ -829,11 +829,14 @@ const VM_RECIPES = {
     p(.012,.009,.081,black,0,-.075,-.099);
     p(.006,.026,.010,mid,0,-.058,-.085);         // trigger blade inside the guard loop
     // Fold-down backup irons for the bare flat-top: a hinge block at the
-    // rail's rear end plus a thin upright head with a round peep hole — the
-    // flip-sight layout real M4s carry when no optic is mounted. The A2 front
-    // post sits in its protective ears ahead, tip level with the aperture.
+    // rail's rear end carrying an open aperture — side cheeks and a lower stem
+    // frame the peep ring so nothing blocks the view through it, which is what
+    // makes the picture usable. The A2 front post sits in its protective ears
+    // ahead, tip level with the aperture.
     s(.034,.012,.034,black,0,.058,-.044);   // hinge base seated on the rail
-    s(.030,.034,.010,black,0,.076,-.044);   // upright sight head
+    s(.016,.009,.010,black,0,.0625,-.044); // stem rising from the hinge to the ring
+    for(const side of [-1,1])               // protective cheeks flanking the aperture
+      s(.007,.030,.010,black,.0205*side,.078,-.044);
     ring(.017,.012,black,0,.080,-.044);     // round peep aperture at the eye line
     for(const side of [-1,1])               // A2 protective ears leaning inward
       s(.006,.052,.014,dark,.014*side,.058,-.668).rotation.z=side*.13;
