@@ -4296,7 +4296,67 @@ function buildDeadLease(scene, colliders) {
   meters.finish();
   danger.finish();
   k.box(p.x(481), .5, p.z(79.5), 9.4, 1, .35, CONC);
-  for (const [u, v, s] of [[555, 66, 1.3], [556, 75, 1.2], [554, 84, 1.3], [383, 32, 1.2], [390, 30, 1], [547, 113, 1.1]]) k.crate(p.x(u), p.z(v), s, CRATE);
+  // Board seams and grain follow the crate face UVs. Offset the grain
+  // naturally by sampling at each crate's world position.
+  k.mat(CRATE).map = surface(512,445,(ctx,random) => {
+    for (let y=0;y<512;y+=64) {
+      const shade = 197+Math.floor(random()*56);
+      ctx.fillStyle = 'rgb('+shade+','+shade+','+(shade-16)+')';
+      ctx.fillRect(0,y,512,64);
+      ctx.fillStyle = '#241e1b';
+      ctx.fillRect(0,y,512,3);
+      ctx.fillStyle = '#fff6dc';
+      ctx.fillRect(0,y+3,512,2);
+      const knot = random()*440+36;
+      for (let j=0;j<140;j++) {
+        const h = random()*56-28;
+        ctx.beginPath();
+        for (let x=0;x<=512;x+=4) {
+          const curve = Math.exp(-(((x-knot)/33)**2));
+          ctx.lineTo(x,y+34+h+Math.sin(x*.035+h)*1.3+Math.sign(h)*curve*(28-Math.abs(h))*.31);
+        }
+        ctx.strokeStyle = j%3 ? '#34261623' : '#fff4c840';
+        ctx.stroke();
+      }
+      ctx.fillStyle = '#493222ba';
+      ctx.beginPath();
+      ctx.ellipse(knot,y+34,14,6,0,0,2*Math.PI);
+      ctx.fill();
+    }
+  },4);
+  const shippingLabel = prints(surface(256,681,(ctx,random) => {
+    ctx.fillStyle = '#c6bfa2';
+    ctx.fillRect(0,0,256,256);
+    ctx.fillStyle = '#262624';
+    ctx.font = 'bold 37px monospace';
+    ctx.fillText('ГРУЗ  04',14,46);
+    ctx.fillRect(13,59,230,4);
+    for (let x=15;x<239;x+=3+random()*5) ctx.fillRect(x,78,1+random()*4,78);
+    ctx.font = 'bold 48px sans-serif';
+    ctx.fillText('↑↑  85 кг',15,220);
+    for (let i=0;i<450;i++) ctx.clearRect(random()*256,random()*256,random()*11,random()*5);
+  }),.5);
+  function freightCrate(u,v,size) {
+    const x = p.x(u), z = p.z(v), h = size/2;
+    k.crate(x,z,size,CRATE);
+    const yaw = (u+v)%4*Math.PI/2;
+    shippingLabel.place(x,size+.004,z,yaw,.34,.23,true);
+    for (const a of [yaw,yaw+Math.PI])
+      shippingLabel.place(x+Math.sin(a)*(h+.006),size*.62,z+Math.cos(a)*(h+.006),a,.32,.21);
+    k.trim(scene,add => {
+      for (const s of [-1,1]) for (const t of [-1,1]) {
+        const dx = s*h*.91, dz = t*h*.91;
+        for (const y of [size*.044,size*.956]) {
+          add(x+dx,y,z+t*(h+.023),.029,.029,.012,0x3f3427);
+          add(x+s*(h+.023),y,z+dz,.012,.029,.029,0x3f3427);
+        }
+        add(x+s*h*.56,size+.014,z+t*h*.68,.079,.023,.105,0x625d4e);
+        add(x+s*h*.56,size+.028,z+t*h*.68,.058,.009,.055,0x393b35);
+      }
+    });
+  }
+
+  for (const [u, v, s] of [[555, 66, 1.3], [556, 75, 1.2], [554, 84, 1.3], [383, 32, 1.2], [390, 30, 1], [547, 113, 1.1]]) freightCrate(u,v,s);
 
   // Service runs, chipped column guards and faded warehouse bay numbers.
   const guard = prints(surface(256,63,(ctx,random) => {
@@ -4577,7 +4637,7 @@ function buildDeadLease(scene, colliders) {
   // ---- gated bay in the car park
   p.wall(599.4, 266, 599.4, 311, 2.4, RUST, { gaps: [[288, 3]], t: .08 });
   p.wall(599.4, 266, 613, 266, 2.4, RUST, { t: .08 }); p.wall(599.4, 311, 613, 311, 2.4, RUST, { t: .08 });
-  k.crate(p.x(607), p.z(272), 1.3, CRATE); k.crate(p.x(607), p.z(304), 1.2, CRATE);
+  freightCrate(607,272,1.3); freightCrate(607,304,1.2);
 
   // ---- container yard and the tank pen
   const paint = [0x4a6a8a, 0x8a4a35, 0x4f7048, 0x9c8636, 0x8a4a35, 0x565a5c, 0x4a6a8a, 0x3d6b64];
@@ -4655,7 +4715,8 @@ function buildDeadLease(scene, colliders) {
   caps.receiveShadow = valves.receiveShadow = true;
   scene.add(caps,valves);
   k.sandbags(p.x(357.5), .5, p.z(318.5), 2.2, 1, .8, 0x8f8060);
-  for (const [u, v, s] of [[300, 440, 1.3], [306, 436, 1], [445, 440, 1.2], [372, 444, 1.1], [448, 345, 1.1]]) k.crate(p.x(u), p.z(v), s, CRATE);
+  for (const [u, v, s] of [[300, 440, 1.3], [306, 436, 1], [445, 440, 1.2], [372, 444, 1.1], [448, 345, 1.1]]) freightCrate(u,v,s);
+  shippingLabel.finish();
   floor(355, 326, 400, 330, 0x4a4a46);
 
   // Loading entrance. Keep the shutter rolled above the opening and
