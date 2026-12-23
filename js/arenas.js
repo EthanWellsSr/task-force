@@ -3706,6 +3706,54 @@ function buildDeadLease(scene, colliders) {
     return texture;
   }
   // The wall UVs are world-aligned, including lintels and short returns.
+  // Precast outer shell. Rain washes down from the roof flashing and
+  // lifts the paint along the lower courses. UV height increases upward.
+  const facade = k.mat(OFFICE);
+  const grain = surfaceGrain.image;
+  facade.map = surface(grain.width,517,(ctx,random) => {
+    const skin = ctx.createImageData(grain.width,grain.height);
+    skin.data.set(grain.data);
+    ctx.putImageData(skin,0,0);
+    ctx.scale(grain.width/600,grain.height/600);
+    ctx.fillStyle = '#665d49ad';
+    ctx.fillRect(0,0,600,71);
+    ctx.fillStyle = '#342d279b';
+    ctx.fillRect(0,0,600,13);
+    for (let x=0;x<600;x+=300) {
+      ctx.fillStyle = '#342f2a85';
+      ctx.fillRect(x,0,2,600);
+      ctx.fillStyle = '#fffee898';
+      ctx.fillRect(x+2,0,1,600);
+    }
+    for (const y of [330,540]) {
+      const runoff = ctx.createLinearGradient(0,y,0,y-70);
+      runoff.addColorStop(0,'#3e372da1');
+      runoff.addColorStop(1,'#584d3800');
+      ctx.fillStyle = runoff;
+      ctx.fillRect(0,y-70,600,70);
+      for (let i=0;i<100;i++) {
+        const x = random()*600, length = 8+random()**3*130;
+        ctx.fillStyle = '#503d2918';
+        for (let j=0;j<6;j++) ctx.fillRect(x+random()*11,y,random()*4,-random()*length);
+      }
+    }
+    for (let i=0;i<65;i++) {
+      const x = random()*600, y = random()**2*87;
+      for (let j=0;j<50;j++) {
+        ctx.fillStyle = j%3 ? '#322f2b59' : '#d3c6ae7a';
+        ctx.fillRect(x+random()*30,y+random()*12,random()*6,random()*4);
+      }
+    }
+    for (let i=0;i<4;i++) {
+      let x = random()*600, y = random()*240+75;
+      ctx.beginPath();
+      ctx.moveTo(x,y);
+      for (let j=0;j<16;j++) ctx.lineTo(x+=random()*10-6,y+=random()*5);
+      ctx.strokeStyle = '#342d276b';
+      ctx.stroke();
+    }
+  });
+
   const plaster = k.mat(INNER);
   const {data:stucco,width:resolution} = plaster.map.image;
   plaster.map = surface(resolution,218,(ctx,random) => {
