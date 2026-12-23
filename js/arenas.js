@@ -4053,6 +4053,56 @@ function buildDeadLease(scene, colliders) {
   });
   spall.finish();
 
+  // Two surviving shift boards and the papers left behind where the
+  // remaining frames were stripped from the wall.
+  function notices(framed) {
+    return prints(surface(512,framed ? 814 : 247,(ctx,random) => {
+      if (framed) {
+        ctx.fillStyle = '#363430';
+        ctx.fillRect(0,0,512,512);
+        ctx.fillStyle = '#87735c';
+        ctx.fillRect(4,6,504,500);
+        ctx.fillStyle = '#554436';
+        ctx.fillRect(11,15,490,482);
+        ctx.fillStyle = '#c7bfa3';
+        ctx.font = 'bold 32px sans-serif';
+        ctx.fillText('ДИСПЕТЧЕРСКАЯ',21,58);
+        ctx.fillRect(20,70,470,4);
+      }
+      for (let i=0;i<11;i++) {
+        ctx.save();
+        ctx.translate(65+i%5*91+random()*14,99+Math.floor(i/5)*155+random()*32);
+        ctx.rotate((random()-.5)*.38);
+        const h = i===10 ? 49 : 100+random()*69;
+        ctx.beginPath();
+        ctx.moveTo(-40,0);
+        ctx.lineTo(40,0);
+        for (let j=40;j>=-40;j-=5)
+          ctx.lineTo(j,h-random()*(i%3 ? 3 : 27));
+        ctx.closePath();
+        ctx.clip();
+        ctx.fillStyle = ['#bcb8a7','#b69e79','#899998','#c9ba95'][i%4];
+        ctx.fillRect(-40,0,80,h);
+        ctx.fillStyle = i%3 ? '#414842' : '#843b2c';
+        ctx.fillRect(-33,14,50,7);
+        for (let j=34;j<h-6;j+=8) ctx.fillRect(-33,j,23+random()*44,2);
+        ctx.fillStyle = '#572319';
+        ctx.fillRect(-3,3,6,7);
+        ctx.restore();
+      }
+    }),.48);
+  }
+  const dispatch = notices(true), remnants = notices(false);
+  dispatch.place(p.x(376)-.09,1.86,p.z(129),-Math.PI/2,2.13,1.13);
+  dispatch.place(p.x(398)-.012,1.83,p.z(211),-Math.PI/2,2.13,1.13);
+  remnants.place(p.x(456)+.012,1.82,p.z(242),Math.PI/2,1.5,.91);
+  remnants.place(p.x(514.4)-.09,1.8,p.z(234),-Math.PI/2,1.34,.86);
+  remnants.place(p.x(366),1.83,p.z(207)-.09,Math.PI,1.75,.99);
+  remnants.place(p.x(444),1.78,p.z(274.5)+.09,0,1.44,.95);
+  remnants.place(p.x(527),1.9,p.z(192.5)+.09,0,1.46,1.02);
+  dispatch.finish();
+  remnants.finish();
+
   const invoices = prints(surface(256,49,(ctx,random) => {
     ctx.fillStyle = '#aca693';
     ctx.fillRect(0,0,256,256);
