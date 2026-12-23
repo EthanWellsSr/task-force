@@ -658,9 +658,9 @@ function buildBreachworks(scene, colliders) {
       const half = end ? W : D, count = end ? 4 : 9, width = 2*half/count;
       for (let i=0;i<count;i++) {
         const mid = -half+(i+.5)*width;
-        const panel = (face,bottom,height,offset,span,...uv) => {
-          if (end) face(mid+sign*span/2,bottom,sign*(D-offset),[-sign*span,0,0],[0,height,0],...uv);
-          else face(sign*(W-offset),bottom,mid-sign*span/2,[0,0,sign*span],[0,height,0],...uv);
+        const panel = (face,bottom,height,offset,span,u,v,du,dv,shift=0) => {
+          if (end) face(mid+sign*(span/2-shift),bottom,sign*(D-offset),[-sign*span,0,0],[0,height,0],u,v,du,dv);
+          else face(sign*(W-offset),bottom,mid-sign*(span/2-shift),[0,0,sign*span],[0,height,0],u,v,du,dv);
         };
         draw(panel,width,id++);
       }
@@ -786,6 +786,62 @@ function buildBreachworks(scene, colliders) {
     }),true);
   }
 
+  if (typeof document !== 'undefined') {
+    const wallMarks = paintLayer(1024,1024,816,(ctx,random) => {
+      for (let id=0;id<26;id++) {
+        const x = id%8*128, y = Math.floor(id/8)*128;
+        ctx.save();
+        ctx.translate(x,y+128);
+        ctx.scale(1,-1);
+        ctx.fillStyle = '#e2d5b1';
+        ctx.font = '900 88px Arial';
+        ctx.textAlign = 'center';
+        ctx.fillText(String(id+1).padStart(2,'0'),64,104,114);
+        ctx.fillRect(12,115,104,5);
+        ctx.globalCompositeOperation = 'destination-out';
+        for (let n=0;n<690;n++) ctx.fillRect(random()*124,random()*124,1+random()*4,1+random()*2);
+        ctx.restore();
+      }
+      for (let i=0;i<8;i++) {
+        ctx.save();
+        ctx.translate(i%4*256,512+Math.floor(i/4)*256);
+        ctx.beginPath();
+        ctx.rect(0,0,256,256);
+        ctx.clip();
+        if (i<4) {
+          // Backing sheets over failed panes, with a darker bolted border.
+          ctx.fillStyle = i%2 ? '#76583a' : '#66553f';
+          ctx.fillRect(0,0,256,256);
+          for (let n=0;n<750;n++) {
+            ctx.fillStyle = n%2 ? '#39251553' : '#d3b57f53';
+            ctx.fillRect(random()*256,random()*256,1+random()*70,1+random()*3);
+          }
+          ctx.strokeStyle = '#3e362b';
+          ctx.lineWidth = 16;
+          ctx.strokeRect(0,0,256,256);
+          for (const x of [14,128,242]) for (const y of [20,236]) {
+            ctx.fillStyle = '#282720';
+            ctx.fillRect(x-4,y-6,8,12);
+          }
+        } else {
+          metalHits(ctx,random,124,118,11,96,3.3);
+        }
+        ctx.restore();
+      }
+    });
+    const marks = rangeFaces(wallMarks,face => wallBays((panel,width,id) => {
+      panel(face,5.87,1.08,.012,1.08,(id%8)/8,Math.floor(id/8)/8,.125,.125);
+      const shift = (id*17%13-6)*.37;
+      if (id%3!==0)
+        panel(face,1.13+(id%6)*.29,1.24,.012,1.38,(id%4)/4,.75,.25,.25,shift);
+      if (id%4!==1) return;
+      const cell = (width-1.6)/4, pane = Math.floor(id/4)%4;
+      const offset = (pane-1.5)*cell;
+      panel(face,4.3+(pane%2)*.6,.6,.094,cell,pane*.25,.5,.25,.25,offset);
+    }));
+    marks.transparent = true;
+    marks.depthWrite = false;
+  }
   // Suspended lighting is independent of the window glazing.
   const lamps = new THREE.Group();
   k.trim(lamps, add => {
