@@ -592,6 +592,14 @@ label { display:block; font-size:10px; letter-spacing:2px; color:#b7c1c9; margin
   45% { opacity:1; }
   100% { opacity:1; }
 }
+/* #36: one brief bright tick on the round counter the instant a reload seats
+   the fresh magazine — a small confirmation, not a banner */
+#ammoMag.tick { animation:magTick .4s ease-out 1; }
+@keyframes magTick {
+  0% { filter:brightness(1); text-shadow:none; }
+  25% { filter:brightness(1.9); text-shadow:0 0 8px rgba(255,255,255,.55); }
+  100% { filter:brightness(1); text-shadow:none; }
+}
 #fireMode { font:bold 11px monospace; letter-spacing:2px; color:#ffaf72; }
 #zoomLevel { font-size:12px; letter-spacing:2px; color:#8fd0e0; font-weight:700; margin-top:2px; }
 #grenadeCount, #tacCount, #smokeCount { font-size:11px; letter-spacing:1px; color:#edf5fa; margin-top:8px; }

@@ -4,13 +4,6 @@ Scope rules I'm using: single-file or tight edits to existing modules, testable 
 opening index.html or running checks/*.cjs, no new toolchains or assets beyond what's
 in the repo. Easiest first:
 
-36. Reload-complete tell. When a reload finishes seating a fresh magazine, #ammoMag
-    just silently snaps back to full — the drain bar vanishing reads as "done" only
-    if you were watching it. Give the mag counter one soft confirmation flash at the
-    moment the round count restores (a small tick, not a banner), suppressed under
-    reduced motion; verify in Playwright that the cue fires exactly once per
-    completed reload — on auto-reload after the last shot and on the manual R press
-    — and stays silent when a swap or weapon change bypasses reloading.
 37. Weapon-swap tell. Swapping weapons rewrites #weaponName silently — if your
     eyes are on the crosshair, you lose track of which gun is in hand until the
     ammo numbers happen to change. Flash #weaponName and #ammoCount with one
@@ -69,6 +62,14 @@ in the repo. Easiest first:
     cue quiet under reduced motion (color only); verify in Playwright that the
     count appears with two parked enemies, updates as one is killed or moves out
     of sight, and clears to zero.
+45. Own spawn-protection tell. The player's own 3 s spawn invulnerability window
+    (player.spawnProtectT counts down at the top of updatePlayer in js/main.js) is
+    invisible — a freshly deployed player can't tell how much longer they're safe,
+    so taking a hit anyway feels like a bug. While that window runs, show a small
+    amber countdown tag near the health block or crosshair that clears the instant
+    it lapses or the player dies; suppressed under reduced motion; verify in
+    Playwright that deploying raises the cue and ticks it down to zero, an expired
+    window never shows it again mid-match, and a fresh respawn re-arms it.
 
 Notes on my odds: items 3, 4, 7 are solid fits for me — mostly reading code,
 small targeted edits, verifiable in place. Items 2, 6, 8, 9 need more taste but are doable.

@@ -1067,6 +1067,10 @@ function updatePlayer(dt) {
       const take = Math.min(need, w.reserve);
       w.mag += take;
       w.reserve -= take;
+      // #36: the fresh magazine just seated — one soft confirmation tick on the
+      // round counter. Swaps and weapon changes zero reloadT directly instead of
+      // letting it run down, so they never land here and stay quiet.
+      UI.reloadDoneTick();
     }
   }
 

@@ -1303,6 +1303,20 @@ const UI = {
     this.$('shieldSecs').textContent = String(Math.ceil(t));
   },
 
+  // #36: a reload just seated its fresh magazine — one brief bright tick on the
+  // round counter so "done" lands even if you weren't watching it drain. The
+  // self-clearing timeout keeps the class from lingering into the next shot;
+  // reduced motion stays fully silent.
+  reloadDoneTick() {
+    if (this.settings.reducedMotion) return;
+    const el = this.$('ammoMag');
+    el.classList.remove('tick');
+    void el.offsetWidth; // restart the animation on every completion
+    el.classList.add('tick');
+    clearTimeout(this._reloadTickT);
+    this._reloadTickT = setTimeout(() => el.classList.remove('tick'), 450);
+  },
+
   // XP earned in quick succession adds up in one popup beside the crosshair.
   showXp(xp) {
     if (!xp) return;
