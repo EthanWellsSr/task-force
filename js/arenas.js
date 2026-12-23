@@ -721,6 +721,15 @@ function buildBreachworks(scene, colliders) {
         ctx.restore();
       }
 
+      for (let lane=0;lane<6;lane++) {
+        const x = p.x(432+lane*16), z = p.z(409);
+        stain(x,z+.47,1.32,'#29251fd6');
+        stain(x-.83,z-.81,.95,'#372919ad');
+        for (let j=0;j<120;j++) {
+          const offset = (random()-.5)*1.93;
+          stain(x+offset,z+random()*2.4-.95,.04+random()*.29,'#2c251d33');
+        }
+      }
       for (const [x,z,r] of spalls) stain(x,z,r*3.4,'#30261fa0');
     });
     const wear = new THREE.Mesh(new THREE.PlaneGeometry(1024/30,2048/30),
@@ -2722,16 +2731,43 @@ function buildBreachworks(scene, colliders) {
       add(x - .03, y, z + a, .03, h, l, c);
   });
 
-  // Spent brass stays in a single static batch, independent of live effects.
-  const brass = new THREE.InstancedMesh(
-    new THREE.CylinderGeometry(.005,.007,.047,6).rotateZ(Math.PI/2),
-    new THREE.MeshPhongMaterial({ color:0xc79a49, specular:0xb79654, shininess:36 }), 6*24);
-  for (let i = 0; i < brass.count; i++) {
-    const lane = Math.floor(i/24), onMat = i%24 < 6;
-    const x = p.x(432 + lane*16) + .89*Math.sin(i*97);
-    const z = p.z(409) + (onMat ? .092*Math.cos(i*17) : -1.05+.78*Math.cos(i*31));
-    brass.setMatrixAt(i, new THREE.Matrix4().makeRotationY(i*2.37).setPosition(x,onMat ? 1.015 : .007,z));
+  // Spent cases stay separate from live ejection effects. Brass piles up
+  // beside bench dividers and gets kicked into quieter corners around cover.
+  const caseRandom = scatterSeed(958);
+  const cases = [];
+  for (let lane=0;lane<6;lane++) {
+    const x = p.x(432+lane*16), z = p.z(409);
+    for (let n=0;n<6;n++) cases.push([x+caseRandom()*1.9-.95,1.015,z+caseRandom()*.19-.095]);
+    for (let n=0;n<76;n++) {
+      const offset = n<48 ? -.99+caseRandom()**2*.52 : caseRandom()*2.16-1.08;
+      cases.push([x+offset,.007,z-.23-caseRandom()*(n<48 ? 1.38 : 2.32)]);
+    }
   }
+  for (const [x,z] of p.points([[406,223],[458,260],[445,313],[483,295],[494,207],
+    [494,262],[509,231],[526,242],[384,180],[429,189],[392,344],[470,329],[365,294]])) {
+    for (let n=0;n<29;n++) {
+      const angle = caseRandom()*Math.PI*2, r = .09+caseRandom()**2*1.05;
+      cases.push([x+Math.cos(angle)*r,.007,z+Math.sin(angle)*r]);
+    }
+  }
+  // The dark open end only needs a coloured cap at this scale.
+  const casing = new THREE.CylinderGeometry(.0047,.0068,.05,6);
+  const tones = [];
+  for (let i=0;i<casing.attributes.position.count;i++) {
+    const shade = casing.attributes.normal.getY(i)>.9 ? .14 : 1;
+    tones.push(shade,shade,shade);
+  }
+  casing.setAttribute('color',new THREE.Float32BufferAttribute(tones,3));
+  casing.rotateZ(Math.PI/2);
+  const brass = new THREE.InstancedMesh(casing,new THREE.MeshPhongMaterial({
+    vertexColors:true, specular:0x675637, shininess:21,
+  }),cases.length);
+  cases.forEach(([x,y,z],i) => {
+    const m = new THREE.Matrix4().makeRotationY(caseRandom()*Math.PI*2);
+    m.scale(new THREE.Vector3(i%5 ? 1 : .68,1,1));
+    brass.setMatrixAt(i,m.setPosition(x,y,z));
+    brass.setColorAt(i,new THREE.Color([0x966934,0xba8c43,0x816039,0xd5ac63,0x675136][i%5]));
+  });
   brass.receiveShadow = true;
   brass.frustumCulled = false;
   scene.add(brass);
