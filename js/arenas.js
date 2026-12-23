@@ -1156,12 +1156,14 @@ function buildBreachworks(scene, colliders) {
   k.box(4, 5, -52, 30, 10, 14, 0x66707c, nsf);
 
   // ---- partitions, straight from the plan
-  const H = 2.7, partitions = [];
+  const H = 2.7, partitions = [], casings = [];
   function wall(a,b,c,d,gaps,h=H) {
     const start = scene.children.length;
     p.wall(a,b,c,d,h,PLY,{gaps,t:.14});
-    for (const mesh of scene.children.slice(start))
+    for (const mesh of scene.children.slice(start)) {
       if (mesh.material === k.mat(PLY)) partitions.push(mesh);
+      else casings.push(mesh);
+    }
   }
   wall(337, 94, 391, 94); wall(488, 94, 544, 94);
   wall(337, 146, 367, 146); wall(380, 146, 416, 146);
@@ -1312,6 +1314,65 @@ function buildBreachworks(scene, colliders) {
         face(...at(centre-w/2,level-height/2,side*.1),across(w),[0,height,0],
           tile%4/4,Math.floor(tile/4)/3,.25,1/3);
       }));
+    });
+  }
+
+  // Wrap the existing jambs, lintels and sills, including the return faces
+  // visible when crossing a threshold. Keep all four doorway cuts intact.
+  if (typeof document !== 'undefined') {
+    const frameSkin = paintLayer(1024,1024,963,(ctx,random) => {
+      for (let row=0;row<8;row++) {
+        ctx.save();
+        ctx.translate(0,128*row);
+        ctx.beginPath();
+        ctx.rect(0,0,1024,128);
+        ctx.clip();
+        ctx.fillStyle = row<4 ? '#67503b' : '#b8ae8b';
+        ctx.fillRect(0,0,1024,128);
+        for (let i=0;i<2300;i++) {
+          ctx.fillStyle = i%3 ? '#37200d3d' : '#f5cc8a64';
+          ctx.fillRect(random()*1024,random()*128,random()**3*103,1+random());
+        }
+        for (let i=0;i<560;i++) {
+          const x = random()*1024, edge = i%2 ? 128 : 0;
+          const depth = 1+random()**3*25;
+          ctx.fillStyle = i%3 ? '#503018ad' : '#d49647';
+          ctx.fillRect(x,edge,random()*23,edge ? -depth : depth);
+        }
+        for (let i=0;i<16;i++) {
+          const x = 36+random()*952, y = random()*128;
+          plyHit(ctx,random,x,y,3+random()*6,i%3===0);
+          ctx.fillStyle = '#381e11ac';
+          ctx.fillRect(x,y,random()*80-40,2);
+        }
+        for (let i=0;i<5;i++) {
+          const x = 24+244*i;
+          ctx.fillStyle = '#30261c';
+          ctx.beginPath();
+          ctx.arc(x,64,8,0,2*Math.PI);
+          ctx.fill();
+          ctx.fillStyle = '#938069';
+          ctx.fillRect(x-5,62,10,4);
+        }
+        ctx.restore();
+      }
+    });
+    const frame = new THREE.MeshLambertMaterial({map:frameSkin});
+    casings.forEach((mesh,i) => {
+      const isWindow = mesh.material === k.mat(0xe3dece);
+      mesh.material = frame;
+      const {width,height,depth} = mesh.geometry.parameters;
+      const {position,uv} = mesh.geometry.attributes;
+      const vertical = height>width && height>depth;
+      for (let j=0;j<position.count;j++) {
+        const x = position.getX(j)/width, y = position.getY(j)/height, z = position.getZ(j)/depth;
+        const u = vertical ? y : width>depth ? x : z;
+        const normal = mesh.geometry.attributes.normal;
+        const v = vertical ? (normal.getX(j) ? z : x) :
+          normal.getY(j) ? (width>depth ? z : x) : y;
+        const row = (isWindow ? 4 : 0)+(i+Math.floor(j/4))%4;
+        uv.setXY(j,.5+u*.992,(row+.5+v*.96)/8);
+      }
     });
   }
 
