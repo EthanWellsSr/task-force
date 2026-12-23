@@ -963,6 +963,68 @@ function buildBreachworks(scene, colliders) {
     const sheet = new THREE.Mesh(panels,new THREE.MeshPhongMaterial({map:skin,shininess:9,specular:0x141312}));
     sheet.receiveShadow = true;
     unit.add(sheet);
+    if (typeof document !== 'undefined') {
+      const doors = paintLayer(512,1024,id+1,(ctx,random) => {
+        for (let i=0;i<2;i++) {
+          ctx.save();
+          ctx.translate(0,512*(i+1));
+          ctx.scale(1,-1);
+          ctx.fillStyle = '#'+colour.toString(16);
+          ctx.fillRect(0,0,512,512);
+          // Pressed panels, shipping data and an old inspection plate.
+          for (const dx of [0,256]) for (let j=0;j<5;j++) {
+            const y = 17+96*j;
+            ctx.fillStyle = '#150d085e';
+            ctx.fillRect(dx+13,y,230,84);
+            ctx.fillStyle = '#efdbb85e';
+            ctx.fillRect(dx+13,y+80,230,4);
+            ctx.fillStyle = '#'+colour.toString(16);
+            ctx.fillRect(dx+17,y+9,222,69);
+          }
+          ctx.fillStyle = '#eee2be';
+          ctx.font = 'bold 21px monospace';
+          ctx.fillText('TFXU '+id,325,70,111);
+          ctx.fillText('22G1',325,96);
+          ctx.font = 'bold 14px monospace';
+          for (const [n,text] of ['MAX  30 480 KG','TARE  2 220 KG','NET  28 260 KG','CU.M      33.2'].entries())
+            ctx.fillText(text,325,144+n*18);
+          ctx.fillStyle = '#d6ad40';
+          ctx.fillRect(63,123,114,61);
+          ctx.fillStyle = '#251d17';
+          ctx.font = 'bold 18px monospace';
+          ctx.fillText('CAUTION',80,147);
+          ctx.font = 'bold 12px monospace';
+          ctx.fillText('HEAVY DOORS',78,168);
+          ctx.fillStyle = '#a09b89';
+          ctx.fillRect(65,409,113,64);
+          ctx.fillStyle = '#353430';
+          for (let n=0;n<7;n++) ctx.fillRect(71,416+7*n,65+random()*35,3);
+          for (let n=0;n<1400;n++) {
+            const u = random()*512, v = random()*512;
+            ctx.fillStyle = n%3 ? '#211a1268' : '#dfbd7670';
+            ctx.fillRect(u,v,1+random()*6,1+random()*2);
+            if (n%4) continue;
+            ctx.fillStyle = '#8134118e';
+            ctx.fillRect(u,Math.round(v/96)*96+random()*21,random()*6,random()**3*55);
+          }
+          ctx.restore();
+          for (let n=0;n<4;n++)
+            metalHits(ctx,random,72+random()*360,i*512+96+random()*277,8,65,3.7);
+        }
+      });
+      const material = new THREE.MeshLambertMaterial({map:doors});
+      for (const s of [-1,1]) {
+        const geometry = new THREE.PlaneGeometry(depth-.14,2.38);
+        const uv = geometry.attributes.uv;
+        for (let i=0;i<uv.count;i++) uv.setY(i,(s>0 ? .5 : 0)+.004+uv.getY(i)*.492);
+        const door = new THREE.Mesh(geometry,material);
+        door.rotation.y = s*Math.PI/2;
+        door.position.set(s*(half+.008),1.3,0);
+        door.receiveShadow = true;
+        unit.add(door);
+      }
+    }
+
     const frame = new THREE.Color(colour).multiplyScalar(.61).getHex();
     k.trim(unit,add => {
       for (const s of [-1,1]) {
@@ -972,8 +1034,24 @@ function buildBreachworks(scene, colliders) {
         }
         for (const t of [-1,1]) {
           add(s*half,1.3,t*(side-.03),.19,2.6,.19,0x383631);
+          for (const y of [.32,.97,1.63,2.28]) {
+            add(s*(half+.04),y,t*(side-.184),.072,.105,.186,0x4c4439);
+            add(s*(half+.087),y,t*(side-.133),.049,.142,.051,0x87745b);
+            add(s*(half+.08),y,t*(side-.24),.016,.028,.028,0xb3a58c);
+          }
+          for (const y of [.085,2.515]) {
+            add(s*half,y,t*(side-.034),.21,.17,.207,0x564b3d);
+            add(s*(half+.108),y,t*(side-.034),.009,.079,.104,0x1d1b18);
+          }
+
           for (const offset of [.25,.88]) {
             add(s*(half+.04),1.3,t*offset,.057,2.36,.056,0x81796a);
+            for (const y of [.19,.63,1.3,1.94,2.41]) {
+              add(s*(half+.044),y,t*offset,.084,.084,.123,0x493d31);
+              add(s*(half+.09),y,t*offset,.014,.043,.092,0x8b795d);
+            }
+            add(s*(half+.052),.79,t*(offset-.105),.074,.157,.084,0x38342f);
+
             add(s*(half+.079),.78,t*offset,.046,.073,.31,0x52585d);
           }
         }
