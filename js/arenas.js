@@ -4842,6 +4842,28 @@ function buildDeadLease(scene, colliders) {
     stencil.finish();
   }
 
+  // Red works brick for the annexes, laid in stretcher bond and patched.
+  k.mat(BRICK).map = surface(1024,664,(ctx,random) => {
+    ctx.fillStyle = '#a7a08f'; ctx.fillRect(0,0,1024,1024);
+    const w = 1024/22, h = 1024/72, drift = Array.from({length:18},() => [random()*1024,random()*1024,60+random()*150,random()-.5]);
+    for (let j=0;j<72;j++) for (let i=-1;i<22;i++) {
+      const x = (i+(j&1)/2)*w, y = j*h; let l = 150+random()*46;
+      for (const [a,b,r,t] of drift) l += t*70*Math.max(0,1-Math.hypot(x-a,y-b)/r);
+      if (random()<.05) l *= .66;
+      const colour = `rgb(${l*1.02|0},${l*.82|0},${l*.74|0})`;
+      ctx.fillStyle = colour;
+      for (const a of [0,1024]) ctx.fillRect(x+a+1.4,y+1.4,w-2.6,h-2.8);
+      ctx.fillStyle = '#ffffff1c'; ctx.fillRect(x+1.4,y+h-3.4,w-2.6,1.6);
+      if (random()<.02) { ctx.fillStyle = '#3a2a22'; ctx.fillRect(x+2,y+2,w*(.3+random()*.6),h-4); }
+    }
+    for (let i=0;i<120;i++) {
+      const x = random()*1024, y = random()*1024, r = 20+random()*90, g = ctx.createRadialGradient(x,y,0,x,y,r);
+      g.addColorStop(0,['#2a262048','#c9c3ae38','#3c3f2a40'][i%3]); g.addColorStop(1,'#77706000'); ctx.fillStyle = g; ctx.fillRect(x-r,y-r,2*r,2*r);
+    }
+    for (let i=0;i<60;i++) { ctx.fillStyle = '#1f1c1826'; ctx.fillRect(random()*1024,random()*700,3+random()*14,80+random()*250); }
+    for (let i=0;i<16000;i++) { ctx.fillStyle = i%2 ? '#1f181430' : '#efe6d224'; ctx.fillRect(random()*1024,random()*1024,2,1); }
+  });
+
   // Exposed slab: open joints, damp, moss in the cracks and years of spills.
   k.mat(SLAB).map = surface(1024,391,(ctx,random) => {
     ctx.fillStyle = '#c3beb1';
@@ -5697,6 +5719,38 @@ function buildDeadLease(scene, colliders) {
   traffic.flipY = true;
   tyreWear.position.set(p.x(391),.022,p.z(393));
   scene.add(tyreWear);
+
+  // Ivy, turning with the birches, up the sheltered brick and block faces.
+  {
+    const ivy = prints(surface(1024,718,(ctx,random) => {
+      ctx.clearRect(0,0,1024,1024);
+      ctx.translate(0,1024); ctx.scale(1,-1);
+      const tones = ['#39401f','#4b5226','#5d5f2b','#6d5a29','#75402a','#2e361c'];
+      const leaf = (x,y,s) => {
+        ctx.save(); ctx.translate(x,y); ctx.rotate(random()*7); ctx.fillStyle = tones[Math.floor(random()**1.5*6)];
+        ctx.beginPath(); ctx.moveTo(0,-s); ctx.lineTo(s*.35,-s*.3); ctx.lineTo(s,-s*.25); ctx.lineTo(s*.5,s*.3); ctx.lineTo(0,s*.9); ctx.lineTo(-s*.5,s*.3); ctx.lineTo(-s,-s*.25); ctx.lineTo(-s*.35,-s*.3); ctx.fill(); ctx.restore();
+      };
+      for (let i=0;i<46;i++) {
+        const root = 512+(random()-.5)*700;
+        let x = root, y = 0, a = Math.PI/2+(random()-.5)*.7;
+        const reach = 260+random()*760*(1-Math.abs(root-512)/520);
+        while (y<reach && y>=0) {
+          const nx = x+Math.cos(a)*11, ny = y+Math.sin(a)*11;
+          ctx.strokeStyle = '#3a3122'; ctx.lineWidth = 3.2-2*y/1024; ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(nx,ny); ctx.stroke();
+          const thick = 1-y/reach;
+          for (let n=0;n<3;n++) if (random()<.35+thick*.6) leaf(x+(random()-.5)*(30+66*thick),y+(random()-.5)*34,6+random()*10);
+          x = nx; y = ny; a += (random()-.5)*.6; a += (Math.PI/2-a)*.12;
+          if (x<30 || x>994) break;
+        }
+      }
+    }),.45);
+    // face centre u,v, yaw, width, height
+    for (const [u,v,yaw,w,h,off] of [
+      [291.5,350,Math.PI/2,4.2,5.2,.03],[281,392,Math.PI/2,5.4,5.6,.03],[266,340,Math.PI,5,4.8,.03],[289,461,Math.PI/2,5,5,.03],
+      [493,366,-Math.PI/2,6,5.4,.03],[522,393,0,6,5.2,.03],[549.5,372,Math.PI/2,5,4.6,.03],
+      [476,193,0,3.6,3,.18],[456,226,Math.PI/2,5.2,3.2,.18],[309,190,-Math.PI/2,5,3.2,.27],[309,76,-Math.PI/2,5,3.2,.27],[404,311,0,4.6,3.2,.27]]) ivy.place(p.x(u)+Math.sin(yaw)*off,h/2,p.z(v)+Math.cos(yaw)*off,yaw,w,h);
+    ivy.finish();
+  }
 
   // ---- perimeter: precast diamond panels round the yards, mesh along the street
   function perimeter() {
