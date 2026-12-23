@@ -1607,6 +1607,58 @@ function buildBreachworks(scene, colliders) {
     }
   });
 
+  // Bolt replacement strips to the wall below the vault sill. Only the
+  // printed wear layer reaches the top surface of the original casing.
+  trimCuts(true,(part,half,sill,top,i) => {
+    const rail = i===0 ? 0x916437 : 0x755132;
+    for (const side of [-1,1]) {
+      part(0,sill-.161,side*.104,half*2+.21,.11,.062,rail);
+      for (const s of [-1,1]) {
+        const u = s*(half+.058);
+        for (const [y,up] of [[sill-.051,1],[top+.056,-1]]) {
+          part(u,y+up*.086,side*.144,.104,.26,.023,0x463c32);
+          part(u-s*.116,y,side*.145,.302,.084,.026,0x554538);
+          for (const [a,b] of [[u,y],[u,y+up*.176],[u-s*.212,y]])
+            part(a,b,side*.163,.034,.034,.018,0xab9975);
+        }
+        part(s*half*.67,sill-.157,side*.138,.069,.075,.012,0x534739);
+        part(s*half*.67,sill-.157,side*.151,.032,.032,.016,0xa39272);
+      }
+    }
+  });
+  if (typeof document !== 'undefined') {
+    const caps = paintLayer(768,192,687,(ctx,random) => {
+      for (let i=0;i<2;i++) {
+        ctx.save();
+        ctx.translate(0,96*i);
+        ctx.fillStyle = i ? '#635039' : '#876241';
+        ctx.fillRect(0,0,768,96);
+        for (const y of [3,80]) {
+          ctx.fillStyle = '#ce9035';
+          ctx.fillRect(0,y,768,13);
+        }
+        for (let n=0;n<2900;n++) {
+          const x = (random()+random())*384;
+          ctx.fillStyle = ['#28241f91','#e4c48ba5','#694328b5'][n%3];
+          ctx.fillRect(x,random()*92,random()**3*41+1,random()*4);
+        }
+        for (const x of [13,183,583,755]) for (const y of [21,75]) {
+          ctx.fillStyle = '#312d28';
+          ctx.beginPath();
+          ctx.arc(x,y,6,0,Math.PI*2);
+          ctx.fill();
+          ctx.fillStyle = '#928876';
+          ctx.fillRect(x-3,y-2,6,3);
+        }
+        ctx.restore();
+      }
+    });
+    rangeFaces(caps,face => cuts.filter(cut=>cut.sill).forEach(({at,sill,width,alongX},i) => {
+      face(...at(-width/2,sill+.003,-.101),alongX ? [width,0,0] : [0,0,width],
+        alongX ? [0,0,.202] : [.202,0,0],0,i*.5+.004,1,.492);
+    }));
+  }
+
   // ---- central tower: switchback stair inside four posts up to a deck,
   // railed except on the south side above the landing circle.
   const tx = p.x(436), tz = p.z(243), tw = 1.75, td = 2.4;
