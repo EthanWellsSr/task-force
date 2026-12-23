@@ -615,6 +615,20 @@ label { display:block; font-size:10px; letter-spacing:2px; color:#b7c1c9; margin
 #grenadeCount, #tacCount, #smokeCount { font-size:11px; letter-spacing:1px; color:#edf5fa; margin-top:8px; }
 #tacCount, #smokeCount { margin-top:2px; }
 #grenadeCount.none, #tacCount.none, #smokeCount.none { color:#98a6b1; }
+/* #39: a cookable lethal burns its fuse in hand — one permanently reserved line
+   under the lethal counter holds live seconds and an amber drain bar while
+   player.cooking runs. The space never opens or collapses, so lighting it never
+   shifts the HUD. Reduced motion keeps the readout but drops the glow pulse. */
+#fuseWrap { display:flex; align-items:center; justify-content:flex-end; gap:7px; height:13px; margin-top:5px; visibility:hidden; }
+#fuseWrap.lit { visibility:visible; }
+#fuseSecs { font-size:11px; letter-spacing:1px; color:#ffbc50; font-weight:700; }
+#fuseTrack { width:46px; height:4px; background:#ffffff2e; }
+#fuseBar { height:100%; width:100%; background:#ffbc50; }
+#fuseWrap.lit.glow #fuseBar { animation:fuseGlow .9s ease-in-out infinite; }
+@keyframes fuseGlow {
+  0%, 100% { filter:brightness(1); box-shadow:none; }
+  50% { filter:brightness(1.7); box-shadow:0 0 6px rgba(255,188,80,.45); }
+}
 #stunFlash {
   position:absolute; inset:0; background:#fff; opacity:0;
   pointer-events:none; z-index:40;

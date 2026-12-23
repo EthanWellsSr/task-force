@@ -4,14 +4,6 @@ Scope rules I'm using: single-file or tight edits to existing modules, testable 
 opening index.html or running checks/*.cjs, no new toolchains or assets beyond what's
 in the repo. Easiest first:
 
-39. Grenade cook-fuse tell. Holding a cookable lethal starts player.cooking counting
-    down toward detonation in hand (js/main.js), but nothing on screen says how long
-    you have left — #grenadeCount just sits at its count while the fuse burns and a
-    late release blows up in your face. Show the live fuse (a small amber drain bar or
-    numeric countdown beside the lethal counter) only while player.cooking runs, drop
-    it on release or throw, and keep it quiet under reduced motion; verify in Playwright
-    by arming a frag cook and watching the tell appear, track the countdown, then clear
-    on release.
 40. Firing recoil punch. Weapons carry a per-weapon `recoil` stat but firing never
     kicks the camera — the only aim feedback is crosshair bloom, which fades the
     moment you stop shooting (spread recovery in js/main.js), so full-auto feels
@@ -72,6 +64,14 @@ in the repo. Easiest first:
     a small amber "BEST" chip; verify in Playwright that seeding higher lifetime
     stats suppresses the tag, a committing match above them earns exactly the right
     chips, and a follow-up match below the record stays clean.
+48. End-screen level-up callout. commitMatch recomputes the career level from
+    total XP — multi-level jumps included (js/profile.js) — but the recap never
+    mentions it, so an earned rank passes silently into the next queue. When a
+    committed match lifts the level above its pre-match value, show one amber
+    "LEVEL UP — LVL n → m" callout on the end screen beside the result; suppressed
+    under reduced motion (text stays, any pulse drops); verify in Playwright that
+    seeding XP just below a threshold and committing earns exactly the right callout,
+    a losing-XP or flat match shows none, and the rank name line stays consistent.
 
 Notes on my odds: items 3, 4, 7 are solid fits for me — mostly reading code,
 small targeted edits, verifiable in place. Items 2, 6, 8, 9 need more taste but are doable.

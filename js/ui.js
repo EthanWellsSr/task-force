@@ -1209,6 +1209,22 @@ const UI = {
         el.classList.remove('hidden');
       } else el.classList.add('hidden');
     }
+    // #39: holding a cookable lethal burns the fuse in hand — while it runs,
+    // the line under the counter shows live seconds and an amber drain bar so a
+    // late release doesn't eat you. Only kinds that actually burn count here;
+    // noCookOff gear holds a fixed fuse from release, so a countdown would lie.
+    const cookFuse = p.cookSlot === 'lethal' && p.cooking !== null &&
+      THROWABLES[p.cookKind] && !THROWABLES[p.cookKind].noCookOff;
+    const fw = this.$('fuseWrap');
+    if (cookFuse) {
+      const frac = Math.max(0, Math.min(1, p.cooking / THROWABLES[p.cookKind].fuse));
+      fw.classList.add('lit');
+      if (!this.settings.reducedMotion && !fw.classList.contains('glow')) fw.classList.add('glow');
+      this.$('fuseSecs').textContent = Math.max(0, p.cooking).toFixed(1);
+      this.$('fuseBar').style.width = (frac * 100).toFixed(1) + '%';
+    } else if (fw.classList.contains('lit')) {
+      fw.classList.remove('lit', 'glow');
+    }
     if (c.hp !== p.hp) {
       c.hp = p.hp;
       this.$('healthValue').textContent = Math.max(0, Math.ceil(p.hp));
