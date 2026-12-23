@@ -3861,7 +3861,7 @@ function buildDeadLease(scene, colliders) {
 
   // Collect flat prints sharing a texture into one mesh. Canvas row zero
   // is the top edge of each print. Yaw zero faces south, or up when flat.
-  function prints(map) {
+  function prints(map,alphaTest=0) {
     const xyz = [], uv = [], indices = [];
     function place(x,y,z,yaw,w,h,flat=false) {
       const c = Math.cos(yaw), s = Math.sin(yaw), base = xyz.length/3;
@@ -3878,10 +3878,51 @@ function buildDeadLease(scene, colliders) {
       g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
       g.setIndex(indices);
       g.computeVertexNormals();
-      scene.add(new THREE.Mesh(g,new THREE.MeshLambertMaterial({map})));
+      scene.add(new THREE.Mesh(g,new THREE.MeshLambertMaterial({map,alphaTest})));
     }
     return {place,finish};
   }
+  // A torn plaster edge, exposed aggregate and satellite impacts. Vary
+  // the bounding rectangle and the height along each approach.
+  const spall = prints(surface(512,104,(ctx,random) => {
+    function chip(x,y,r) {
+      const edges = Array.from({length:19},() => .45+random()*.65);
+      for (const [scale,color] of [[1,'#5e5648'],[.94,'#c4bba5'],[.76,'#605d54'],[.44,'#363531'],[.27,'#1b1a17']]) {
+        ctx.beginPath();
+        edges.forEach((radius,i) => {
+          const a = 2*Math.PI*i/edges.length;
+          ctx.lineTo(x+Math.cos(a)*radius*r*scale,y+Math.sin(a)*radius*r*scale);
+        });
+        ctx.fillStyle = color;
+        ctx.fill();
+      }
+    }
+    for (let i=0;i<27;i++) {
+      const x = 256+(random()-.5)*400, y = 256+(random()-.5)*226+(x-256)*.42;
+      chip(x,y,6+random()*23);
+      for (let j=0;j<12;j++) chip(x+random()*80-40,y+random()*80-40,random()*4);
+    }
+  }),.45);
+  const rubble = sequence(514);
+  k.trim(scene,add => {
+    for (const [u,v,angle,offset] of [[376,151,-1,.08],[376,173,1,.08],[376,231,1,.08],
+      [398,200,-1,0],[398,251,-1,0],[419,258,0,0],[456,214,1,0],[514.4,212,-1,.08],
+      [514.4,275,-1,.08],[549.5,218,-1,.08],[449,274.5,2,.08],[376,128,1,.08],
+      [341,207,2,.08],[362,207,0,.08],[396,311,0,.15],[502,311,0,.15],
+      [521,118,0,.08],[541,118,2,.08],[431,22,0,.15],[309,145,-1,.15]]) {
+      const yaw = angle*Math.PI/2, c = Math.cos(yaw), s = Math.sin(yaw);
+      const x = p.x(u)+s*(offset+.009), z = p.z(v)+c*(offset+.009);
+      spall.place(x,1.1+rubble()*.65,z,yaw,1.05+rubble()*1.35,.88+rubble());
+      const base = v===311 || (u===309 && angle<0) ? 0 : .024;
+      for (let j=0;j<23;j++) {
+        const a = rubble()*2.3-1.15, b = .06+rubble()**2*.8, size = .018+rubble()**2*.13;
+        add(x+c*a+s*b,base+size*.15,z-s*a+c*b,size,size*.34,size*(.4+rubble()),
+          [0x9e9989,0x575753,0xb7b19e,0x6f685c][j%4]);
+      }
+    }
+  });
+  spall.finish();
+
   const invoices = prints(surface(256,49,(ctx,random) => {
     ctx.fillStyle = '#aca693';
     ctx.fillRect(0,0,256,256);
