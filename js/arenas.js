@@ -1026,6 +1026,8 @@ function buildBreachworks(scene, colliders) {
       }
     }
   });
+  for (const s of [-1,1])
+    brace([tx+.408,1.17,tz+2.396],[tx+.61,1.17+s*.173,tz+2.396],.06,0xe8ad40);
   const framing = new THREE.InstancedMesh(new THREE.BoxGeometry(),k.mat(0xffffff),braces.length);
   braces.forEach(([matrix,tint],i) => {
     framing.setMatrixAt(i,matrix);
@@ -1108,6 +1110,66 @@ function buildBreachworks(scene, colliders) {
       flight(p.x(475.2),0,p.z(385.5),-1,1.9,5,4);
     });
   }
+
+  // Stencils face the approach, the turn and the upper deck. Height marks
+  // correspond to the actual switchback landings, not the canopy.
+  if (typeof document !== 'undefined') {
+    const labels = paintLayer(768,768,149,(ctx,random) => {
+      for (const [i,title,sub] of [[0,'TOWER 03','ASCENT   /   4.8 M'],
+        [1,'TURN  2.4 M','UPPER FLIGHT'],[2,'4.8 M','DROP ZONE']]) {
+        ctx.save();
+        ctx.translate(0,i*256);
+        ctx.fillStyle = i===2 ? '#9f421f' : '#343935';
+        ctx.fillRect(0,0,768,256);
+        ctx.strokeStyle = '#cbbd93';
+        ctx.lineWidth = 5;
+        ctx.strokeRect(13,13,742,230);
+        ctx.fillStyle = '#e1d2ab';
+        ctx.font = '900 110px Arial';
+        ctx.fillText(title,44,132,674);
+        ctx.fillStyle = '#efb64f';
+        ctx.font = 'bold 48px monospace';
+        ctx.fillText(sub,48,206);
+        for (const x of [29,739]) for (const y of [29,227]) {
+          ctx.fillStyle = '#211d19';
+          ctx.fillRect(x-9,y-9,18,18);
+          ctx.fillStyle = '#a18c74';
+          ctx.fillRect(x-5,y-5,10,10);
+        }
+        for (let n=0;n<3700;n++) {
+          ctx.fillStyle = n%3 ? '#27180779' : '#d8b67d51';
+          ctx.fillRect(random()*768,random()*256,1+random()**3*18,1+random()*4);
+        }
+        ctx.restore();
+      }
+    });
+    labels.flipY = true;
+    timberFaces(labels,face => {
+      face(tx+.22,1.47,tz+2.402,[1.26,0,0],[0,.42,0],0,.668,1,.33);
+      face(tx-1.45,2.405,tz-1.5,[1.05,0,0],[0,0,-.35],0,.335,1,.33);
+      face(tx-.28,4.805,tz+2.94,[-1.14,0,0],[0,0,.38],0,.002,1,.33);
+    });
+  }
+  k.trim(scene,add => {
+    const z = tz+2.39;
+    for (const s of [-1,1]) {
+      const x = tx+.85+s*.69;
+      add(x,1.2,z+.022,.112,2.4,.081,0x785538);
+      add(x,3.55,z-.018,.112,2.3,.081,0x875f3b);
+      for (const y of [.24,2.32,4.43]) {
+        const out = y>2.4 ? -.018 : .022;
+        add(x,y,z+out,.139,.315,.105,0x443a31);
+        for (const dy of [-.09,.09]) add(x,y+dy,z+out+.058,.042,.042,.023,0x998267);
+      }
+    }
+    for (const y of [.11,2.38]) add(tx+.85,y,z+.015,1.49,.155,.065,0x60432e);
+    // Chipped ladder-style height scale and a left arrow at the entry.
+    for (let i=1;i<=11;i++) {
+      const w = i%2 ? .11 : .2;
+      add(tx+1.46-w/2,i*.2,z+.007,w,.028,.014,0xe2c07c);
+    }
+    add(tx+.78,1.17,z+.007,.73,.066,.014,0xe8ad40);
+  });
 
   // Thin paint follows the slab. Transparent chips reveal the actual
   // concrete, including its expansion joints and accumulated dirt.
