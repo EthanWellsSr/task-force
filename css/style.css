@@ -572,6 +572,15 @@ label { display:block; font-size:10px; letter-spacing:2px; color:#b7c1c9; margin
 #ammoCount.low #ammoMag { color:#ffbc50; }
 .ammo-div { color:#98a6b1; margin:0 4px; font-size:22px; }
 #ammoReserve { font-size:20px; color:#aab7c2; }
+/* #31: a bottomed-out reserve gets marked amber, with one soft fade pulse at
+   the moment of hitting zero (class only under reduced motion) */
+#ammoReserve.dry { color:#ffbc50; text-shadow:0 0 6px rgba(255,188,80,.4); }
+#ammoReserve.dry.pulse { animation:reserveDry .7s ease-out 1; }
+@keyframes reserveDry {
+  0% { opacity:.3; }
+  45% { opacity:1; }
+  100% { opacity:1; }
+}
 #fireMode { font:bold 11px monospace; letter-spacing:2px; color:#ffaf72; }
 #zoomLevel { font-size:12px; letter-spacing:2px; color:#8fd0e0; font-weight:700; margin-top:2px; }
 #grenadeCount, #tacCount, #smokeCount { font-size:11px; letter-spacing:1px; color:#edf5fa; margin-top:8px; }

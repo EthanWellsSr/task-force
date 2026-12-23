@@ -1155,6 +1155,18 @@ const UI = {
     const c = this._hudCache;
     if (c.mag !== state.mag) { c.mag = state.mag; this.$('ammoMag').textContent = state.mag; }
     if (c.reserve !== state.reserve) { c.reserve = state.reserve; this.$('ammoReserve').textContent = state.reserve; }
+    // #31: an empty reserve reads as plainly as a full one in dim gray — mark it
+    // amber with one soft pulse at the moment of hitting zero. Bottomless mags
+    // and hand-loaded guns have no reserve economy to mark, and throwing weapons
+    // (tomahawk) reload by retrieval, not by counting rounds.
+    const dry = state.reserve <= 0 && !state.bottomless && !weapon.perShotReload && !weapon.throwWeapon;
+    if (c.dry !== dry) {
+      c.dry = dry;
+      const el = this.$('ammoReserve');
+      el.classList.toggle('dry', dry);
+      el.classList.remove('pulse');
+      if (dry && !this.settings.reducedMotion) { void el.offsetWidth; el.classList.add('pulse'); }
+    }
     if (c.weapon !== weapon.name) { c.weapon = weapon.name; this.$('weaponName').textContent = weapon.name; }
     const mode = fireModeLabel(weapon);
     if (c.mode !== mode) { c.mode = mode; this.$('fireMode').textContent = mode; }

@@ -4,12 +4,6 @@ Scope rules I'm using: single-file or tight edits to existing modules, testable 
 opening index.html or running checks/*.cjs, no new toolchains or assets beyond what's
 in the repo. Easiest first:
 
-31. Zero-reserve ammo tell. When the active weapon's reserve bottoms out, #ammoReserve
-    keeps showing "/ 0" in its usual dim gray — mark it (amber class + one soft cue at
-    the moment of hitting zero) so "no bullets left" reads at a glance; suppressed for
-    bottomless and per-shot-load guns, cleared by scavenger resupply or any reload that
-    refills; verify in Playwright against #ammoReserve that the tell appears on zero,
-    never fires while reserve remains, and clears when ammo comes back.
 32. Bottomless flag consistency. matchflow's state builder sets bottomless on Daring
     David's loadout but weaponStateForKey (js/main.js) — the helper Gun Game tiers and
     test fixtures re-arm through — drops it, so a mid-match re-arm can lose the
@@ -63,6 +57,14 @@ in the repo. Easiest first:
     it on release or throw, and keep it quiet under reduced motion; verify in Playwright
     by arming a frag cook and watching the tell appear, track the countdown, then clear
     on release.
+40. Firing recoil punch. Weapons carry a per-weapon `recoil` stat but firing never
+    kicks the camera — the only aim feedback is crosshair bloom, which fades the
+    moment you stop shooting (spread recovery in js/main.js), so full-auto feels
+    weightless on screen. Add a small rotational punch to the camera at each shot,
+    scaled by the weapon's recoil stat and decaying over ~120 ms, kept distinct from
+    the explosion-shake system and dropped under reduced motion; verify in Playwright
+    that firing deviates pitch off the view baseline, settles exactly back to it,
+    kicks harder on a heavy weapon than a pistol, and stays silent under RM.
 
 Notes on my odds: items 3, 4, 7 are solid fits for me — mostly reading code,
 small targeted edits, verifiable in place. Items 2, 6, 8, 9 need more taste but are doable.
