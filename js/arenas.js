@@ -809,12 +809,68 @@ function buildBreachworks(scene, colliders) {
         add(tx + sx * (.2 + .32 * i), 4.64, tz + td + 1.15, .15, .23, .025, 0xe2ad43);
     }
   });
-  const disc = (x, y, z, r, color) => {
-    const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, .02, 36), k.mat(color));
-    m.position.set(x, y, z); m.receiveShadow = true; scene.add(m);
-  };
-  disc(p.x(437), .012, p.z(275), 1.25, 0xb02820);
-  disc(p.x(437), .024, p.z(275), .42, 0xd8d4c8);
+  // Thin paint follows the slab. Transparent chips reveal the actual
+  // concrete, including its expansion joints and accumulated dirt.
+  if (typeof document !== 'undefined') {
+    const map = paintLayer(512,512,682,(ctx,random) => {
+      for (const [radius,colour] of [[181,'#af3829'],[61,'#ded4b8']]) {
+        ctx.fillStyle = colour;
+        ctx.beginPath();
+        ctx.arc(256,192,radius,0,Math.PI*2);
+        ctx.fill();
+      }
+      ctx.strokeStyle = '#e2cfad';
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.arc(256,192,163,0,Math.PI*2);
+      ctx.stroke();
+      ctx.fillStyle = '#282928';
+      ctx.fillRect(0,401,512,98);
+      ctx.fillStyle = '#d5a343';
+      for (let x = -128; x < 512; x += 128) {
+        ctx.beginPath();
+        ctx.moveTo(x,401);
+        ctx.lineTo(x+64,401);
+        ctx.lineTo(x+138,499);
+        ctx.lineTo(x+74,499);
+        ctx.fill();
+      }
+      ctx.globalCompositeOperation = 'destination-out';
+      for (let i = 0; i < 1850; i++) {
+        const x = random()*512, y = random()*512;
+        for (let n = 0; n < 6; n++)
+          ctx.fillRect(x+random()*9,y+random()*6,1+random()*3,1+random()*2);
+      }
+      for (let i = 0; i < 220; i++) {
+        const x = random()*512, y = random()*512;
+        ctx.fillRect(x,y,random()*28,1+random()*2);
+      }
+    });
+    map.wrapS = THREE.RepeatWrapping;
+    const paint = new THREE.MeshLambertMaterial({
+      map, alphaTest:.5, polygonOffset:true, polygonOffsetFactor:-2, polygonOffsetUnits:-2,
+    });
+    function mark(u,v,length,depth,across,top,bottom,turn = 0) {
+      const geometry = new THREE.PlaneGeometry(length,depth);
+      const uv = geometry.attributes.uv;
+      for (let i = 0; i < uv.count; i++)
+        uv.setXY(i,uv.getX(i)*across,(uv.getY(i) ? top : bottom)/512);
+      const mesh = new THREE.Mesh(geometry,paint);
+      mesh.rotation.x = -Math.PI/2;
+      mesh.rotation.z = turn;
+      mesh.position.set(p.x(u),0,p.z(v));
+      mesh.receiveShadow = true;
+      scene.add(mesh);
+    }
+    mark(437,275,2.5*512/362,2.5*384/362,1,0,384);
+    function stripe(u1,v1,u2,v2) {
+      const length = Math.hypot(u2-u1,v2-v1)*p.scale;
+      mark((u1+u2)/2,(v1+v2)/2,length,.5,length/3.8,403,497,u1===u2 ? -Math.PI/2 : 0);
+    }
+    stripe(391,93,488,93);
+    stripe(403,388,520,388);
+    stripe(403,391,403,432);
+  }
 
   // ---- containers, wrecks and stacked cover
   k.cargo(p.x(357.5), 1.3, p.z(222), 6.4, 2.6, 2.45, 0x3d6b64);
@@ -977,16 +1033,6 @@ function buildBreachworks(scene, colliders) {
         add(x + s * .99, .59, z - .16, .14, .36, .025, 0xc6a244);
       }
     });
-    const stripe = (u1, v1, u2, v2) => {
-      const along = Math.abs(u2 - u1) > Math.abs(v2 - v1);
-      const n = Math.round((along ? u2 - u1 : v2 - v1) / 3);
-      for (let i = 0; i < n; i++) {
-        const t = (i + .5) / n;
-        add(p.x(u1 + (u2 - u1) * t), .013, p.z(v1 + (v2 - v1) * t),
-          along ? .48 : .5, .014, along ? .5 : .48, i % 2 ? 0x292b2c : 0xd8a53a);
-      }
-    };
-    stripe(391, 93, 488, 93); stripe(403, 388, 520, 388); stripe(403, 391, 403, 432);
     // Weapon poster: receiver, barrel, stock, magazine and grip.
     const x = p.x(543.3), z = p.z(262);
     add(x, 1.75, z, .04, 1.3, 2.5, 0xe8e2cc);
