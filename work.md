@@ -4,14 +4,6 @@ Scope rules I'm using: single-file or tight edits to existing modules, testable 
 opening index.html or running checks/*.cjs, no new toolchains or assets beyond what's
 in the repo. Easiest first:
 
-45. Own spawn-protection tell. The player's own 3 s spawn invulnerability window
-    (player.spawnProtectT counts down at the top of updatePlayer in js/main.js) is
-    invisible — a freshly deployed player can't tell how much longer they're safe,
-    so taking a hit anyway feels like a bug. While that window runs, show a small
-    amber countdown tag near the health block or crosshair that clears the instant
-    it lapses or the player dies; suppressed under reduced motion; verify in
-    Playwright that deploying raises the cue and ticks it down to zero, an expired
-    window never shows it again mid-match, and a fresh respawn re-arms it.
 46. Tomahawk retrieval tell. A thrown axe empties the hand — #ammoMag just sits
     at 0 with no word for where it went, and the only feedback until you walk it
     back is a dry click on the trigger (js/main.js #16c). While the throw is in
@@ -78,6 +70,16 @@ in the repo. Easiest first:
     reduced motion needs no path; verify in Playwright that a forced miss with
     zero scatter fires exactly one whiz per shot, a far-away miss stays silent,
     and a landed hit plays no whiz at all.
+54. UAV uptime chip. A friendly UAV paints red enemy diamonds on the minimap for
+    20 s (G.uavUntil, set in js/streaks.js), but nothing on screen says how much
+    of that window is left — a comms jam gets its own COMMS JAMMED tag (#jamTag)
+    while the one streak whose whole job is handing you targeting info just
+    silently stops. While G.time < G.uavUntil and your comms aren't jammed, show
+    a small amber "UAV nS" countdown near the minimap block; it hides the instant
+    the window lapses or a jam swallows the map, and the text-only cue needs no
+    reduced-motion path; verify in Playwright that deploying a friendly UAV raises
+    the chip and ticks it down to zero, an enemy-jammed player never shows it while
+    the jam runs, and a second deploy re-arms the count.
 
 Notes on my odds: items 3, 4, 7 are solid fits for me — mostly reading code,
 small targeted edits, verifiable in place. Items 2, 6, 8, 9 need more taste but are doable.
