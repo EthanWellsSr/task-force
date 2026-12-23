@@ -1301,17 +1301,63 @@ function buildBreachworks(scene, colliders) {
     k.box(x,.29,z,1.48,.45,3.91,0x131313,ns);
     k.trim(body, add => {
       add(0,.79,-2.106,.89,.26,.043,rubber);
-      for (let i=0;i<5;i++) add(0,.685+.047*i,-2.136,.84,.017,.025,iron);
+      // The grille has lost different slats on each wreck.
+      for (let i=0;i<5;i++) {
+        const gap = i===2 ? .19 : i===2+variant ? .1 : .009;
+        for (const side of [-1,1])
+          add(side*(.21+gap/2),.685+.047*i,-2.136,.42-gap,.016,.025,iron);
+      }
+      for (const u of [-.32,-.18,.18,.32]) add(u,.78,-2.13,.017,.244,.022,0x392e23);
       add(0,.74,2.11,.54,.17,.03,0x2a2722);
       for (const s of [-1,1]) {
         add(0,.445,s*2.093,1.64,.155,.145,rubber);
-        add(0,.489,s*2.16,1.45,.028,.028,iron);
+        if (s<0) add(variant*.307,.489,-2.16,.91,.028,.028,iron);
+        else add(-variant*.14,.477,2.16,1.08,.028,.028,iron);
+        for (const u of [-.202,.202]) {
+          add(u,.798,s*2.13,.023,.023,.022,0xa2957c);
+          add(u,.686,s*2.13,.022,.022,.022,iron);
+        }
         add(s*.605,.768,-2.109,.292,.189,.054,0x181715);
-        add(s*.622,.793,2.107,.268,.132,.047,s===variant ? 0x5d2014 : 0x241e19);
+        add(s*.622,.793,2.107,.268,.141,.047,0x241e19);
+        for (let i=0;i<6;i++) {
+          const u = s*(.52+i*.041);
+          if (s===variant || i%3===0)
+            add(u,.779,2.138,.037,.077,.023,i<4 ? 0x761e10 : 0x8f4b1a);
+          if (i!==2 && i!==3) add(u,.836,2.139,.038,.024,.022,0x58483b);
+        }
+        // Fragments of the lamp surround and bare plate screws.
+        add(s*.737,.771,-2.145,.025,.167,.029,0x655341);
+        add(s*.472,.843,-2.146,.022,.038,.012,iron);
+        add(s*.219,.74,2.13,.019,.017,.024,0x92866f);
         for (const v of [.008,.798]) add(s*.904,.925,v,.034,.04,.161,iron);
         add(s*.868,.335,0,.042,.084,1.69,rubber);
       }
     });
+    // One empty socket and one dulled reflector. Concentric rings use a
+    // common mesh so the headlamp detail costs a single draw per wreck.
+    const bulbs = new THREE.InstancedMesh(new THREE.CylinderGeometry(1,1,1,16),k.mat(0xffffff),8);
+    const lampPose = new THREE.Object3D();
+    lampPose.rotation.x = Math.PI/2;
+    for (const s of [-1,1]) {
+      const reflector = s===variant;
+      const rings = [0x534738,0x171715,reflector ? 0x96836a : 0x312923,reflector ? 0x514335 : 0x151410];
+      rings.forEach((tint,i) => {
+        const r = [.088,.076,.063,.031][i], index = (s+1)*2+i;
+        lampPose.scale.set(r,.012,r);
+        lampPose.position.set(.59*s,.77,-2.139-i*.009);
+        lampPose.updateMatrix();
+        bulbs.setMatrixAt(index,lampPose.matrix);
+        bulbs.setColorAt(index,new THREE.Color(tint));
+      });
+      if (s>0) continue;
+      const strip = new THREE.Mesh(new THREE.BoxGeometry(.52,.031,.035),k.mat(iron));
+      strip.position.set(s*variant*.493,.427,s*2.176);
+      strip.rotation.z = -.24*s*variant;
+      strip.receiveShadow = true;
+      body.add(strip);
+    }
+    bulbs.receiveShadow = true;
+    body.add(bulbs);
     const wheels = new THREE.InstancedMesh(new THREE.CylinderGeometry(1,1,1,24),k.mat(0xffffff),4*15);
     const pose = new THREE.Object3D();
     pose.rotation.z = Math.PI/2;
