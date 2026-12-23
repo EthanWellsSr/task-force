@@ -1929,16 +1929,90 @@ function buildBreachworks(scene, colliders) {
     scene.add(grains);
   }
 
-  k.crate(p.x(367), p.z(301), 1.2, CRATE); k.crate(p.x(375), p.z(304), 1, CRATE);
-  k.crate(p.x(389), p.z(236), 1, CRATE); k.crate(p.x(492), p.z(236), 1, CRATE);
-  k.crate(p.x(447), p.z(192), 1.2, CRATE); k.crate(p.x(456), p.z(191), 1, CRATE);
+  // Eight crate faces and one unmarked lid share the same texture, so
+  // the normal scenery batcher can still combine the boxes by cell.
+  const boards = typeof document === 'undefined' ? surfaceGrain :
+    paintLayer(1152,1152,217,(ctx,random) => {
+      for (let i=0;i<9;i++) {
+        ctx.save();
+        ctx.translate(i%3*384,Math.floor(i/3)*384);
+        ctx.beginPath();
+        ctx.rect(0,0,384,384);
+        ctx.clip();
+        for (let j=0;j<6;j++) {
+          ctx.fillStyle = ['#947347','#886640','#9f8256','#77613f'][Math.floor(random()*4)];
+          ctx.fillRect(0,j*64,384,64);
+          for (let n=0;n<550;n++) {
+            ctx.fillStyle = n%3 ? '#3a210e38' : '#f1d59d59';
+            ctx.fillRect(random()*384,j*64+random()*64,2+random()**3*105,1);
+          }
+          ctx.fillStyle = '#2e2116';
+          ctx.fillRect(0,j*64,384,3);
+          ctx.fillStyle = '#cfab71';
+          ctx.fillRect(0,j*64+3,384,1);
+        }
+        if (i!==8) {
+          ctx.fillStyle = i%2 ? '#25271d' : '#e1d7b5';
+          ctx.textAlign = 'center';
+          ctx.font = '900 52px monospace';
+          ctx.fillText(['BW-04','TF 17','B-06','BW-12'][i%4],192,178,158);
+          ctx.font = 'bold 20px monospace';
+          ctx.fillText(['FIELD KIT','RANGE STORES','TRAINING','RETURN'][i%4],192,219,165);
+          ctx.fillRect(111,233,162,4);
+          ctx.font = 'bold 15px monospace';
+          ctx.fillText('LOT  '+(1263+i*181),192,258);
+        }
+        for (let n=0;n<2250;n++) {
+          ctx.fillStyle = n%2 ? '#301e0e6a' : '#dbc09695';
+          ctx.fillRect(random()*384,random()*384,1+random()**4*19,1+random()*2);
+        }
+        for (let n=0;n<3+i%6;n++) {
+          const u = 32+random()*320, v = 38+random()*310;
+          for (let j=0;j<18;j++) {
+            ctx.fillStyle = j%2 ? '#f2c582' : '#513219';
+            ctx.fillRect(u+(random()-.5)*26,v+(random()-.5)*16,random()*24-12,1+random()*2);
+          }
+          ctx.fillStyle = '#27180e';
+          ctx.beginPath();
+          ctx.ellipse(u,v,4+random()*5,3+random()*3,0,0,Math.PI*2);
+          ctx.fill();
+        }
+        const dirt = ctx.createLinearGradient(0,258,0,384);
+        dirt.addColorStop(0,'#2a1c0e00');
+        dirt.addColorStop(1,i===8 ? '#2a1c0e20' : '#2a1c0ee0');
+        ctx.fillStyle = dirt;
+        ctx.fillRect(0,258,384,126);
+        ctx.restore();
+      }
+    });
+  const crateSkin = new THREE.MeshLambertMaterial({map:boards});
+  let crateIndex = 0;
+  function rangeCrate(x,z,size,tint) {
+    const start = scene.children.length;
+    k.crate(x,z,size,tint);
+    const box = scene.children[start];
+    const {normal,position,uv} = box.geometry.attributes;
+    box.material = crateSkin;
+    const serial = crateIndex++ % 8;
+    for (let i=0;i<uv.count;i++) {
+      const nx = normal.getX(i), ny = normal.getY(i), nz = normal.getZ(i);
+      const u = nx ? -nx*position.getZ(i) : (nz||1)*position.getX(i);
+      const v = ny ? position.getZ(i) : -position.getY(i);
+      const tile = ny ? 8 : serial;
+      uv.setXY(i,(tile%3+.5+.985*u/size)/3,(Math.floor(tile/3)+.5+.985*v/size)/3);
+    }
+  }
+
+  rangeCrate(p.x(367), p.z(301), 1.2, CRATE); rangeCrate(p.x(375), p.z(304), 1, CRATE);
+  rangeCrate(p.x(389), p.z(236), 1, CRATE); rangeCrate(p.x(492), p.z(236), 1, CRATE);
+  rangeCrate(p.x(447), p.z(192), 1.2, CRATE); rangeCrate(p.x(456), p.z(191), 1, CRATE);
   rangeBags(p.x(468), .55, p.z(321), 5.6, 1.1, .9, SANDBAG);
   rangeBags(p.x(486), .55, p.z(300), 2.6, 1.1, .9, SANDBAG);
   p.block(499, 336, 513, 364, .5, WOOD); p.block(484, 336, 499, 346, .5, WOOD);
   k.barrel(p.x(535), p.z(300)); k.barrel(p.x(530), p.z(305));
   k.barrel(p.x(345), p.z(330)); k.barrel(p.x(505), p.z(165));
-  k.crate(p.x(372), p.z(120), 1.2, CRATE); k.crate(p.x(345), p.z(118), 1, CRATE);
-  k.crate(p.x(372), p.z(370), 1.2, CRATE); k.crate(p.x(350), p.z(362), 1, CRATE);
+  rangeCrate(p.x(372), p.z(120), 1.2, CRATE); rangeCrate(p.x(345), p.z(118), 1, CRATE);
+  rangeCrate(p.x(372), p.z(370), 1.2, CRATE); rangeCrate(p.x(350), p.z(362), 1, CRATE);
   for (const u of [512, 536]) k.box(p.x(u), .42, p.z(212), 1.5, .84, .8, WOOD);
   k.box(p.x(520), .42, p.z(262), 2, .84, .9, WOOD);
 
