@@ -5442,7 +5442,7 @@ function buildDeadLease(scene, colliders) {
   }
   // Along the street, behind the walls, and one bare trunk in the courtyard.
   for (const [u,v,h] of [[236,138,9],[229,186,11],[238,236,8.5],[231,292,10.5],[236,338,9],[229,398,11],[330,470,9],[388,476,10.5],[452,469,8.5],
-    [517,408,9.5],[545,428,11],[583,372,9],[665,166,10.5],[667,222,9],[664,272,11],[666,322,9.5],[665,372,10],[292,104,9.5],[262,86,11],[588,132,10],[604,100,11]])
+    [517,408,9.5],[545,428,11],[583,372,9],[665,166,10.5],[667,222,9],[664,272,11],[666,322,9.5],[665,372,10],[292,104,9.5],[262,86,11],[322,16,10],[352,20,8.5],[283,34,9],[588,132,10],[604,100,11]])
     birch(p.x(u),p.z(v),h,3);
   birch(p.x(476),p.z(229),6.4,0,.03);
   k.blocker(p.x(476),1.5,p.z(229),.34,3,.34);
@@ -5728,13 +5728,17 @@ function buildDeadLease(scene, colliders) {
     if (panel !== surfaceGrain) panel.flipY = true;
     const cast = prints(panel), concrete = 0x8f8d80;
     k.trim(scene,add => {
-      for (const [u1,v1,u2,v2,side] of yards) {
+      // The works' back lots are out of bounds but show from the north windows.
+      const back = [[246,28,376,28,1],[246,28,246,124.5,1],[614,22,614,149,-1]];
+      for (const [u1,v1,u2,v2,side] of [...yards,...back]) {
         const alongX = v1===v2, from = alongX ? p.x(Math.min(u1,u2)) : p.z(Math.min(v1,v2)), to = alongX ? p.x(Math.max(u1,u2)) : p.z(Math.max(v1,v2));
         const face = alongX ? p.z(v1) : p.x(u1), n = Math.max(1,Math.round((to-from)/3)), w = (to-from)/n;
         const put = (at,y,off,a,h,t,c) => alongX ? add(at,y,face+off,a,h,t,c) : add(face+off,y,at,t,h,a,c);
         for (let i=0;i<=n;i++) {
           const at = from+i*w;
-          put(at,1.36,0,.2,2.72,.42,concrete); put(at,.17,0,.62,.34,.62,0x7c7a6e);
+          // No post where a run dies into a building.
+          const house = alongX && [309,376,579,549].some(u => Math.abs(at-p.x(u))<.05);
+          if (!house) { put(at,1.36,0,.2,2.72,.42,concrete); put(at,.17,0,.62,.34,.62,0x7c7a6e); }
           put(at,2.95,side*-.1,.05,.6,.05,0x3b3c36);
           if (i===n) break;
           for (const s of [-1,1]) {
@@ -5821,7 +5825,7 @@ function buildDeadLease(scene, colliders) {
   sow(p.x(246),p.z(126),p.x(307.5),p.z(330),.01,3600);
   sow(p.x(303),p.z(258),p.x(349),p.z(312),.01,1100);
   sow(p.x(282),p.z(318),p.x(494),p.z(456),.01,6400);
-  const lot = (x,z) => { const e = Math.min(Math.abs(x-p.x(550)),Math.abs(x-p.x(613)),Math.abs(z-p.z(353)),Math.abs(z-p.z(150)));
+  const lot = (x,z) => { if (x<p.x(581) && z<p.z(179)) return 1; const e = Math.min(Math.abs(x-p.x(550)),Math.abs(x-p.x(613)),Math.abs(z-p.z(353)),Math.abs(z-p.z(150)));
     return Math.min(1,e*.55+(patchy(x*.6,z*.6)>.6 ? .3 : .8)); };
   sow(p.x(549.5),p.z(150),p.x(613.5),p.z(353),0,2600,lot);
   sow(p.x(456),p.z(193),p.x(491.5),p.z(258),.03,420,yard);
