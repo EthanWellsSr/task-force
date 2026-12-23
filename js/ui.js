@@ -1214,6 +1214,15 @@ const UI = {
       // already click on the trigger pull itself.
       if (droppingUnder && !weapon.throwWeapon && !weapon.perShotReload) AudioSys.dry();
     }
+    // #46: while a thrown axe is out of hand — mag 0 on a throw weapon means
+    // exactly that, in flight or waiting to be walked back over — the ammo
+    // block carries an amber THROWN chip instead of looking like a plain 0.
+    // The retrieval refill sets mag back to 1 and this hides on that frame.
+    const thrown = !!weapon.throwWeapon && state.mag === 0;
+    if (c.thrown !== thrown) {
+      c.thrown = thrown;
+      this.$('thrownTag').classList.toggle('hidden', !thrown);
+    }
     // #16a: two equipment counters — lethal + tactical. An unequipped
     // (null) slot hides entirely; the kind is part of the cache key so a
     // class change relabels it (frag→none, stun→smoke, etc.)

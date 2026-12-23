@@ -4,14 +4,6 @@ Scope rules I'm using: single-file or tight edits to existing modules, testable 
 opening index.html or running checks/*.cjs, no new toolchains or assets beyond what's
 in the repo. Easiest first:
 
-46. Tomahawk retrieval tell. A thrown axe empties the hand — #ammoMag just sits
-    at 0 with no word for where it went, and the only feedback until you walk it
-    back is a dry click on the trigger (js/main.js #16c). While the throw is in
-    flight or the axe waits to be retrieved, mark the ammo block with a small
-    amber "THROWN" state (a pickup-direction arrow if one is cheap to add), clear
-    it the instant the axe is back in hand, and keep it quiet under reduced motion;
-    verify in Playwright that throwing raises the cue, retrieval clears it, a
-    second throw re-arms it, and the dry-click behavior never changes.
 47. End-screen personal-best tag. The match recap grid renders nine plain cells —
     an all-time kill or headshot high looks identical to a routine game, so the
     career beat passes unannounced (ui.js endStats cells, profile.js holds lifetime
@@ -80,6 +72,19 @@ in the repo. Easiest first:
     reduced-motion path; verify in Playwright that deploying a friendly UAV raises
     the chip and ticks it down to zero, an enemy-jammed player never shows it while
     the jam runs, and a second deploy re-arms the count.
+55. Incoming-strike tell on enemy napalm/airstrike. Enemy napalm and precision
+    airstrikes rain canisters anywhere on the map (js/streaks.js _napalmDrops):
+    the only warning is a distance-panned audio whistle per drop and world-space
+    tracer streaks — a player who never looks up or whose ear catches nothing
+    walks into the burn with no notice, while frag grenades get #fragDanger and
+    care packages get #carePkgLoc. When an enemy-owned strike's nearest in-flight
+    drop closes within ~15 m of the player, raise a small red directional "STRIKE
+    INBOUND nS" tag (nearest-drop bearing + seconds to impact, mirroring the
+    fragDanger arrow pattern), hide it once every drop has landed or exploded
+    away from the player, and keep the text cue animation-free so reduced motion
+    needs no path; verify in Playwright that an enemy napalm raise shows the tag
+    with a plausible bearing and countdown, a friendly strike never shows it, a
+    fully-landed strike clears it, and the whiz audio is untouched.
 
 Notes on my odds: items 3, 4, 7 are solid fits for me — mostly reading code,
 small targeted edits, verifiable in place. Items 2, 6, 8, 9 need more taste but are doable.

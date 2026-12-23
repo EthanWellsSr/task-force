@@ -625,6 +625,18 @@ label { display:block; font-size:10px; letter-spacing:2px; color:#b7c1c9; margin
   0% { filter:brightness(1.6); }
   100% { filter:brightness(1); }
 }
+/* #46: an empty throw-hand marks itself THROWN while the axe is out — in
+   flight or resting as a walk-over pickup — because the mag readout alone
+   looks like an ordinary 0. Pinned beside the block (absolute, so showing it
+   never shifts the HUD), static amber text with no animation at all: reduced
+   motion has nothing to suppress. Retrieval refills the slot and the very
+   next HUD frame hides it. */
+#thrownTag {
+  position:absolute; left:10px; top:50%; transform:translateY(-50%);
+  padding:3px 7px; border:1px solid rgba(255,188,80,.5); background:rgba(28,18,4,.65);
+  color:#ffbc50; font-size:10px; font-weight:800; letter-spacing:2px;
+  text-shadow:0 0 6px rgba(255,188,80,.4);
+}
 #fireMode { font:bold 11px monospace; letter-spacing:2px; color:#ffaf72; }
 #zoomLevel { font-size:12px; letter-spacing:2px; color:#8fd0e0; font-weight:700; margin-top:2px; }
 #grenadeCount, #tacCount, #smokeCount { font-size:11px; letter-spacing:1px; color:#edf5fa; margin-top:8px; }
