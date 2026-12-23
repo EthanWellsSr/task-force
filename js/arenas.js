@@ -588,6 +588,9 @@ function buildBreachworks(scene, colliders) {
       return seed/4294967296;
     };
   }
+  const damagedEdges = [[521,188,false],[515,236,false],[522,284,false],
+    [499,225,true],[499,207,true],[499,262,true],[424,110,false],[475,386,false],
+    [437,146,false],[460,350,false],[436,182,false],[418,318,false],[390,184,false]];
   const spalls = [];
   const chipRandom = scatterSeed(677);
   for (const [x,z] of p.points([[425,429],[456,431],[478,427],[505,431],
@@ -728,6 +731,16 @@ function buildBreachworks(scene, colliders) {
         for (let j=0;j<120;j++) {
           const offset = (random()-.5)*1.93;
           stain(x+offset,z+random()*2.4-.95,.04+random()*.29,'#2c251d33');
+        }
+      }
+      for (const [u,v,alongZ] of damagedEdges) for (const side of [-1,1]) {
+        const x = p.x(u)+(alongZ ? 0 : side*1.18);
+        const z = p.z(v)+(alongZ ? side*1.18 : 0);
+        stain(x,z,.73,'#99673283');
+        for (let n=0;n<115;n++) {
+          const angle = random()*Math.PI*2, radius = random()*.6;
+          ctx.fillStyle = n%2 ? '#cea36183' : '#4c311954';
+          ctx.fillRect(x+Math.cos(angle)*radius,z+Math.sin(angle)*radius,.034,.026);
         }
       }
       for (const [x,z,r] of spalls) stain(x,z,r*3.4,'#30261fa0');
@@ -2773,7 +2786,7 @@ function buildBreachworks(scene, colliders) {
   scene.add(brass);
 
   // Shallow irregular wedges catch the skylight at different angles.
-  // One static batch holds glass and paint flakes.
+  // One static batch holds glass, paint flakes and splinters.
   const shardRandom = scatterSeed(791);
   const fragments = [];
   function shard(x,z,length,width,thickness,tint) {
@@ -2797,6 +2810,21 @@ function buildBreachworks(scene, colliders) {
       }
     }
   }
+  // Splinters collect along the toe boards and on either side of the
+  // doorway jambs. Leave the centre of each entrance mostly swept clear.
+  for (const [u,v,alongZ] of damagedEdges) {
+    for (const side of [-1,1]) {
+      for (let n=0;n<32;n++) {
+        const along = side*(.83+(shardRandom()-.26)*.97);
+        const off = (.11+shardRandom()**2*.71)*(n%3 ? -1 : 1);
+        const length = .024+shardRandom()**3*.18;
+        shard(p.x(u)+(alongZ ? off : along),p.z(v)+(alongZ ? along : off),
+          length,.008+shardRandom()*.032,.004+shardRandom()*.013,
+          [0xa17a46,0x725337,0xc49b64,0x58422e,0x906638][n%5]);
+      }
+    }
+  }
+
   const shardGeo = new THREE.BufferGeometry();
   shardGeo.setAttribute('position',new THREE.Float32BufferAttribute([
     -.54,0,-.29, .23,0,-.5, .52,0,.13, -.36,0,.46, -.19,1,.02,
