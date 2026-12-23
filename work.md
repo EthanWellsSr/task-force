@@ -2,10 +2,13 @@
 
 New focus for the loop: make the guns read as real hardware instead of
 hand-drawn blocks. Every weapon needs a look over — bodies, sights, furniture,
-barrels, magazines, and camos. Scope rules I'm using: single-file or tight
-edits to existing modules (mostly js/viewmodel.js), testable by opening
-index.html or running checks/*.cjs, no new toolchains or assets beyond what's
-in the repo. Easiest first:
+barrels, magazines, and camos. The ten items below are starting candidates,
+not an exhaustive list: keep scanning the viewmodel, weapons, bots, and killcam
+code for whatever else reads as fake, add what you find to the bottom of the
+list, and prune anything that turns out not to matter once a look is done.
+Scope rules I'm using: single-file or tight edits to existing modules (mostly
+js/viewmodel.js), testable by opening index.html or running checks/*.cjs, no
+new toolchains or assets beyond what's in the repo. Easiest first:
 
 (Old candidates 58–66 were HUD/gameplay tells; this pass replaces them with a
 full gun-realism sweep, renumbered to continue the sequence.)
