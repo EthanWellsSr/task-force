@@ -748,6 +748,7 @@ function buildBreachworks(scene, colliders) {
     const mesh = new THREE.Mesh(geometry,material);
     mesh.receiveShadow = true;
     scene.add(mesh);
+    return material;
   }
 
   function deckBoards(ctx,random) {
@@ -1052,6 +1053,50 @@ function buildBreachworks(scene, colliders) {
       deck(tx-tw,4.8,tz-td,1.8,td*2);
       deck(tx-tw,4.8,tz+td,tw*2,1.1);
     });
+  }
+
+  // Boot traffic fans out from the stairhead and gathers at the firing
+  // rest. Match the L-shaped floor so no prints float above the stairwell.
+  if (typeof document !== 'undefined') {
+    const traffic = paintLayer(768,512,774,(ctx,random) => {
+      for (let i=0;i<2;i++) {
+        ctx.save();
+        ctx.translate(0,i*256);
+        ctx.beginPath();
+        ctx.rect(0,0,768,256);
+        ctx.clip();
+        ctx.scale(768/7.2,512/5.76);
+        for (let n=0;n<190;n++) {
+          const t = random(), turn = t*Math.PI/2;
+          const x = 1.16+2.57*(1-Math.cos(turn))+(random()-.5)*1.29;
+          const z = 1.87*Math.sin(turn)+(random()-.5)*.72;
+          ctx.save();
+          ctx.translate(x,z);
+          ctx.rotate(-turn+(random()-.5)*1.1);
+          const rub = ctx.createRadialGradient(0,0,0,0,0,.46);
+          rub.addColorStop(0,'#281b1008');
+          rub.addColorStop(1,'#261c1100');
+          ctx.fillStyle = rub;
+          ctx.fillRect(-.46,-.46,.92,.92);
+          ctx.fillStyle = n%4 ? '#20181158' : '#dbc49d61';
+          for (let j=0;j<8;j++) {
+            if (random()<.23 || j===2) continue;
+            const half = j<2 ? .037 : .049;
+            ctx.fillRect(-half,j*.036-.12,half*2,.018);
+          }
+          ctx.restore();
+        }
+        ctx.restore();
+      }
+    });
+    const marks = timberFaces(traffic,face => {
+      for (const s of [1,-1]) {
+        const x = p.x(s>0 ? 416 : 483), z = p.z(s>0 ? 110 : 386);
+        face(x,2.004,z+s*2.88,[s*7.2,0,0],[0,0,s*2.88],0,s>0 ? 0 : .5,1,.5);
+      }
+    });
+    marks.transparent = true;
+    marks.depthWrite = false;
   }
 
   // Six worn steps share one texture. Each strip folds over the leading
