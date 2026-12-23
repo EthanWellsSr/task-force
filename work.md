@@ -49,6 +49,10 @@ gun, continue from there.
    stripes, digital has pixels, hex has hexagons, and so on) instead of blotches or one flat color.
    Get the colors, pattern size and finish right, with no stretching or smearing. Keep gold
    pattern-free. Check each camo on at least a rifle, a pistol and a sniper.
+   **Status:** the patterns are written and committed. Tiger, digital and hex show correctly on the
+   AK-47, and tiger on the M4A1, USP and Barrett, in the test browser and on a real graphics card. The
+   "flat gold tiger" problem is gone, so don't debug it again. What's left: look at the other camos
+   with shots/shoot.cjs, fix only what looks wrong, run the full npm test, then finish this item.
 
 ## Weapons
 
