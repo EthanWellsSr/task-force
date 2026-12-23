@@ -4,12 +4,6 @@ Scope rules I'm using: single-file or tight edits to existing modules, testable 
 opening index.html or running checks/*.cjs, no new toolchains or assets beyond what's
 in the repo. Easiest first:
 
-41. Stun self-tell. A stun grenade sets player.stunT (js/throwables.js:1205), but the
-    only consequence is look speed dropping to 15% (js/main.js) — no visual says why
-    your aim suddenly feels like wading. While player.stunT runs, show a stunned cue
-    (a subtle screen-edge desaturation or crosshair wobble plus a small icon) that
-    fades out with the effect, suppressed under reduced motion; verify in Playwright
-    that arming stunT raises the cue, draining the timer clears it, and RM keeps it quiet.
 42. Out-of-combat regen tell. After 4 s without taking damage HP silently refills at
     42/s (js/main.js) — the bar just climbs with no word for it, so a player who backs
     off to heal can't tell regen started from a pickup or perk effect. On the first heal
@@ -73,6 +67,13 @@ in the repo. Easiest first:
     seeding XP just under a threshold and scoring earns exactly one notice per
     newly unlocked part, below-threshold scoring stays quiet, and each threshold
     fires once only.
+50. Stun whiteout reads too blind. Normal play snaps the stun overlay to full white
+    (main.js feeds UI.stunOverlay Math.min(1, 1.3*stunT/stunMax), while the flashbang
+    owns pure white), but P48's contract calls stun 'see-but-can't-act' and reserves
+    information denial for the flash — a fully opaque screen hides exactly what the
+    wade is supposed to be about. Cap the stun haze near the 0.65 ceiling reduced
+    motion already uses so the threat stays readable; verify in Playwright that
+    opacity never exceeds the cap during a stun and reaches zero once stunT expires.
 
 Notes on my odds: items 3, 4, 7 are solid fits for me — mostly reading code,
 small targeted edits, verifiable in place. Items 2, 6, 8, 9 need more taste but are doable.
