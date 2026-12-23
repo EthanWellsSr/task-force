@@ -4824,6 +4824,73 @@ function buildDeadLease(scene, colliders) {
   loading.place(p.x(410),2.33,faceZ+.018,0,3.55,.87);
   loading.finish();
 
+  // A single non-repeating grime layer follows the freight apron. Draw
+  // in metres so tyre widths and the turning radius stay consistent.
+  const apronWidth = p.x(492)-p.x(290), apronDepth = p.z(456)-p.z(330);
+  const traffic = surface(1024,331,(ctx,random) => {
+    ctx.scale(1024/apronWidth,1024/apronDepth);
+    ctx.translate(-p.x(290),-p.z(330));
+    function tracks(x,z,angle,length,radius) {
+      ctx.save();
+      ctx.translate(x,z);
+      ctx.rotate(angle);
+      for (let i=0;i<length;i+=.095) {
+        for (const s of [-1,1]) {
+          ctx.fillStyle = 'rgba(34,31,27,'+(.11+random()*.23)+')';
+          ctx.fillRect(s*.85-.125,0,.25,.108);
+          for (let j=0;j<3;j++) ctx.fillRect(s*.85-.1+j*.074,0,.043,.065);
+        }
+        ctx.translate(0,.095);
+        ctx.rotate(.095/radius);
+      }
+      ctx.restore();
+    }
+    tracks(7.94,19.55,.06,12,440);
+    tracks(-8.7,47,Math.PI+.01,13,280);
+    tracks(3.95,23,.01,17,230);
+    tracks(-24,47,Math.PI,19,-120);
+    tracks(-23,32,Math.PI,14,6.3);
+    tracks(-22.5,33,Math.PI,14,6.5);
+    tracks(-19,24,-Math.PI/2,22,130);
+    tracks(-13,25,-Math.PI/2,15,-8);
+    for (const [x,z] of [[-8.5,32.7],[-8.5,42],[7.9,26.5],[7.9,32.5],[-23,34],[-14,33],[-4,42],[0,26]]) {
+      for (let n=0;n<38;n++) {
+        const a = x+random()*3.4-1.7, b = z+random()*2-1, r = .06+random()*.78;
+        const spill = ctx.createRadialGradient(a,b,0,a,b,r);
+        spill.addColorStop(0,'#231e1970');
+        spill.addColorStop(1,'#28221c00');
+        ctx.fillStyle = spill;
+        ctx.fillRect(a-r,b-r,2*r,2*r);
+      }
+    }
+    for (let n=0;n<63;n++) {
+      let x = random()*43-30, z = random()*27+19;
+      const angle = random()*Math.PI*2;
+      ctx.beginPath();
+      ctx.moveTo(x,z);
+      for (let j=0;j<23;j++) {
+        x += Math.cos(angle)*.1+(random()-.5)*.18;
+        z += Math.sin(angle)*.1+(random()-.5)*.18;
+        ctx.lineTo(x,z);
+        if (random()<.14) {
+          ctx.lineTo(x+random()*.35-.175,z+random()*.35-.175);
+          ctx.moveTo(x,z);
+        }
+      }
+      ctx.lineWidth = .014+random()*.026;
+      ctx.strokeStyle = '#1c19169c';
+      ctx.stroke();
+    }
+    ctx.globalCompositeOperation = 'destination-out';
+    ctx.fillStyle = '#0004';
+    for (let i=0;i<34000;i++) ctx.fillRect(random()*44-30,random()*28+19,.05,.04);
+  });
+  const tyreWear = new THREE.Mesh(new THREE.PlaneGeometry(apronWidth,apronDepth).rotateX(-Math.PI/2),
+    new THREE.MeshBasicMaterial({map:traffic,transparent:true,depthWrite:false}));
+  traffic.flipY = true;
+  tyreWear.position.set(p.x(391),.028,p.z(393));
+  scene.add(tyreWear);
+
   // ---- beyond the wall: flats, water tower and stacks
   p.flats([[-58, -20, 16, 13, 40], [-56, 30, 14, 10, 26], [60, -8, 16, 15, 44], [58, 40, 18, 11, 24],
     [-24, -66, 34, 12, 16], [26, -68, 30, 16, 16], [-10, 70, 40, 12, 18], [36, 72, 24, 16, 18]], [0x8d8b84, 0x9b8f80, 0x7f868a]);
