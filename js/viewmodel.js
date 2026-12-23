@@ -801,13 +801,19 @@ const VM_RECIPES = {
     for(let i=0;i<20;i++) p(.048,.006,.012,mid,0,.056,-.030-i*.02);
     for (const z of [-.025,-.106,-.247])         // takedown/pivot pins across both faces
       cyl(.006,.108,mid,0,-.014,z).rotation.z=Math.PI/2;
-    shell(black,[[-.676,.052,.055,.002],[-.662,.063,.067,.001],
-      [-.451,.073,.077,0],[-.427,.065,.067,0]]);
-    for(let i=0;i<12;i++) cyl(.034+i*.00045,.008,dark,0,0,-.655+i*.017);
-    cyl(.041,.026,mid,0,0,-.436);
-    cyl(.012,.154,mid,0,.005,-.743);
-    cyl(.017,.046,black,0,.005,-.797);
-    for(let i=0;i<3;i++) cyl(.018,.003,mid,0,.005,-.779-i*.014);
+    // Classic M4 round aluminum handguard: one smooth shell from the delta ring
+    // to just under the front sight base, no protruding hardware.
+    cyl(.016,.17,black,0,.005,-.362);                 // barrel shroud joining upper receiver to the delta ring
+    shell(black,[[-.676,.052,.054,.001],[-.664,.064,.066,0],
+      [-.520,.066,.068,0],[-.438,.060,.062,0]]);
+    cyl(.041,.026,mid,0,0,-.436);                    // delta ring clamping the handguard to the barrel nut
+    cyl(.012,.154,mid,0,.005,-.743);                 // exposed barrel ahead of the handguard
+    // A2 birdcage flash hider: dark body with three black axial slot lines at
+    // the muzzle face reading as the characteristic cut slots, flush crown.
+    cyl(.0185,.050,dark,0,.005,-.795);
+    p(.006,.008,.036,black,0,.020,-.790);            // slot at the top of the cage
+    for(const side of [-1,1])                        // slots on both flanks
+      p(.008,.006,.036,black,.0165*side,.005,-.790);
     // Magazine ribs follow the removable magazine throughout reloads.
     m(.038,.139,.085,mid,0,-.105,-.18);
     m(.042,.011,.092,black,0,-.173,-.18);
