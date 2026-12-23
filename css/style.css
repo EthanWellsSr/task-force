@@ -138,7 +138,7 @@ kbd {
 }
 
 /* Replays drop the live HUD so stale health and ammo don't read as yours. */
-#hud.replay > :is(#vitals,#ammoBox,#streaks,#minimap,#crosshair,#reloadHint,#objText,#targetName,#xpPop,#killMsg,#dmgIndicator,#dmgFloats,#vignette,#streakBanner,#scorebar,#killfeed,#rewardFeed,#scopeOverlay) { display:none; }
+#hud.replay > :is(#vitals,#ammoBox,#streaks,#minimap,#crosshair,#reloadHint,#objText,#targetName,#xpPop,#killMsg,#multiBanner,#dmgIndicator,#dmgFloats,#vignette,#streakBanner,#scorebar,#killfeed,#rewardFeed,#scopeOverlay) { display:none; }
 #hud.replay::before, #hud.replay::after { content:""; position:absolute; left:0; right:0; height:11vh; background:#05080b; }
 #hud.replay::before { top:0; }
 #hud.replay::after { bottom:0; }
@@ -674,6 +674,21 @@ label { display:block; font-size:10px; letter-spacing:2px; color:#b7c1c9; margin
   font-size:18px; color:#ffb27f;
   letter-spacing:3px;
 }
+/* #28: player multi-kill callout — short amber banner under the crosshair;
+   each chained kill re-pops it with the next label, then it fades over ~1 s */
+#multiBanner {
+  position:absolute; left:50%; top:calc(50% + 42px); transform:translateX(-50%);
+  padding:4px 18px; white-space:nowrap; font-size:16px; font-weight:800; letter-spacing:3px;
+  color:#ffbc50; text-shadow:0 0 6px rgba(255,188,80,.4), 0 1px 3px #000;
+  background:linear-gradient(90deg,transparent,#1a1204c9 20% 80%,transparent);
+}
+#multiBanner.pop { animation:multiPop 1s ease-out forwards; }
+@keyframes multiPop {
+  0% { opacity:0; transform:translateX(-50%) scale(1.4); }
+  12% { opacity:1; transform:translateX(-50%) scale(1); }
+  72% { opacity:1; }
+  100% { opacity:0; }
+}
 #scopeOverlay { position:absolute; inset:0; }
 .scope-circle {
   position:absolute; inset:0;
@@ -847,5 +862,5 @@ label { display:block; font-size:10px; letter-spacing:2px; color:#b7c1c9; margin
   .panel-buttons .menu-btn, .spawn-actions .menu-btn { padding:12px 10px; font-size:11px; letter-spacing:.5px; }
 }
 .sb-panel.narrow { width:min(720px,94vw); }
-#hud > :is(#minimap,#streaks,#vitals,#ammoBox,#killfeed,#rewardFeed,#scorebar,#objText,#streakBanner,#killMsg,#reloadHint) { zoom:var(--hud,1); }
+#hud > :is(#minimap,#streaks,#vitals,#ammoBox,#killfeed,#rewardFeed,#scorebar,#objText,#streakBanner,#multiBanner,#killMsg,#reloadHint) { zoom:var(--hud,1); }
 .class-editor #gearKit .weapon-list { max-height:none; }

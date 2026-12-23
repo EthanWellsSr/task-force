@@ -151,7 +151,13 @@ function registerKill(killer, victim, weaponName, headshot) {
         }
       }
       if (revenge) UI.rewardFeed('REVENGE — ' + victim.name, 'earn');
-      if (streakMsg) {
+      if (streakMsg && !UI.settings.reducedMotion) {
+        // #28: the chain label becomes the amber crosshair banner; the kill
+        // line underneath keeps reporting who dropped.
+        UI.showMultiBanner(streakMsg);
+        UI.showKillMsg(hsTag + 'YOU KILLED ' + victim.name + (revenge ? ' — REVENGE' : ''), false);
+      } else if (streakMsg) {
+        // no banner under reduced motion — the old line carries it
         UI.showKillMsg(hsTag + streakMsg + (revenge ? ' — REVENGE' : ''), true);
       } else if (revenge) {
         UI.showKillMsg((hsTag || '') + 'REVENGE!', true);

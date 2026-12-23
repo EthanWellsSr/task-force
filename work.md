@@ -4,11 +4,6 @@ Scope rules I'm using: single-file or tight edits to existing modules, testable 
 opening index.html or running checks/*.cjs, no new toolchains or assets beyond what's
 in the repo. Easiest first:
 
-28. Player multi-kill callout. When the player chains two or more kills within a few
-    seconds, pop a brief DOUBLE KILL / TRIPLE KILL banner near the crosshair (amber,
-    fades in ~1 s); reuse the per-combatant multi-kill counter from item 15 and stay
-    quiet under reduced motion. Verify with Playwright by scripting quick bot kills
-    and watching the banner appear, update its label, and clear.
 29. Explosion shake. When a grenade, C4, or streak blast goes off near the player,
     kick the camera with a short distance-scaled shake that decays in ~300 ms;
     reduced motion drops it entirely. Wire the blast path in throwables.js into
@@ -58,6 +53,13 @@ in the repo. Easiest first:
     reduced motion; verify in Playwright that the cue fires exactly once per
     completed reload — on auto-reload after the last shot and on the manual R press
     — and stays silent when a swap or weapon change bypasses reloading.
+37. Weapon-swap tell. Swapping weapons rewrites #weaponName silently — if your
+    eyes are on the crosshair, you lose track of which gun is in hand until the
+    ammo numbers happen to change. Flash #weaponName and #ammoCount with one
+    brief amber highlight at the moment the drawn weapon changes mid-match (not
+    the opening draw; animation suppressed under reduced motion, color cue only);
+    verify in Playwright that switching rifle-to-pistol pulses both elements, the
+    opening draw stays quiet, and re-selecting the same slot changes nothing.
 
 Notes on my odds: items 3, 4, 7 are solid fits for me — mostly reading code,
 small targeted edits, verifiable in place. Items 2, 6, 8, 9 need more taste but are doable.

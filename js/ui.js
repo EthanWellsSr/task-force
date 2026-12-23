@@ -1542,6 +1542,18 @@ const UI = {
     this._kmT = setTimeout(() => { el.classList.add('hidden'); el.classList.remove('streak'); }, 2000);
   },
 
+  // #28: the player's own chain gets an amber callout under the crosshair;
+  // each chained kill re-pops it with the next label before it fades out.
+  showMultiBanner(label) {
+    const el = this.$('multiBanner');
+    el.textContent = label;
+    el.classList.remove('hidden', 'pop');
+    void el.offsetWidth; // restart the pop for every chained kill
+    el.classList.add('pop');
+    clearTimeout(this._mbT);
+    this._mbT = setTimeout(() => el.classList.add('hidden'), 1050);
+  },
+
   damageDirection(angle) {
     // #20: one wedge per recent hit direction — stacked (cap three) so hits
     // from different sides stay distinguishable, each fading on its own clock.
