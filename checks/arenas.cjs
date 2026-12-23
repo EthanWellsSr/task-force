@@ -7,10 +7,10 @@ const source = ['graphics', 'maps', 'arenas', 'bots'].map(file =>
   fs.readFileSync(path.join(__dirname, '../js', file + '.js'), 'utf8')).join('\n');
 const { MAPS, losClear, rayWorld, Bot } = new Function('THREE',
   source + '\nreturn { MAPS, losClear, rayWorld, Bot };')(THREE);
-const movement = fs.readFileSync(path.join(__dirname,'../js/main.js'),'utf8')
-  .split('// ---------- global state')[0];
+const movement = fs.readFileSync(path.join(__dirname,'../js/physics.js'),'utf8');
 const {moveEntity,_fitsAt} = new Function('THREE',movement+'\nreturn {moveEntity,_fitsAt};')(THREE);
 const at = ([x, z], y) => new THREE.Vector3(x, y, z);
+const ESCAPE_DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1], [.707, .707], [-.707, .707], [.707, -.707], [-.707, -.707]];
 
 for (const [id, build] of Object.entries(MAPS)) {
   const boxes = [];
@@ -34,6 +34,37 @@ for (const [id, build] of Object.entries(MAPS)) {
     assert(!boxes.some(box => box.intersectsBox(hull)), id + ' blocked spawn ' + p);
     assert(graph.points.some((q, i) => q.distanceTo(at(p, 0)) < .01 && graph.edges[i].length),
       id + ' disconnected spawn ' + p);
+  }
+  // Graph sanity sweep: every waypoint must stand on solid ground, let a bot
+  // move away from it, and have at least one outgoing edge (a point with none
+  // traps any bot that resolves to it — drop-only links are fine as long as the
+  // landing spot leads somewhere). The graph must also be weakly connected:
+  // an isolated island is a corner bots can never path into.
+  const undirected = graph.points.map(() => new Set());
+  graph.edges.forEach((list, i) => list.forEach(n => { undirected[i].add(n); undirected[n].add(i); }));
+  const seen = new Set([0]), queue = [0];
+  while (queue.length) {
+    for (const n of undirected[queue.shift()]) if (!seen.has(n)) { seen.add(n); queue.push(n); }
+  }
+  assert.equal(seen.size, graph.points.length, id + ' nav graph has unreachable islands');
+  const down = new THREE.Vector3(0, -1, 0);
+  for (let i = 0; i < graph.points.length; i++) {
+    const p = graph.points[i];
+    assert(graph.edges[i].length, id + ' waypoint ' + i + ' dead-ends with no outgoing edge');
+    const ground = rayWorld(at([p.x, p.z], p.y + .2), down, 1.5, boxes);
+    assert(ground && Math.abs(ground.point.y - p.y) < .45, id + ' waypoint ' + i + ' floats above ground');
+    // A static hull fit rejects benign cases — wall-adjacent cells, low vaultable
+    // cover clipping the corner, an eave grazing overhead — that moveEntity's
+    // push-out and step-up handle fine. The invariant that matters is escape:
+    // from this exact cell, at least one of 8 directions must move a body (the
+    // game's own movement, step-up .55). A sealed cell traps every bot.
+    let escapes = false;
+    for (const [dx, dz] of ESCAPE_DIRS) {
+      const q = p.clone();
+      moveEntity(q, .38, 1.7, dx * .6, 0, dz * .6, boxes, .55);
+      if (q.distanceToSquared(p) > .0025) { escapes = true; break; }
+    }
+    assert(escapes, id + ' waypoint ' + i + ' is a sealed cell — no direction lets the bot move');
   }
   for (const a of spawns.tf) for (const b of spawns.sp) {
     for (const [from, to] of [[a,b], [b,a]]) {

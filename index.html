@@ -14,6 +14,7 @@
   <div id="hud" class="screen hidden">
     <div id="vignette"></div>
     <div id="dmgIndicator"></div>
+    <div id="dmgFloats"></div>
     <div id="scopeOverlay" class="hidden">
       <div class="scope-circle"></div>
       <div class="scope-line h"></div>
@@ -23,22 +24,28 @@
       <div class="ch-line ch-t"></div><div class="ch-line ch-b"></div>
       <div class="ch-line ch-l"></div><div class="ch-line ch-r"></div>
       <div class="ch-dot"></div>
+      <!-- #44: pinned enemy count while 2+ hostiles hold line of sight -->
+      <div id="chCount" class="hidden"></div>
     </div>
     <div id="hitmarker" class="hidden">
       <div class="hm hm1"></div><div class="hm hm2"></div><div class="hm hm3"></div><div class="hm hm4"></div>
     </div>
+    <div id="multiBanner" class="hidden"></div>
+    <div id="tierBanner" class="hidden"></div>
     <div id="invulnMarker" class="hidden">×</div>
     <div id="targetName" class="hidden"></div>
+    <div id="targetShield" class="hidden"></div>
     <div id="scorebar">
-      <div class="team-score tf"><span class="tname">TASK FORCE</span><span id="scoreTF">0</span></div>
+      <div class="team-score tf"><span class="tname">TASK FORCE</span><span id="scoreTF">0</span><div class="mpTag hidden">MATCH POINT</div></div>
       <div id="matchTimer">10:00</div>
-      <div class="team-score sp"><span id="scoreSP">0</span><span class="tname">SPETSNAZ</span></div>
+      <div class="team-score sp"><span id="scoreSP">0</span><span class="tname">SPETSNAZ</span><div class="mpTag hidden">MATCH POINT</div></div>
     </div>
     <div id="objText">TEAM DEATHMATCH &mdash; FIRST TO <span id="scoreLimitLabel">75</span></div>
     <div id="streakBanner" class="hidden"></div>
     <div id="daringBanner" class="hidden"></div>
     <div id="nukeCountdown" class="hidden"></div>
     <div id="killfeed"></div>
+    <div id="rewardFeed"></div>
     <canvas id="minimap" width="150" height="150"></canvas>
     <div id="streaks">
       <div id="nextStreak" class="hidden">
@@ -47,19 +54,23 @@
       </div>
       <div id="streakTag" class="hidden"></div>
       <div id="jamTag" class="hidden">COMMS JAMMED</div>
+      <div id="uavChip" class="hidden"></div>
     </div>
     <div id="ammoBox">
       <div id="weaponName">M4A1</div>
       <div id="ammoCount"><span id="ammoMag">30</span><span class="ammo-div">/</span><span id="ammoReserve">120</span></div>
+      <div id="thrownTag" class="hidden">THROWN</div>
       <div id="fireMode">AUTO</div>
       <div id="zoomLevel" class="hidden">4.0&times;</div>
       <div id="grenadeCount">FRAG &times;2  [F]</div>
+      <div id="fuseWrap"><span id="fuseSecs"></span><div id="fuseTrack"><div id="fuseBar"></div></div></div>
       <div id="tacCount">STUN &times;2  [T]</div>
     </div>
     <div id="vitals">
       <span id="healthValue">100</span>
       <div id="healthWrap"><div id="healthBar"></div></div>
       <div id="sprintWrap"><div id="sprintBar"></div></div>
+      <div id="shieldTimer" class="hidden"><span id="shieldSecs">3</span><div id="shieldBarWrap"><div id="shieldBar"></div></div></div>
     </div>
     <div id="reloadHint" class="hidden"><span id="reloadText"></span><div><div id="reloadBar"></div></div></div>
     <div id="xpPop" class="hidden"></div>
@@ -70,6 +81,10 @@
     <div id="carePkgLoc" class="hidden">
       <div class="care-arrow">&#9650;</div>
       <div class="care-label">CARE PKG</div>
+    </div>
+    <div id="axeLoc" class="hidden">
+      <div class="axe-arrow">&#9650;</div>
+      <div class="axe-label">AXE</div>
     </div>
     <div id="killMsg" class="hidden"></div>
     <div id="killCam" class="hidden">
@@ -271,11 +286,14 @@
           <div id="crossColors" class="swatches" role="group" aria-labelledby="crossLabel"></div></div>
         <div class="setting-row"><label for="setCrossDot">CENTER DOT</label>
           <input id="setCrossDot" type="checkbox"></div>
+        <div class="setting-row"><label for="setReducedMotion">REDUCED MOTION</label>
+          <input id="setReducedMotion" type="checkbox"></div>
         <div class="cross-stage"><div id="crossPreview" class="crosshair">
           <div class="ch-line ch-t"></div><div class="ch-line ch-b"></div>
           <div class="ch-line ch-l"></div><div class="ch-line ch-r"></div>
           <div class="ch-dot"></div>
         </div></div>
+        <button id="btnResetDisplay" class="menu-btn dev-btn">RESTORE DEFAULT DISPLAY &amp; AUDIO</button>
       </section>
       <section id="devOptions" hidden>
         <p>These tools change your saved progression.</p>
@@ -300,6 +318,8 @@
     <div class="spawn-inner">
       <div id="deathInfo" class="hidden">
         <div id="killedByText"></div>
+        <div id="killedIntel" class="hidden"></div>
+        <div id="streakLostLine" class="hidden">STREAK LOST</div>
         <div id="respawnCountdown"></div>
       </div>
       <div class="eyebrow" id="spawnLocation"></div>
@@ -348,8 +368,11 @@
     <div class="end-inner">
       <div id="endLocation" class="eyebrow"></div>
       <h1 id="endResult">VICTORY</h1>
+      <div id="endLevelUp" class="hidden"></div>
+      <div id="endTopFrag" class="hidden"></div>
       <div id="endDaringBanner" class="hidden"></div>
       <div id="endScore"></div>
+      <div id="endForm" class="rf-strip"></div>
       <dl id="endStats"></dl>
       <div class="recap">
         <div id="endXp" class="hidden"></div>
@@ -368,6 +391,7 @@
 </div>
 
 <script src="js/three.min.js"></script>
+<script src="js/physics.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/weapons.js"></script>
 <script src="js/profile.js"></script>
@@ -380,6 +404,15 @@
 <script src="js/ui.js"></script>
 <script src="js/plume.js"></script>
 <script src="js/aftermath.js"></script>
+<script src="js/viewmodel.js"></script>
+<script src="js/battlefx.js"></script>
+<script src="js/streaks.js"></script>
+<script src="js/nuke.js"></script>
+<script src="js/throwables.js"></script>
+<script src="js/killcam.js"></script>
+<script src="js/matchflow.js"></script>
+<script src="js/combat.js"></script>
+<script src="js/gamepad.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

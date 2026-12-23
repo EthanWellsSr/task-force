@@ -1,4 +1,5 @@
 .DS_Store
+node_modules/
 .claude/
 .agents/
 to-do-list.md

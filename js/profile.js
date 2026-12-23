@@ -73,6 +73,11 @@ const Profile = {
       // Maps on which a Tactical Nuke was earned at Veteran enemy difficulty
       // (mapId -> true). Gates the Daring David reward class.
       nukeMapsVeteran: {},
+      // #17: the last five match results, newest first — { map, mode, outcome, kd }
+      recentForm: [],
+      // #47: per-match maxima for the direct-kill and headshot counters —
+      // the highest MatchStats.kills / .headshots from any committed match.
+      bests: { kills: 0, headshots: 0 },
       stats: this.defaultStats(),
     };
   },
@@ -120,6 +125,25 @@ const Profile = {
       for (const k in raw.nukeMapsVeteran) {
         if (typeof k === 'string' && k.length <= 40 && raw.nukeMapsVeteran[k]) p.nukeMapsVeteran[k] = true;
       }
+    }
+    // #17: recent form — keep at most five valid entries, newest first
+    if (Array.isArray(raw.recentForm)) {
+      for (const e of raw.recentForm) {
+        if (p.recentForm.length >= 5) break;
+        if (!e || typeof e !== 'object') continue;
+        if (typeof e.map !== 'string' || e.map.length > 40) continue;
+        if (typeof e.mode !== 'string' || e.mode.length > 40) continue;
+        p.recentForm.push({
+          map: e.map, mode: e.mode,
+          outcome: e.outcome === 'win' || e.outcome === 'loss' ? e.outcome : 'draw',
+          kd: typeof e.kd === 'number' && isFinite(e.kd) ? e.kd : 0,
+        });
+      }
+    }
+    // #47: per-match bests — keep only the two valid counters, coerce junk
+    if (raw.bests && typeof raw.bests === 'object') {
+      p.bests.kills = this._int(raw.bests.kills, 0, 0);
+      p.bests.headshots = this._int(raw.bests.headshots, 0, 0);
     }
     const s = raw.stats;
     if (s && typeof s === 'object')
@@ -211,6 +235,13 @@ const Profile = {
   weaponSpecificLevel(key, profile) {
     const p = profile || this.load();
     return this.levelFromTotalXp(p.weaponSpecificXp && p.weaponSpecificXp[key] ? p.weaponSpecificXp[key] : 0);
+  },
+
+  // Raw per-weapon XP total behind weaponSpecificLevel(key). #43's lock chips
+  // read this directly to measure distance toward an attachment unlock level.
+  weaponSpecificXpOf(key) {
+    const p = this.load();
+    return (p.weaponSpecificXp && p.weaponSpecificXp[key]) || 0;
   },
 
   addMaxWeaponXp(profile) {
@@ -416,6 +447,18 @@ const Profile = {
     const earned = this.MatchXP.total;
     const weaponEarned = this.MatchWeaponXP.snapshot();
     const p = this.load();
+    // #47: per-match personal bests — direct-kill/headshot maxima across all
+    // committed matches. A chip only fires when the count strictly beats an
+    // ESTABLISHED (>0) record, so a first match never gets spammed with BEST;
+    // MatchStats counts direct kills only (streak kills go to killstreakKills),
+    // which keeps the recap comparison consistent across matches.
+    if (!p.bests || typeof p.bests !== 'object') p.bests = { kills: 0, headshots: 0 };
+    const bestBeats = { kills: false, headshots: false };
+    for (const k of ['kills', 'headshots']) {
+      const now = this.MatchStats[k];
+      if (now > p.bests[k] && p.bests[k] > 0) bestBeats[k] = true;
+      if (now > p.bests[k]) p.bests[k] = now;
+    }
     const oldLevel = p.level;
     const oldWeaponLevels = {};
     for (const cat of this.WEAPON_CATEGORIES) oldWeaponLevels[cat] = this.weaponCategoryLevel(cat, p);
@@ -459,9 +502,27 @@ const Profile = {
       oldWeaponSpecificLevels,
       newWeaponSpecificLevels,
       leveledUp: p.level > oldLevel,
+      bestBeats,
       totalXp: p.xp,
       progress: this.progressToNext(p.xp),
     };
+  },
+
+  // ---------- #17 recent match form ----------
+
+  // One entry per committed match end, newest first, capped at five (normalize
+  // also caps on load, so hand-edited saves can't bloat it). kd is the
+  // player's kills / max(1, deaths) for that match.
+  recordMatchResult({ map, mode, outcome, kd }) {
+    const p = this.load();
+    if (!Array.isArray(p.recentForm)) p.recentForm = [];
+    p.recentForm.unshift({
+      map: String(map), mode: String(mode),
+      outcome: outcome === 'win' || outcome === 'loss' ? outcome : 'draw',
+      kd: Number(kd) || 0,
+    });
+    if (p.recentForm.length > 5) p.recentForm.length = 5;
+    this.save(p);
   },
 
   // ---------- Daring David reward gate ----------

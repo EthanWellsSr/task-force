@@ -30,6 +30,11 @@ const BOT_MOVE = {
   proneMult: 0.35,
 };
 
+// Scratch vectors for the #53 bullet-whiz segment math — reused per shot so
+// burst fire doesn't allocate fresh ones each round
+const _whizHead = new THREE.Vector3(), _whizSeg = new THREE.Vector3(),
+      _whizTmp = new THREE.Vector3(), _whizClosest = new THREE.Vector3();
+
 function entityChestY(ent) {
   if (ent && typeof ent.bodyHeight === 'function') return ent.pos.y + Math.max(0.38, ent.bodyHeight() * 0.68);
   if (ent && typeof ent.proneAmt === 'number') {
@@ -694,6 +699,7 @@ class Bot {
     this.scanT = Math.random() * 0.15;
     this.stuckT = 0; this.lastPos = new THREE.Vector3();
     this.lastUnstickWp = -1; this.unstickN = 0;
+    this.watchdogSnaps = 0; // #16: hard watchdog re-snaps this match (verification counter)
     this.wanderT = 0; this.wanderDir = { x: 0, z: 0 };
     this.respawnT = 1 + Math.random() * 2;
     this.deathAnimT = 0;
@@ -862,7 +868,13 @@ class Bot {
   hurt(dmg, attacker, weaponName, headshot, bypassProtect) {
     if (!this.alive) return false;
     if (this.spawnProtectT > 0 && !bypassProtect) return false; // #18a spawn invuln
+    // match stats — damage taken, and dealt to a hand on another team
+    this.dmgTaken = (this.dmgTaken || 0) + dmg;
+    if (attacker && attacker.team !== this.team)
+      attacker.dmgDealt = (attacker.dmgDealt || 0) + dmg;
     this.hp -= dmg;
+    // #21: only the player's own hits pop numbers — bot-vs-bot chatter would flood it.
+    if (attacker && attacker.isPlayer) UI.damageFloat(this, dmg, !!headshot);
     this.world.api.recordDamage(this, attacker); // #16d: assist tracking
     // getting shot reveals the attacker
     if (attacker && attacker.team !== this.team && attacker.alive) {
@@ -1028,6 +1040,26 @@ class Bot {
     this.pathIdx = 0;
   }
 
+  // #16 watchdog escalation: unstickN has counted several straight no-progress
+  // windows (each 1.2 s) and the ordinary unsticks haven't freed this bot —
+  // re-resolve at the nearest visible waypoint and jitter yaw, so the next
+  // move axis differs from the geometry that keeps snagging the body.
+  _watchdogSnap() {
+    this.watchdogSnaps++;
+    const g = this.world.graph;
+    if (!g.points.length) return;
+    const cands = visibleWaypoints(g, this.pos, this.world.colliders, 4);
+    const wp = cands.length ? cands[Math.floor(Math.random() * cands.length)]
+                            : nearestWaypoint(g, this.pos, this.world.colliders);
+    this.lastUnstickWp = wp;
+    this.path = [wp];
+    this.pathIdx = 0;
+    this.combatPath = null; this.tacticKind = null; this.tacticT = .8;
+    this.strafeDir *= -1; this.strafeT = .8;
+    this.yaw += (Math.random() - 0.5) * 1.4; // jitter the snag axis
+    this.stuckT = 0;
+  }
+
   _scanForTarget() {
     // P48: flashed — perceive nothing. Keep the current target (the
     // engagement survives the blink) but canSee goes false, which routes
@@ -1164,7 +1196,25 @@ class Bot {
       this.world.api.audioPan(this.pos), w.suppressed); // P55: scaffolding — bot defs carry no attachments today
     this.world.api.noteShot(this);
 
+    // #53 bullet-whiz: an enemy miss whose tracer cracks within ~1 m of the
+    // player's head gets one directional flyby — audio-only (reduced motion
+    // needs no path), panned by azimuth, and a landed hit never doubles up.
+    if (!hit && this.team !== this.world.api.playerTeam &&
+        typeof player !== 'undefined' && player.alive) {
+      _whizHead.set(player.pos.x, player.pos.y + eyeHeight(), player.pos.z);
+      _whizSeg.copy(end).sub(muzzle);
+      let s = 0;
+      if (_whizSeg.lengthSq() > 1e-6) {
+        _whizTmp.set(_whizHead.x - muzzle.x, _whizHead.y - muzzle.y, _whizHead.z - muzzle.z);
+        s = THREE.MathUtils.clamp(_whizTmp.dot(_whizSeg) / _whizSeg.lengthSq(), 0, 1);
+      }
+      _whizClosest.copy(muzzle).addScaledVector(_whizSeg, s);
+      if (_whizClosest.distanceTo(_whizHead) < 1.0)
+        AudioSys.bulletWhiz(this.world.api.audioPan(_whizClosest));
+    }
+
     if (hit) {
+      this.hits = (this.hits || 0) + 1; // match stats — accuracy numerator
       if (t.isPlayer) this.world.api.playerDamage(Math.round(dmg), this, w.name, headshot, false, { origin: muzzle.clone(), aim: aim.clone() });
       else t.hurt(Math.round(dmg), this, w.name, headshot);
     }
@@ -1366,8 +1416,13 @@ class Bot {
       // stuck detection while pathing
       this.stuckT += dt;
       if (this.stuckT > 1.2) {
-        if (this.pos.distanceTo(this.lastPos) < 0.35) { this.unstickN++; this._unstick(); }
-        else this.unstickN = 0;
+        if (this.pos.distanceTo(this.lastPos) < 0.35) {
+          this.unstickN++;
+          // #16: a few seconds of straight no-progress means the ordinary
+          // unsticks aren't freeing this bot — escalate to the watchdog snap.
+          if (this.unstickN >= 3) this._watchdogSnap();
+          else this._unstick();
+        } else this.unstickN = 0;
         this.lastPos.copy(this.pos);
         this.stuckT = 0;
       }

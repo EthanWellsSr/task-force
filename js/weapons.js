@@ -423,6 +423,32 @@ function unlocksFromCommit(commit) {
   return out;
 }
 
+// #49: mid-match unlock tell. Weapon XP only lands in the profile at match
+// end, but the instant a gun's running total steps past a weapon-track reward
+// threshold the player should hear about the part — one feed line per row per
+// match. Crossings are measured against the saved baseline plus this match's
+// live MatchWeaponXP delta; because the baseline never moves mid-match, the
+// seen-set is what keeps one crossed row from re-announcing on every later kill.
+function noticeWeaponTrackCrossings(key, killer) {
+  if (!killer || !killer.isPlayer) return;
+  const base = (Profile.load().weaponSpecificXp || {})[key] || 0;
+  const now = base + (Profile.MatchWeaponXP.byWeapon[key] || 0);
+  const from = Profile.levelFromTotalXp(base), to = Profile.levelFromTotalXp(now);
+  if (to <= from) return;
+  const w = WEAPONS[key];
+  if (!w) return;
+  if (!killer._unlockNoticed) killer._unlockNoticed = new Set();
+  for (const row of WEAPON_TRACK_UNLOCK_TABLE) {
+    if (row.pool === 'weapon' || row.pool === 'secondary') continue; // category track, not per-gun
+    if (row.level <= from || row.level > to) continue;
+    if (!weaponTrackRewardFits(row, w)) continue;
+    const tag = key + '|' + row.id;
+    if (killer._unlockNoticed.has(tag)) continue;
+    killer._unlockNoticed.add(tag);
+    UI.rewardFeed(row.name + ' UNLOCKED — ' + w.name, 'earn');
+  }
+}
+
 // ============================================================
 // ATTACHMENTS — one pick per slot category, per weapon.
 // mods = stat multipliers applied to the base def by resolveWeaponDef.

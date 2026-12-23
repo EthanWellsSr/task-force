@@ -198,6 +198,38 @@ const AudioSys = {
     osc.start(t); osc.stop(t + 0.04);
   },
 
+  // #24: critical-health heartbeat — a slow two-thump loop (60 bpm feel) while
+  // HP sits under 25%. ui.js starts and stops it on the health edge; death and
+  // match end force it off via UI.clearCritical().
+  _heartTimer: null,
+
+  heartbeatStart() {
+    if (this._heartTimer) return;
+    this._heartThump(); // first beat immediately — no silent lead-in
+    this._heartTimer = setInterval(() => this._heartThump(), 1000);
+  },
+
+  heartbeatStop() {
+    if (this._heartTimer) { clearInterval(this._heartTimer); this._heartTimer = null; }
+  },
+
+  _heartThump() {
+    if (!this.ensure()) return;
+    const at = this.ctx.currentTime;
+    const thump = (t, freq, peak) => {
+      const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(freq, t);
+      o.frequency.exponentialRampToValueAtTime(freq * 0.6, t + 0.1);
+      g.gain.setValueAtTime(peak, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
+      o.connect(g); g.connect(this.master);
+      o.start(t); o.stop(t + 0.25);
+    };
+    thump(at, 64, 0.5);          // lub
+    thump(at + 0.17, 52, 0.32);  // dub
+  },
+
   hurt() {
     if (!this.ensure()) return;
     const t = this.ctx.currentTime;
@@ -280,6 +312,27 @@ const AudioSys = {
     g.gain.exponentialRampToValueAtTime(0.001, t + 0.2);
     src.connect(bp); bp.connect(g); g.connect(this.master);
     src.start(t); src.stop(t + 0.24);
+  },
+
+  // #53 bullet-whiz: a round cracking past the ear — tight noise flyby swept
+  // high→low with a fast attack, panned by azimuth. No distance handling: the
+  // call site only fires it within ~1 m of the head, so it is always close.
+  bulletWhiz(pan = 0) {
+    if (!this.ensure()) return;
+    const t = this.ctx.currentTime;
+    const out = this._dest(pan);
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.noiseBuf;
+    const bp = this.ctx.createBiquadFilter();
+    bp.type = 'bandpass'; bp.Q.value = 2.5;
+    bp.frequency.setValueAtTime(3600, t);
+    bp.frequency.exponentialRampToValueAtTime(650, t + 0.11);
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.3, t + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.15);
+    src.connect(bp); bp.connect(g); g.connect(out);
+    src.start(t); src.stop(t + 0.2);
   },
 
   // grenade bouncing off the world: dull metallic tick, inaudible far away
@@ -709,6 +762,25 @@ const AudioSys = {
   },
   stopJammer() {
     if (this._jamStop) { this._jamStop(); this._jamStop = null; }
+  },
+
+  // Final-minute warning: three tight two-tone bursts, urgent but short enough
+  // to sit under gunfire. Fired once per timed match (see endgameAlarm()).
+  finalMinute() {
+    if (!this.ensure()) return;
+    const t = this.ctx.currentTime;
+    for (let i = 0; i < 3; i++) {
+      [988, 740].forEach((f, j) => {
+        const osc = this.ctx.createOscillator();
+        osc.type = 'square'; osc.frequency.value = f;
+        const g = this.ctx.createGain();
+        const at = t + i * 0.16 + j * 0.07;
+        g.gain.setValueAtTime(0.1, at);
+        g.gain.exponentialRampToValueAtTime(0.001, at + 0.09);
+        osc.connect(g); g.connect(this.master);
+        osc.start(at); osc.stop(at + 0.12);
+      });
+    }
   },
 
   matchEnd(win) {

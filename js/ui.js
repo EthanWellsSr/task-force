@@ -86,19 +86,24 @@ const GEAR_NOTES = {
 
 const CROSSHAIR_COLORS = { white: '#ffffff', green: '#5dff8a', cyan: '#4fe3ff', yellow: '#ffe45c', magenta: '#ff6cf0' };
 
+// Display & audio defaults — single source of truth for both the initial
+// UI.settings values and the options-screen restore-defaults control.
+const DEFAULT_DISPLAY = { sens: 1.0, adsSens: 1.0, fov: 80, volume: 0.7, hudScale: 1.0, crossColor: 'white', crossDot: true, reducedMotion: false };
+
 const UI = {
   settings: {
-    sens: 1.0, fov: 80, volume: 0.7,
+    ...DEFAULT_DISPLAY,
     friendlyDifficulty: 'regular', enemyDifficulty: 'regular',
     difficulty: 'regular',
     teamSize: 6, scoreLimit: 75, timeLimit: 600,
-    adsSens: 1.0, hudScale: 1.0, crossColor: 'white', crossDot: true,
   },
   classes: [],
   editIdx: 0,        // class being edited
   selectedClass: 0,  // class chosen on spawn screen
   selectedMode: 'tdm',
   capturingBind: null,
+  _sbSortCol: null, // #18: live scoreboard column sort key; reset at every match start
+  _sbArgs: null,    // last [mode, combatants, scores] so header clicks can re-render
 
   $(id) { return document.getElementById(id); },
 
@@ -111,6 +116,14 @@ const UI = {
     this.applyCrosshair();
     this.applyHudScale();
     AudioSys.setVolume(this.settings.volume);
+    // #18: one delegated listener; header clicks re-render the live board only
+    this.$('sbBoards').addEventListener('click', e => {
+      const th = e.target.closest('th[data-col]');
+      if (!th || !this._sbArgs) return;
+      this._sbSortCol = th.dataset.col;
+      const [mode, combatants, scores] = this._sbArgs;
+      this.renderBoards(this.$('sbBoards'), mode, combatants, scores);
+    });
     // cache crosshair line elements so crosshairSpread() avoids per-frame querySelector calls
     this._chT = document.querySelector('.ch-t');
     this._chB = document.querySelector('.ch-b');
@@ -120,14 +133,16 @@ const UI = {
 
   // ---------- persistence ----------
   loadSettings() {
-    try {
-      const s = JSON.parse(localStorage.getItem('tf_settings'));
-      if (s) Object.assign(this.settings, s);
-    } catch (e) {}
+    let stored = null;
+    try { stored = JSON.parse(localStorage.getItem('tf_settings')); } catch (e) {}
+    if (stored) Object.assign(this.settings, stored);
     if (!this.settings.friendlyDifficulty) this.settings.friendlyDifficulty = this.settings.difficulty || 'regular';
     if (!this.settings.enemyDifficulty) this.settings.enemyDifficulty = this.settings.difficulty || 'regular';
     this.settings.difficulty = this.settings.enemyDifficulty;
     this.normalizeKeybinds();
+    // honor an OS-level motion-reduce preference until the player picks their own in Options
+    if (!(stored && 'reducedMotion' in stored) && matchMedia('(prefers-reduced-motion: reduce)').matches)
+      this.settings.reducedMotion = true;
   },
   saveSettings() { localStorage.setItem('tf_settings', JSON.stringify(this.settings)); },
   normalizeKeybinds() {
@@ -175,6 +190,9 @@ const UI = {
     if (id === 'menu' || id === 'classScreen') this.renderProfileBadge();
     if (id) this.$(id).classList.remove('hidden');
     if (id === 'endScreen') this.$('endLocation').parentElement.scrollTop = 0;
+    // keyboard-first: a screen that opens takes focus on its primary action
+    const primaryOnShow = { endScreen: 'btnRematch', pauseScreen: 'btnResume' };
+    if (primaryOnShow[id]) this.$(primaryOnShow[id]).focus();
   },
 
   // P8: compact profile badge on the menu + Create-a-Class, e.g.
@@ -399,6 +417,7 @@ const UI = {
       this.$('crossColors').append(chip);
     }
     this.$('setCrossDot').onchange = e => { this.settings.crossDot = e.target.checked; this.saveSettings(); this.applyCrosshair(); };
+    this.$('setReducedMotion').onchange = e => { this.settings.reducedMotion = e.target.checked; this.saveSettings(); };
     this.$('setFullscreen').onchange = e => {
       const change = e.target.checked ? document.documentElement.requestFullscreen?.() : document.exitFullscreen?.();
       change?.catch?.(() => { this.$('setFullscreen').checked = !!document.fullscreenElement; });
@@ -413,6 +432,18 @@ const UI = {
       this.renderControlHints();
       this._hudCache.lethalKey = this._hudCache.tacKey = this._hudCache.reload = null;
       this.$('keybindStatus').textContent = 'Default keys restored.';
+    };
+    // display & audio twin of the keybind reset — match rules and binds
+    // are deliberately left alone, everything else snaps back to defaults
+    this.$('btnResetDisplay').onclick = () => {
+      AudioSys.uiClick();
+      Object.assign(this.settings, DEFAULT_DISPLAY);
+      this.saveSettings();
+      this.renderSettings();
+      this.applyCrosshair();
+      this.applyHudScale();
+      AudioSys.setVolume(this.settings.volume);
+      MAIN.applyFov();
     };
     // same settings, reachable mid-match from the pause menu
     bindRange('pauseSens', 'sens', 'pauseSensVal', v => v.toFixed(1));
@@ -444,6 +475,12 @@ const UI = {
           if (!this.$('btnDeploy').disabled) this.$('btnDeploy').click();
         }
       }
+      // End screen: Enter rematches on the same map/mode - keyboard parity with Deploy
+      if (!this.$('endScreen').classList.contains('hidden') && /^(Numpad)?Enter$/.test(e.code)
+          && !e.target.closest?.('.menu-btn')) {
+        e.preventDefault();
+        this.$('btnRematch').click();
+      }
       if (e.code !== 'Escape') return;
       if (!this.$('settingsScreen').classList.contains('hidden')) this.$('btnSettingsBack').click();
       else if (!this.$('classScreen').classList.contains('hidden')) this.$('btnClassBack').click();
@@ -473,6 +510,7 @@ const UI = {
     this.$('setAds').value = s.adsSens; this.$('setAdsVal').textContent = s.adsSens.toFixed(1);
     this.$('setHud').value = s.hudScale; this.$('setHudVal').textContent = Math.round(s.hudScale * 100) + '%';
     this.$('setCrossDot').checked = s.crossDot;
+    this.$('setReducedMotion').checked = !!s.reducedMotion;
     this.$('setFullscreen').checked = !!document.fullscreenElement;
     this.$('matchNote').textContent = MAIN.inMatch() ? 'Changes here apply to your next match.' : '';
     this.$('setSens').value = s.sens; this.$('setSensVal').textContent = s.sens.toFixed(1);
@@ -683,7 +721,7 @@ const UI = {
 
   // Shared row for every pickable item. Locked rows stay focusable so their
   // stats and requirements can still be read.
-  pickRow({ name, note = '', tag = '', selected, lock = '', kind = '', onPick, onPreview }) {
+  pickRow({ name, note = '', tag = '', selected, lock = '', lockFrac = null, kind = '', onPick, onPreview }) {
     const row = document.createElement('button');
     row.type = 'button';
     row.className = 'pick ' + kind + (selected ? ' selected' : '') + (lock ? ' locked' : '');
@@ -702,6 +740,18 @@ const UI = {
     const end = document.createElement('span');
     end.className = lock ? 'pick-lock' : 'pick-tag';
     end.textContent = lock || (selected ? 'EQUIPPED' : tag);
+    // #43: a locked chip can also carry distance — a slim fill beside the level
+    // showing how far this weapon's own XP has traveled toward that unlock.
+    // Static info, so reduced motion keeps it like everything else here.
+    if (lock && lockFrac !== null) {
+      end.classList.add('has-bar');
+      const bar = document.createElement('span');
+      bar.className = 'pick-lockbar';
+      const fill = document.createElement('i');
+      fill.style.width = (Math.max(0, Math.min(1, lockFrac)) * 100).toFixed(1) + '%';
+      bar.append(fill);
+      end.append(bar);
+    }
     row.append(text, end);
     if (!lock) row.onclick = () => { AudioSys.uiClick(); onPick(); };
     if (onPreview) row.onmouseenter = row.onfocus = onPreview;
@@ -717,6 +767,18 @@ const UI = {
     rank.textContent = note;
     head.append(label, rank);
     return head;
+  },
+
+  // #43: distance-to-unlock fill for a locked attachment row — where this
+  // weapon's own XP sits between its current level's threshold and the unlock
+  // level's. Locked callers guarantee target > current below the cap, so the
+  // span is never zero or inverted; clamped anyway against hand-edited saves.
+  attachLockProgressFrac(weaponKey, unlockLevel) {
+    const total = Profile.weaponSpecificXpOf(weaponKey);
+    const from = Profile.xpThreshold(Profile.levelFromTotalXp(total));
+    const to = Profile.xpThreshold(unlockLevel);
+    if (to <= from) return 1;
+    return Math.max(0, Math.min(1, (total - from) / (to - from)));
   },
 
   buildClassEditor() {
@@ -789,9 +851,13 @@ const UI = {
         for (const a of opts) {
           const on = picked.includes(a.id);
           const next = on ? without(cat) : [...without(cat), a.id];
+          // #43: locked rows measure the gap — how far this weapon's own XP has
+          // traveled toward that unlock level rides in the chip as a slim fill.
+          const lockFrac = isAttachmentUnlocked(a, c[slot]) ? null : this.attachLockProgressFrac(c[slot], unlockLevelOf(a));
           wrap.append(this.pickRow({
             name: a.name, note: attachmentDesc(a), selected: on,
-            lock: isAttachmentUnlocked(a, c[slot]) ? '' : 'LVL ' + unlockLevelOf(a),
+            lock: lockFrac === null ? '' : 'LVL ' + unlockLevelOf(a),
+            lockFrac,
             onPick: () => equip(next),
             onPreview: () => this.renderWeaponStats(c[slot], on ? picked : next),
           }));
@@ -941,11 +1007,27 @@ const UI = {
   },
 
   // ---------- spawn screen ----------
-  renderSpawnScreen(deathInfo) {
+  renderSpawnScreen(deathInfo, intel) {
     this.renderControlHints();
     this.$('btnSpawnBack').classList.toggle('hidden', !MAIN.canReturnToMapSelect());
     this.$('deathInfo').classList.toggle('hidden', !deathInfo);
     this.$('killedByText').textContent = deathInfo || '';
+    // #15: extra KILLED BY intel line — the killer's condition when you died
+    const el = this.$('killedIntel');
+    el.textContent = intel || '';
+    el.classList.toggle('hidden', !intel);
+    // #51: consume one pending streak-loss tell into the card, exactly once;
+    // any other render leaves the line hidden so a streakless death stays quiet
+    const lostLine = this.$('streakLostLine');
+    if (this._streakLostPending) {
+      this.clearStreakLost();
+      lostLine.classList.remove('hidden', 'show');
+      void lostLine.offsetWidth; // restart the fade for back-to-back deaths
+      lostLine.classList.add('show');
+    } else {
+      lostLine.classList.add('hidden');
+      lostLine.classList.remove('show');
+    }
     this.$('btnDeploy').textContent = MAIN.isPaused() ? 'RESUME' : 'DEPLOY';
     this.$('spawnTitle').textContent = MAIN.isPaused() ? 'NEXT RESPAWN' :
       deathInfo ? 'CHANGE LOADOUT' : 'CHOOSE LOADOUT';
@@ -1107,17 +1189,52 @@ const UI = {
     setTimeout(() => { if (div.parentNode) div.parentNode.removeChild(div); }, 5000);
   },
 
+  // #34: one definition of "low ammo" so the amber tint (#ammoCount.low),
+  // the dry-click edge, and the RELOAD prompt all flip on the same round —
+  // a quarter of the full mag with a floor of 3 for hand-sized magazines.
+  lowAmmoBand(defMag) { return Math.max(3, defMag * 0.2); },
+
   // Called every frame — only touch the DOM when a value actually changed.
   _hudCache: {},
   updateHud(p, weapon, state) {
     const c = this._hudCache;
     if (c.mag !== state.mag) { c.mag = state.mag; this.$('ammoMag').textContent = state.mag; }
     if (c.reserve !== state.reserve) { c.reserve = state.reserve; this.$('ammoReserve').textContent = state.reserve; }
+    // #31: an empty reserve reads as plainly as a full one in dim gray — mark it
+    // amber with one soft pulse at the moment of hitting zero. Bottomless mags
+    // and hand-loaded guns have no reserve economy to mark, and throwing weapons
+    // (tomahawk) reload by retrieval, not by counting rounds.
+    const dry = state.reserve <= 0 && !state.bottomless && !weapon.perShotReload && !weapon.throwWeapon;
+    if (c.dry !== dry) {
+      c.dry = dry;
+      const el = this.$('ammoReserve');
+      el.classList.toggle('dry', dry);
+      el.classList.remove('pulse');
+      if (dry && !this.settings.reducedMotion) { void el.offsetWidth; el.classList.add('pulse'); }
+    }
     if (c.weapon !== weapon.name) { c.weapon = weapon.name; this.$('weaponName').textContent = weapon.name; }
     const mode = fireModeLabel(weapon);
     if (c.mode !== mode) { c.mode = mode; this.$('fireMode').textContent = mode; }
-    const low = state.mag < weapon.mag && state.mag <= Math.max(3, weapon.mag * 0.2);
-    if (c.low !== low) { c.low = low; this.$('ammoCount').classList.toggle('low', low); }
+    const low = state.mag < weapon.mag && state.mag <= this.lowAmmoBand(weapon.mag);
+    if (c.low !== low) {
+      const droppingUnder = low && !c.low; // false->true edge: the mag just crossed under a quarter
+      c.low = low;
+      this.$('ammoCount').classList.toggle('low', low);
+      // #22: one dry click as the counter drops into the low band. Reload or a
+      // weapon swap restores a fresh mag, which clears the edge and re-arms it.
+      // Throw weapons and hand-loading crossbows are excluded — their empties
+      // already click on the trigger pull itself.
+      if (droppingUnder && !weapon.throwWeapon && !weapon.perShotReload) AudioSys.dry();
+    }
+    // #46: while a thrown axe is out of hand — mag 0 on a throw weapon means
+    // exactly that, in flight or waiting to be walked back over — the ammo
+    // block carries an amber THROWN chip instead of looking like a plain 0.
+    // The retrieval refill sets mag back to 1 and this hides on that frame.
+    const thrown = !!weapon.throwWeapon && state.mag === 0;
+    if (c.thrown !== thrown) {
+      c.thrown = thrown;
+      this.$('thrownTag').classList.toggle('hidden', !thrown);
+    }
     // #16a: two equipment counters — lethal + tactical. An unequipped
     // (null) slot hides entirely; the kind is part of the cache key so a
     // class change relabels it (frag→none, stun→smoke, etc.)
@@ -1141,6 +1258,22 @@ const UI = {
         el.classList.remove('hidden');
       } else el.classList.add('hidden');
     }
+    // #39: holding a cookable lethal burns the fuse in hand — while it runs,
+    // the line under the counter shows live seconds and an amber drain bar so a
+    // late release doesn't eat you. Only kinds that actually burn count here;
+    // noCookOff gear holds a fixed fuse from release, so a countdown would lie.
+    const cookFuse = p.cookSlot === 'lethal' && p.cooking !== null &&
+      THROWABLES[p.cookKind] && !THROWABLES[p.cookKind].noCookOff;
+    const fw = this.$('fuseWrap');
+    if (cookFuse) {
+      const frac = Math.max(0, Math.min(1, p.cooking / THROWABLES[p.cookKind].fuse));
+      fw.classList.add('lit');
+      if (!this.settings.reducedMotion && !fw.classList.contains('glow')) fw.classList.add('glow');
+      this.$('fuseSecs').textContent = Math.max(0, p.cooking).toFixed(1);
+      this.$('fuseBar').style.width = (frac * 100).toFixed(1) + '%';
+    } else if (fw.classList.contains('lit')) {
+      fw.classList.remove('lit', 'glow');
+    }
     if (c.hp !== p.hp) {
       c.hp = p.hp;
       this.$('healthValue').textContent = Math.max(0, Math.ceil(p.hp));
@@ -1148,6 +1281,37 @@ const UI = {
       hb.style.width = Math.max(0, p.hp) + '%';
       hb.style.background = p.hp > 55 ? '#80e7c4' : p.hp > 25 ? '#ffbc50' : '#ff735e';
       this.$('vignette').style.opacity = p.hp < 100 ? Math.min(0.9, (100 - p.hp) / 90) * (p.hp < 40 ? 1 : 0.6) : 0;
+    }
+    // #42: out-of-combat regen heals 42/s once player.sinceDamage passes 4 — in
+    // silence, so a retreated player can't tell it from a pickup or perk. While
+    // healing runs, tag the health block REGENERATING and fire one soft pulse on
+    // the bar at each engagement's threshold crossing; damage or a full heal ends
+    // the cue, and reduced motion suppresses both halves outright.
+    const healing = p.alive && p.hp > 0 && p.hp < 100 && p.sinceDamage > 4;
+    if (c.healing !== healing) {
+      c.healing = healing;
+      this.$('vitals').classList.toggle('regenerating', healing && !this.settings.reducedMotion);
+      if (healing) this.regenStartPulse(); // RM early-returns inside
+    }
+    // #38: the vitals strip's stamina line had never been wired up — draw it
+    // from player.stamina, and mark the exhaustion lockout: amber held while
+    // winded, one soft flash at the moment sprint hard-locks out.
+    const st = Math.max(0, Math.min(1, p.stamina));
+    if (c.stam !== st) { c.stam = st; this.$('sprintBar').style.width = (st * 100).toFixed(1) + '%'; }
+    const winded = p.winded;
+    if (c.winded !== winded) {
+      c.winded = winded;
+      this.$('sprintWrap').classList.toggle('locked', winded);
+      if (winded) this.sprintLockoutPulse();
+    }
+    // #24: critical-health warning — under 25% HP a red pulse rides the screen
+    // edges and a slow heartbeat loops until healed or killed. Reduced motion
+    // drops both cues (the base vignette and the red health bar still carry it).
+    const crit = p.alive && p.hp > 0 && p.hp <= 25 && !this.settings.reducedMotion;
+    if (c.crit !== crit) {
+      c.crit = crit;
+      this.$('vignette').classList.toggle('critical', crit);
+      if (crit) AudioSys.heartbeatStart(); else AudioSys.heartbeatStop();
     }
     // Live zoom readout belongs only to the adjustable final-tier scope.
     const zoomTxt = (weapon.variableZoom && p.adsAmt > 0.5) ? p.zoomLevel.toFixed(1) + '×' : '';
@@ -1159,11 +1323,22 @@ const UI = {
     }
   },
 
+  // #24: hard-stop the critical-health cues (death, nuke, match end). The next
+  // false->true HP edge re-arms them for a fresh life.
+  clearCritical() {
+    AudioSys.heartbeatStop();
+    this.$('vignette').classList.remove('critical');
+    this._hudCache.crit = false;
+  },
+
   // Reload progress, or a prompt when the magazine needs attention.
   updateReload(p, state) {
     const reloading = p.reloadT > 0;
-    const low = state.mag <= Math.max(1, Math.floor(state.def.mag * 0.2)) && state.mag < state.def.mag;
-    const mode = reloading ? 'RELOADING' : state.def.perShotReload || state.bottomless ? '' :
+    // #33: per-shot guns (crossbow) hand-load one round at a time — their
+    // re-cock gets its own "drawing" tell instead of looking like a magazine swap.
+    const drawing = reloading && !!state.def.perShotReload;
+    const low = state.mag <= this.lowAmmoBand(state.def.mag) && state.mag < state.def.mag;
+    const mode = reloading ? (drawing ? 'DRAWING BOLT' : 'RELOADING') : state.def.perShotReload || state.bottomless ? '' :
       !state.mag && !state.reserve ? 'NO AMMO' : !state.reserve ? '' :
       !state.mag || low ? '[' + this.bindLabel('reload') + ']  RELOAD' : '';
     const c = this._hudCache;
@@ -1173,6 +1348,7 @@ const UI = {
       el.classList.toggle('hidden', !mode);
       el.classList.toggle('active', reloading);
       el.classList.toggle('empty', !reloading && !state.mag);
+      el.classList.toggle('draw', drawing);
       this.$('reloadText').textContent = mode;
     }
     if (reloading && p.reloadDuration)
@@ -1196,10 +1372,99 @@ const UI = {
     }));
   },
 
-  setProtected(on) {
-    if (this._hudCache.shield === on) return;
-    this._hudCache.shield = on;
-    this.$('vitals').classList.toggle('shielded', on);
+  // #51: a death zeroed an in-progress killstreak — one brief red tell so the
+  // wipe reads instead of silently vanishing. The tag flashes at the moment of
+  // death (the killcam keeps the HUD up, so it's usually seen mid-replay);
+  // renderSpawnScreen turns the pending flag into the 'STREAK LOST' line on
+  // the death card itself, where it fades out while the screen stays up.
+  _streakLostPending: false,
+  _slFlashT: null,
+  streakLost() {
+    this._streakLostPending = true;
+    const tag = this.$('nextStreak');
+    tag.classList.remove('lost', 'rm');
+    void tag.offsetWidth; // restart the flash for back-to-back deaths
+    tag.classList.add('lost');
+    if (this.settings.reducedMotion) tag.classList.add('rm'); // color-only cue
+    clearTimeout(this._slFlashT);
+    this._slFlashT = setTimeout(() => tag.classList.remove('lost', 'rm'), 800);
+  },
+  clearStreakLost() { this._streakLostPending = false; },
+
+  // #26: spawn-protection readout — takes seconds remaining (not a boolean);
+  // the slim amber block + countdown show while protect is up and vanish the
+  // instant it ends, whether by firing or by the 3 s lapse. Driven every frame
+  // from main.js with player.spawnProtectT.
+  setProtected(secs) {
+    const t = secs > 0 ? secs : 0, on = t > 0;
+    if (this._hudCache.shield !== on) {
+      this._hudCache.shield = on;
+      this.$('vitals').classList.toggle('shielded', on);
+      this.$('shieldTimer').classList.toggle('hidden', !on);
+    }
+    if (!on) return;
+    // the bar drains left-to-right across the full 3 s window
+    const frac = Math.min(1, t / 3);
+    this.$('shieldBar').style.transform = 'scaleX(' + frac.toFixed(3) + ')';
+    this.$('shieldSecs').textContent = String(Math.ceil(t));
+  },
+
+  // #36: a reload just seated its fresh magazine — one brief bright tick on the
+  // round counter so "done" lands even if you weren't watching it drain. The
+  // self-clearing timeout keeps the class from lingering into the next shot;
+  // reduced motion stays fully silent.
+  reloadDoneTick() {
+    if (this.settings.reducedMotion) return;
+    const el = this.$('ammoMag');
+    el.classList.remove('tick');
+    void el.offsetWidth; // restart the animation on every completion
+    el.classList.add('tick');
+    clearTimeout(this._reloadTickT);
+    this._reloadTickT = setTimeout(() => el.classList.remove('tick'), 450);
+  },
+
+  // #37: the drawn weapon just changed mid-match — one brief amber highlight on
+  // the name and ammo block so a crosshair-focused eye catches the new gun.
+  // Reduced motion keeps only the color hold, never the animation.
+  weaponSwapTell() {
+    const name = this.$('weaponName'), count = this.$('ammoCount');
+    const rm = this.settings.reducedMotion;
+    for (const el of [name, count]) {
+      el.classList.remove('swapflash', 'swapanim');
+      void el.offsetWidth; // restart the highlight on every swap
+      el.classList.add('swapflash');
+      if (!rm) el.classList.add('swapanim');
+    }
+    clearTimeout(this._swapT);
+    this._swapT = setTimeout(() => {
+      name.classList.remove('swapflash', 'swapanim');
+      count.classList.remove('swapflash', 'swapanim');
+    }, 800);
+  },
+
+  // #38: sprint just hard-locked out — one soft flash on the stamina line marks
+  // the moment; reduced motion keeps only the amber hold.
+  sprintLockoutPulse() {
+    if (this.settings.reducedMotion) return;
+    const el = this.$('sprintBar');
+    el.classList.remove('pulse');
+    void el.offsetWidth; // restart the flash on every lockout edge
+    el.classList.add('pulse');
+  },
+
+  // #42: regen just started (sinceDamage crossed the threshold below full HP) —
+  // one brief soft green pulse on the health bar marks the moment; the sustained
+  // REGENERATING tag is a class, this only ticks the start. The self-clearing
+  // timeout keeps the class from lingering into the next engagement; reduced
+  // motion stays fully silent.
+  regenStartPulse() {
+    if (this.settings.reducedMotion) return;
+    const el = this.$('healthBar');
+    el.classList.remove('healpulse');
+    void el.offsetWidth; // restart the pulse on every threshold crossing
+    el.classList.add('healpulse');
+    clearTimeout(this._regenPulseT);
+    this._regenPulseT = setTimeout(() => el.classList.remove('healpulse'), 550);
   },
 
   // XP earned in quick succession adds up in one popup beside the crosshair.
@@ -1256,6 +1521,26 @@ const UI = {
     el.classList.remove('hidden');
   },
 
+  // #55: tomahawk/knife pickup locator — the care-package locator's arrow +
+  // distance language in amber, matching the THROWN chip's state cue.
+  updateAxeLocator(info) {
+    const c = this._hudCache;
+    const el = this.$('axeLoc');
+    if (!el) return;
+    if (!info) {
+      if (c.axeLoc !== 'hidden') { c.axeLoc = 'hidden'; el.classList.add('hidden'); }
+      return;
+    }
+    const dist = Math.max(0, Math.round(info.distance));
+    const key = dist + ':' + info.angle.toFixed(2) + ':' + info.kind;
+    if (c.axeLoc === key) return;
+    c.axeLoc = key;
+    el.style.setProperty('--axe-angle', info.angle.toFixed(3) + 'rad');
+    el.querySelector('.axe-label').textContent =
+      (info.kind === 'knife' ? 'KNIFE ' : 'AXE ') + dist + 'm';
+    el.classList.remove('hidden');
+  },
+
   updateModeLabels(mode, scoreLimit) {
     if (!mode) return;
     if (mode.structure === 'ffa') {
@@ -1297,12 +1582,20 @@ const UI = {
     }
     const goal = mode && mode.scoreSource === 'gunLadder' ? GUN_LADDER.length : this.settings.scoreLimit;
     for (const [key, id, value] of [['tf', 'scoreTF', tf], ['sp', 'scoreSP', sp]]) {
+      const scored = c[key] !== undefined && c[key] !== value; // a real award, not the first paint
       if (c[key] === value && c.goal === goal) continue;
       c[key] = value;
       this.$(id).textContent = value;
       this.$(id).parentElement.style.setProperty('--won', Math.min(100, 100 * value / goal) + '%');
+      if (scored) this.pulseScore(key); // #27: flash the side that just scored
     }
     c.goal = goal;
+    // #57: a shown side sitting one point from a kill limit carries its
+    // match-point tag; gun game's ladder never fills against a kill limit,
+    // so it stays dark, and crossing the limit clears the tag for good.
+    const showMp = goal > 0 && !(mode && mode.scoreSource === 'gunLadder');
+    this.setMatchPoint('tf', showMp && tf >= goal - 1 && tf < goal);
+    this.setMatchPoint('sp', showMp && sp >= goal - 1 && sp < goal);
     let timer;
     if (!isFinite(timeLeft)) {
       timer = '∞';
@@ -1310,10 +1603,42 @@ const UI = {
       const m = Math.floor(Math.max(0, timeLeft) / 60), s = Math.floor(Math.max(0, timeLeft) % 60);
       timer = m + ':' + String(s).padStart(2, '0');
     }
-    if (c.timer !== timer) { c.timer = timer; this.$('matchTimer').textContent = timer; this.$('matchTimer').classList.toggle('final', timeLeft <= 30); }
+    const tEl = this.$('matchTimer');
+    if (c.timer !== timer) { c.timer = timer; tEl.textContent = timer; }
+    // final-minute warning: amber while under a minute left, pulsing unless
+    // reduced motion is on; .final keeps its stronger red at 30 s and below.
+    const warn = isFinite(timeLeft) && timeLeft <= 60;
+    tEl.classList.toggle('warn', warn);
+    tEl.classList.toggle('pulse', warn && !this.settings.reducedMotion);
+    tEl.classList.toggle('final', timeLeft <= 30);
+  },
+
+  // #27: one-shot flash on the segment that just scored; reduced motion drops
+  // the scale and keeps only the brightness cue (.rm keyframes).
+  pulseScore(key) {
+    const el = document.querySelector('#scorebar .team-score.' + key);
+    if (!el) return;
+    el.classList.remove('pulse', 'rm');
+    void el.offsetWidth; // restart the flash when scores move in quick succession
+    el.classList.add('pulse');
+    if (this.settings.reducedMotion) el.classList.add('rm'); // brightness cue only, no scale
+  },
+
+  // #57: match-point tag — amber "MATCH POINT" pinned above a scorebar side's
+  // segment while that side sits one point from the limit (both sides can hold
+  // it in FFA). Cached so the per-frame updateScores tick stays silent.
+  setMatchPoint(key, on) {
+    const el = document.querySelector('#scorebar .team-score.' + key + ' .mpTag');
+    if (!el) return;
+    const ck = 'mp' + key;
+    const want = !!on;
+    if (this._hudCache[ck] === want) return;
+    this._hudCache[ck] = want;
+    el.classList.toggle('hidden', !want);
   },
 
   showHitmarker(kill, headshot = false) {
+    if (this.settings.reducedMotion) return; // #25: no flash under reduced motion
     const hm = this.$('hitmarker');
     hm.classList.remove('hidden');
     hm.classList.toggle('kill', !!kill);
@@ -1337,6 +1662,26 @@ const UI = {
     el.classList.remove('hidden');
     clearTimeout(this._sbT);
     this._sbT = setTimeout(() => el.classList.add('hidden'), 2500);
+  },
+
+  // reward feed under the killfeed — a short-lived log of notable plays:
+  // streaks earned/deployed, care packages claimed, revenge kills, first
+  // blood. Tones: 'earn' (gold), 'bad' (red), '' = neutral orange accent.
+  rewardFeed(text, tone = '') {
+    const feed = this.$('rewardFeed');
+    if (!feed) return;
+    const div = document.createElement('div');
+    div.className = 'rf-entry' + (tone ? ' rf-' + tone : '');
+    div.textContent = text;
+    feed.prepend(div); // newest on top, closest to the action
+    while (feed.children.length > 4) feed.removeChild(feed.lastChild);
+    setTimeout(() => { div.style.opacity = '0'; }, 3800);
+    setTimeout(() => { if (div.parentNode) div.parentNode.removeChild(div); }, 4700);
+  },
+
+  clearRewardFeed() {
+    const feed = this.$('rewardFeed');
+    if (feed) feed.innerHTML = '';
   },
 
   // Special in-game banner the moment a nuke completes the Daring David unlock.
@@ -1366,6 +1711,7 @@ const UI = {
   // (main loop passes 0 when not — cache gates the DOM write)
   _stunV: 0,
   stunOverlay(v) {
+    if (this.settings.reducedMotion) v = Math.min(v, 0.65); // same softening as the flashbang whiteout
     if (v === this._stunV) return;
     this._stunV = v;
     this.$('stunFlash').style.opacity = v;
@@ -1375,7 +1721,9 @@ const UI = {
   // 40% of its rolled duration (the "hold"), then a linear fade-out.
   updateFlash(flashT, flashMaxT) {
     const u = flashMaxT > 0 ? Math.max(0, flashT) / flashMaxT : 0;
-    const v = u <= 0 ? 0 : u > 0.4 ? 1 : u / 0.4;
+    let v = u <= 0 ? 0 : u > 0.4 ? 1 : u / 0.4;
+    // reduced motion softens the full-white snap — the state still reads at partial opacity
+    if (this.settings.reducedMotion) v = Math.min(v, 0.65);
     if (v === this._flashV) return;
     this._flashV = v;
     this.$('flashWhite').style.opacity = v;
@@ -1383,6 +1731,7 @@ const UI = {
 
   // detonation whiteout: snap to full white, then fade to reveal the end screen
   nukeFlash() {
+    if (this.settings.reducedMotion) { this.clearNukeFlash(); return; } // no whiteout flash under reduced motion
     const el = this.$('nukeFlash');
     el.classList.remove('fade');
     el.classList.add('flash');
@@ -1396,6 +1745,32 @@ const UI = {
 
   // banked-killstreak selector under the minimap (null hides it)
   setJammed(on) { this.$('jamTag').classList.toggle('hidden', !on); },
+  // #56: the jam tag's plain strip counts the window down while a jam is
+  // live — refreshStreakTag only fires on start/end transitions, so the
+  // per-frame seconds ride drawMinimap. null (or an expired window) resets
+  // the text to the static strip so a fresh deploy never shows a stale count.
+  setJamCountdown(sec) {
+    const c = this._hudCache;
+    if (sec === null || sec <= 0) {
+      if (c.jamSec !== null) { c.jamSec = null; this.$('jamTag').textContent = 'COMMS JAMMED'; }
+      return;
+    }
+    const s = Math.max(1, Math.ceil(sec));
+    if (c.jamSec === s) return;
+    c.jamSec = s;
+    this.$('jamTag').textContent = 'COMMS JAMMED ' + s + 'S';
+  },
+
+  // #54: UAV uptime chip — amber "UAV nS" countdown while a friendly UAV
+  // window is running; passing 0 hides it. Text-only, so reduced motion
+  // needs no path.
+  setUavChip(sec) {
+    const el = this.$('uavChip');
+    if (!sec) { el.classList.add('hidden'); return; }
+    const text = 'UAV ' + sec + 'S';
+    if (el.textContent !== text) el.textContent = text; // once per second, not per frame
+    el.classList.remove('hidden');
+  },
 
   setStreakTag(text) {
     const el = this.$('streakTag');
@@ -1417,12 +1792,95 @@ const UI = {
     this._kmT = setTimeout(() => { el.classList.add('hidden'); el.classList.remove('streak'); }, 2000);
   },
 
+  // #28: the player's own chain gets an amber callout under the crosshair;
+  // each chained kill re-pops it with the next label before it fades out.
+  showMultiBanner(label) {
+    const el = this.$('multiBanner');
+    el.textContent = label;
+    el.classList.remove('hidden', 'pop');
+    void el.offsetWidth; // restart the pop for every chained kill
+    el.classList.add('pop');
+    clearTimeout(this._mbT);
+    this._mbT = setTimeout(() => el.classList.add('hidden'), 1050);
+  },
+
+  // #30: gun-game tier change callout under the crosshair — amber upgrade,
+  // red demotion, gold glow on ladder completion; quiet under reduced motion.
+  showTierBanner(name, kind) {
+    const el = this.$('tierBanner');
+    if (this.settings.reducedMotion) { el.classList.add('hidden'); return; }
+    el.textContent = name;
+    el.classList.remove('hidden', 'pop', 'down', 'done');
+    if (kind === 'down') el.classList.add('down');
+    else if (kind === 'done') el.classList.add('done');
+    void el.offsetWidth; // restart the pop even on a rapid double change
+    el.classList.add('pop');
+    clearTimeout(this._tbT);
+    this._tbT = setTimeout(() => { el.classList.add('hidden'); el.classList.remove('pop'); }, 1150);
+  },
+
   damageDirection(angle) {
-    const el = this.$('dmgIndicator');
-    el.style.transform = `rotate(${angle}rad)`;
-    el.style.opacity = 1;
-    clearTimeout(this._diT);
-    this._diT = setTimeout(() => { el.style.opacity = 0; }, 600);
+    // #20: one wedge per recent hit direction — stacked (cap three) so hits
+    // from different sides stay distinguishable, each fading on its own clock.
+    const box = this.$('dmgIndicator');
+    while (box.children.length >= 3) box.removeChild(box.firstElementChild);
+    const w = document.createElement('div');
+    w.className = 'dmgw';
+    w.style.transform = `rotate(${angle}rad)`;
+    box.appendChild(w);
+    w.style.opacity = '0.9';
+    setTimeout(() => { w.style.opacity = '0'; }, 350);
+    setTimeout(() => { if (w.parentNode) w.parentNode.removeChild(w); }, 950);
+  },
+
+  // #20: respawn clears stale hit wedges immediately instead of waiting out fade.
+  clearDamageWedges() {
+    const box = this.$('dmgIndicator');
+    while (box.firstChild) box.removeChild(box.firstChild);
+  },
+
+  // #21: damage you deal pops a floating number over the victim's screen position
+  // at hit time; hits within ~300 ms merge into one running total, headshot chains
+  // turn amber. The position projects once — the number rides its own fade.
+  damageFloat(victim, dmg, headshot = false) {
+    const box = this.$('dmgFloats');
+    if (!box) return;
+    const now = performance.now();
+    const f = victim._dmgFloat;
+    if (f && f.el.parentNode && now - f.t < 300) {
+      f.total += dmg; f.t = now;
+      f.crit = f.crit || !!headshot; // any headshot in the chain goes amber
+      f.el.textContent = Math.round(f.total);
+      f.el.classList.toggle('crit', f.crit);
+      f.el.style.animation = 'none'; // restart the rise/fade for the merged total
+      void f.el.offsetWidth;
+      f.el.style.animation = '';
+      clearTimeout(f.rmT);
+      f.rmT = setTimeout(() => { if (f.el.parentNode) f.el.parentNode.removeChild(f.el); }, 1000);
+      return;
+    }
+    const v = victim.pos.clone();
+    v.y += 1.6; // float above the head, not inside the chest
+    v.project(G.camera);
+    if (v.z < -1 || v.z > 1) return; // behind the camera: nothing worth showing
+    const pad = 30;
+    const el = document.createElement('div');
+    el.className = 'dfloat' + (headshot ? ' crit' : '');
+    el.textContent = Math.round(dmg);
+    el.style.left = Math.min(Math.max((v.x * .5 + .5) * window.innerWidth, pad), window.innerWidth - pad) + 'px';
+    el.style.top = Math.min(Math.max((-v.y * .5 + .5) * window.innerHeight, pad), window.innerHeight - pad) + 'px';
+    box.appendChild(el);
+    victim._dmgFloat = {
+      el, total: dmg, t: now, crit: !!headshot,
+      rmT: setTimeout(() => { if (el.parentNode) el.parentNode.removeChild(el); }, 1000),
+    };
+  },
+
+  // #21: respawn clears in-flight numbers; stale merge records fail the
+  // parentNode guard above and simply spawn fresh next time.
+  clearDamageFloats() {
+    const box = this.$('dmgFloats');
+    while (box.firstChild) box.removeChild(box.firstChild);
   },
 
   crosshairSpread(px, visible) {
@@ -1433,6 +1891,20 @@ const UI = {
     this.$('crosshair').style.opacity = visible ? 1 : 0;
   },
 
+  // #44: while 2+ hostiles hold line of sight within ~25 m the crosshair goes
+  // amber and a small xN chip pins beside it. The cue is static color/text —
+  // nothing pulses or scales — so reduced motion needs no separate path.
+  _threatN: -1,
+  threatCount(n) {
+    if (this._threatN === n) return;
+    this._threatN = n;
+    const hot = n >= 2;
+    this.$('crosshair').classList.toggle('hot', hot);
+    const el = this.$('chCount');
+    if (hot) { el.textContent = 'x' + n; el.classList.remove('hidden'); }
+    else el.classList.add('hidden');
+  },
+
   // Standings best-first, the same order the match result uses.
   ranked(mode, combatants, scores) {
     const ffa = mode && mode.structure === 'ffa';
@@ -1441,25 +1913,68 @@ const UI = {
       (b.kills - a.kills) || ((a.deaths || 0) - (b.deaths || 0)) || a.name.localeCompare(b.name));
   },
 
+  // #23: the match's most-fragged fighter — kills first, K/D as the tie-break
+  // (same convention as the board sorts), name last for determinism. Nobody
+  // with at least one kill means no callout at all.
+  topFragger(combatants) {
+    const all = combatants.slice().sort((a, b) =>
+      (b.kills || 0) - (a.kills || 0) ||
+      (b.kills || 0) / Math.max(1, b.deaths || 0) - (a.kills || 0) / Math.max(1, a.deaths || 0) ||
+      a.name.localeCompare(b.name));
+    return all[0] && (all[0].kills || 0) > 0 ? all[0] : null;
+  },
+
   // One table per side, shared by the live scoreboard and the match recap.
-  renderBoards(wrap, mode, combatants, scores) {
+  // shared match-stat readouts for the live scoreboard and the end recap
+  accPct(c) { return c.shotsFired ? Math.round(100 * (c.hits || 0) / c.shotsFired) + '%' : '&mdash;'; },
+  bestGun(c) { // argmax of per-weapon kills; insertion order breaks ties deterministically
+    let g = null;
+    for (const k in c._weaponKills) if (!g || c._weaponKills[k] > c._weaponKills[g]) g = k;
+    return g || '&mdash;';
+  },
+
+  // Value of the active #18 sort column for one combatant (0 when unset)
+  sbSortVal(c) {
+    switch (this._sbSortCol) {
+      case 'acc': return c.shotsFired ? c.hits / c.shotsFired : 0;
+      case 'k':   return c.kills || 0;
+      case 'd':   return c.deaths || 0;
+      case 'a':   return c.assists || 0;
+      case 'kd':  return (c.kills || 0) / Math.max(1, c.deaths || 0);
+      case 'dmg': return c.dmgDealt || 0;
+    }
+    return 0;
+  },
+
+  renderBoards(wrap, mode, combatants, scores, frag = null) {
     const ffa = mode.structure === 'ffa';
     const ladder = mode.scoreSource === 'gunLadder';
     const all = this.ranked(mode, combatants, scores);
-    const best = all[0] && all[0].kills > 0 ? all[0] : null;
+    // #23: the match recap hands in its top-fragger explicitly; the live board,
+    // which passes no override, keeps badging whoever tops the standings.
+    const best = frag || (all[0] && all[0].kills > 0 ? all[0] : null);
+    // #18: header clicks re-rank the live board (desc, name tie-break); the
+    // match recap always keeps the default standings order.
+    const sortKey = wrap.id === 'sbBoards' ? this._sbSortCol : null;
     const sides = ffa ? [[mode.name, 'ffa', '', all]] : mode.teams.map(team =>
       [mode.teamLabels?.[team] || team.toUpperCase(), team, scores[team] || 0, all.filter(c => c.team === team)]);
-    wrap.innerHTML = sides.map(([name, cls, score, list]) => `
-      <div class="sb-team${ffa ? ' ffa' : ''}"><div class="sb-head ${cls}"><span>${name}</span><span>${score}</span></div>
-        <table><thead><tr><th>#</th><th>NAME</th>${ladder ? '<th>TIER</th>' : ''}<th>K</th><th>D</th><th>A</th><th>K/D</th></tr></thead>
-        <tbody>${list.map((c, i) => `<tr${c.isPlayer ? ' class="me"' : ''}><td>${i + 1}</td>
-          <td>${c.name}${c === best ? '<b class="mvp">TOP</b>' : ''}</td>
-          ${ladder ? `<td>${scores[c.team] || 0}</td>` : ''}
-          <td>${c.kills}</td><td>${c.deaths || 0}</td><td>${c.assists || 0}</td>
-          <td>${(c.kills / Math.max(1, c.deaths || 0)).toFixed(2)}</td></tr>`).join('')}</tbody></table></div>`).join('');
+    wrap.innerHTML = sides.map(([name, cls, score, list]) => {
+      if (sortKey) list = list.slice().sort((a, b) => this.sbSortVal(b) - this.sbSortVal(a) || a.name.localeCompare(b.name));
+      const ths = [['acc', 'ACC%'], ['k', 'K'], ['d', 'D'], ['a', 'A'], ['kd', 'K/D'], ['dmg', 'DMG']]
+        .map(([c, label]) => `<th data-col="${c}"${sortKey === c ? ' class="on"' : ''}>${label}</th>`).join('');
+      return `
+        <div class="sb-team${ffa ? ' ffa' : ''}"><div class="sb-head ${cls}"><span>${name}</span><span>${score}</span></div>
+          <table><thead><tr><th>#</th><th>NAME</th>${ladder ? '<th>TIER</th>' : ''}${ths}</tr></thead>
+          <tbody>${list.map((c, i) => `<tr${c.isPlayer ? ' class="me"' : ''}><td>${i + 1}</td>
+            <td>${c.name}${c === best ? '<b class="mvp">TOP</b>' : ''}${c.isPlayer ? '<b class="me-tag">YOU</b>' : ''}<small class="sb-gun">${this.bestGun(c)}</small></td>
+            ${ladder ? `<td>${scores[c.team] || 0}</td>` : ''}
+            <td>${this.accPct(c)}</td><td>${c.kills}</td><td>${c.deaths || 0}</td><td>${c.assists || 0}</td>
+            <td>${(c.kills / Math.max(1, c.deaths || 0)).toFixed(2)}</td><td>${Math.round(c.dmgDealt || 0)}</td></tr>`).join('')}</tbody></table></div>`;
+    }).join('');
   },
 
   buildScoreboard(mode, combatants, scores) {
+    this._sbArgs = [mode, combatants, scores]; // #18: header clicks re-render from these
     this.$('sbTitle').textContent = MAP_NAMES[MAIN.matchInfo().mapId] + ' / ' + mode.name;
     this.$('sbTitle').parentElement.classList.toggle('narrow', mode.structure === 'ffa');
     this.renderBoards(this.$('sbBoards'), mode, combatants, scores);
@@ -1513,6 +2028,7 @@ const UI = {
   },
 
   showEnd(mode, win, scores, combatants, commit, daringUnlocked) {
+    this.clearCritical(); // no heartbeat over the results screen (#24)
     const { mapId } = MAIN.matchInfo();
     this.$('endLocation').textContent = [MAP_NAMES[mapId], mode?.name].filter(Boolean).join(' / ');
     this.renderEndXp(commit);
@@ -1528,9 +2044,26 @@ const UI = {
     const res = this.$('endResult');
     res.textContent = win === null ? 'DRAW' : win ? 'VICTORY' : 'DEFEAT';
     res.className = win === null ? 'draw' : win ? 'win' : 'lose';
+    // #48: level-up callout — only committed matches that lifted career level;
+    // the text cue always renders, the pulse class is added off reduced motion.
+    const lu = this.$('endLevelUp');
+    lu.classList.remove('pulse');
+    if (commit && commit.leveledUp) {
+      lu.textContent = 'LEVEL UP — LVL ' + commit.oldLevel + ' → LVL ' + commit.newLevel;
+      lu.classList.remove('hidden');
+      if (!this.settings.reducedMotion) { void lu.offsetWidth; lu.classList.add('pulse'); }
+    } else {
+      lu.classList.add('hidden');
+      lu.textContent = '';
+    }
     const me = combatants.find(c => c.isPlayer);
     const all = this.ranked(mode, combatants, scores);
     const place = all.indexOf(me) + 1;
+    // #23: TOP FRAG callout under the result, and its badge in the recap board
+    const frag = this.topFragger(combatants);
+    const tf = this.$('endTopFrag');
+    if (frag) { tf.textContent = 'TOP FRAG — ' + frag.name; tf.classList.remove('hidden'); }
+    else tf.classList.add('hidden');
     if (mode.structure === 'ffa') {
       const unit = mode.scoreSource === 'gunLadder' ? 'TIER ' : '';
       this.$('endScore').textContent = 'YOU ' + unit + (scores[me.team] || 0) + '  —  LEADER ' + unit + (scores[all[0].team] || 0);
@@ -1538,10 +2071,28 @@ const UI = {
       const [left, right] = mode.teams;
       this.$('endScore').textContent = `${mode.teamLabels?.[left] || left}  ${scores[left] || 0}  —  ${scores[right] || 0}  ${mode.teamLabels?.[right] || right}`;
     }
-    const cells = [['Place', '#' + place], ['Kills', me.kills], ['Deaths', me.deaths], ['Assists', me.assists || 0],
-      ['K/D', (me.kills / Math.max(1, me.deaths)).toFixed(2)], ['Headshots', commit ? commit.stats.headshots : 0]];
+    // #17: recent form strip — the last five committed matches, newest first
+    const formEl = this.$('endForm');
+    formEl.replaceChildren();
+    for (const e of Profile.load().recentForm || []) {
+      const row = document.createElement('div');
+      row.className = 'rf-row rf-' + e.outcome;
+      row.textContent = (e.outcome === 'win' ? 'WIN' : e.outcome === 'loss' ? 'LOSS' : 'DRAW')
+        + ' · ' + (MAP_NAMES[e.map] || e.map) + ' / ' + ((MODES[e.mode] || {}).name || e.mode)
+        + ' · ' + (+e.kd || 0).toFixed(2) + ' K/D';
+      formEl.append(row);
+    }
+    // #47: recap cells that beat an established personal best carry a static
+    // amber BEST chip — text-only, so reduced motion has nothing to suppress.
+    const bb = (commit && commit.bestBeats) || {};
+    const tagBest = flag => flag ? ' <span class="bestchip">BEST</span>' : '';
+    const cells = [['Place', '#' + place], ['Kills', me.kills + tagBest(bb.kills)], ['Deaths', me.deaths], ['Assists', me.assists || 0],
+      ['K/D', (me.kills / Math.max(1, me.deaths)).toFixed(2)], ['Headshots', (commit ? commit.stats.headshots : 0) + tagBest(bb.headshots)], ['Accuracy', this.accPct(me)],
+      ['Damage Dealt', (me.dmgDealt || 0).toLocaleString()], ['Damage Taken', (me.dmgTaken || 0).toLocaleString()]];
     this.$('endStats').innerHTML = cells.map(([label, value]) => `<div><dt>${label}</dt><dd>${value}</dd></div>`).join('');
-    this.renderBoards(this.$('endBoards'), mode, combatants, scores);
+    this.renderBoards(this.$('endBoards'), mode, combatants, scores, frag);
+    // Rematch says what it replays, so the flow reads as one action, not a mystery button
+    this.$('btnRematch').textContent = 'REMATCH - ' + (MAP_NAMES[mapId] || '?') + ' / ' + (mode?.name || '');
     this.$('btnNextMap').textContent = 'NEXT: ' + MAP_NAMES[this.nextMap(mapId)];
     this.show('endScreen');
   },
