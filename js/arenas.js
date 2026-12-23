@@ -3630,7 +3630,7 @@ function buildDeadLease(scene, colliders) {
   floor(376, 118, 564, 177, 0x7c7468).material = vinyl;
   for (const [a, b, c, d] of [[376, 177, 456, 311], [456, 177, 491.5, 193], [456, 258, 491.5, 311], [491.5, 177, 549.5, 311]])
     floor(a, b, c, d, 0x7c7468).material = vinyl;
-  floor(549.5, 177, 564, 230, CONC);
+  floor(549.5, 177, 564, 230, SLAB);
   floor(309, 57, 376, 207, 0x7c7468).material = carpet;
   floor(564, 147, 579, 177, 0x7c7468).material = vinyl;
 
@@ -3662,12 +3662,13 @@ function buildDeadLease(scene, colliders) {
   out(309, 57, 309, 207, [win(106), win(137), win(168)], H, 1);
   out(309, 207, 376, 207, [[350, 3.2, 0, 2.6]], H, -1); out(376, 207, 376, 311, [[219, 2]], H, 1);
   out(376, 311, 434, 311, [win(387)], H, -1);
-  out(491.5, 311, 570, 311, [], H, -1); out(570, 266, 570, 311, []);
+  out(491.5, 311, 549.5, 311, [], H, -1);
   out(564, 148, 579, 148, [], H, 1); out(579, 148, 579, 177, [], H, -1);
   out(549.5, 177, 579, 177, [[560, 1.7]], H, -1);
-  p.block(550, 230, 559.5, 311, H, OFFICE); p.block(559.5, 266, 569.5, 311, H, OFFICE);
-  out(549.5, 177, 549.5, 230, [win(205)], H, -1);
+  out(549.5, 177, 549.5, 311, [win(207, 3), win(240, 3), win(288, 3.4)], H, -1);
 
+  // This kit is built per match, so its frame paint can rust with the map.
+  k.mat(0xe3dece).color.setHex(0x565349);
   // Fragments still caught in the window channels. Leave the central
   // span clear and use the actual window bounds for both orientations.
   const fragments = [], broken = sequence(631);
@@ -3730,7 +3731,6 @@ function buildDeadLease(scene, colliders) {
   wall(549.5, 147.5, 549.5, 177, [door(158.5)]);
   wall(514.4, 192.5, 514.4, 311, [door(283.5)]); wall(514.4, 192.5, 549.5, 192.5, [door(535.7)]);
   wall(514.4, 258.4, 549.5, 258.4, [door(539.5)]);
-  wall(549.5, 192.5, 549.5, 311, []);
 
   // Weather face over an inner wall. `side` picks the face it covers.
   function clad(u1,v1,u2,v2,side,gaps = [],off = .08) {
@@ -3913,7 +3913,6 @@ function buildDeadLease(scene, colliders) {
   roof(456, 177, 491.5, 193, H); roof(456, 258, 491.5, 311, H); roof(491.5, 177, 549.5, 311, H);
   roof(309, 57, 376, 207, H);
   roof(564, 148, 579, 177, H);
-  for (const [a, b, c, d] of [[549.5, 230, 559.5, 311], [559.5, 266, 570, 311]]) p.block(a, b, c, d, .42, ROOF, { y: H, ...ns });
   k.mat(0xdceaf0).emissive.setHex(0xc0d1db);
   const light = (u, v, h = H, long = 1.8) => {
     k.box(p.x(u), h - .05, p.z(v), long, .1, .34, 0xd5d2c4, nsf);
@@ -4097,7 +4096,7 @@ function buildDeadLease(scene, colliders) {
   k.trim(scene,add => {
     for (const [u,v,angle,offset] of [[376,151,-1,.08],[376,173,1,.08],[376,231,1,.163],
       [398,200,-1,0],[398,251,-1,0],[419,258,0,0],[456,214,1,0],[514.4,212,-1,.08],
-      [514.4,275,-1,.08],[549.5,218,-1,.08],[449,274.5,2,.08],[376,128,1,.08],
+      [514.4,275,-1,.08],[549.5,224,-1,.163],[449,274.5,2,.08],[376,128,1,.08],
       [331,207,2,.163],[366,207,0,.15],[396,311,0,.15],[502,311,0,.15],
       [521,118,0,.08],[541,118,2,.08],[431,22,0,.15],[309,145,-1,.15]]) {
       const yaw = angle*Math.PI/2, c = Math.cos(yaw), s = Math.sin(yaw);
@@ -4838,7 +4837,7 @@ function buildDeadLease(scene, colliders) {
     g.setAttribute('color',new THREE.Float32BufferAttribute(rgb,3));
     g.setIndex(index); g.computeVertexNormals();
     // Slab dimensions let the cover footprints darken this floor as well.
-    g.parameters = { width:x2-x1, height:.01, depth:z2-z1 };
+    if (y<.1) g.parameters = { width:x2-x1, height:.01, depth:z2-z1 };
     const mesh = new THREE.Mesh(g,new THREE.MeshLambertMaterial({map:soil,vertexColors:true}));
     mesh.receiveShadow = true;
     scene.add(mesh);
@@ -4946,10 +4945,23 @@ function buildDeadLease(scene, colliders) {
   birch(p.x(476),p.z(229),6.4,0,.03);
   k.blocker(p.x(476),1.5,p.z(229),.34,3,.34);
 
-  // ---- gated bay in the car park
-  p.wall(599.4, 266, 599.4, 311, 2.4, RUST, { gaps: [[288, 3]], t: .08 });
-  p.wall(599.4, 266, 613, 266, 2.4, RUST, { t: .08 }); p.wall(599.4, 311, 613, 311, 2.4, RUST, { t: .08 });
-  freightCrate(607,272,1.3); freightCrate(607,304,1.2);
+  // ---- raised beds: one along the office face, one island in the car park
+  const BED = .78;
+  function bed(u1,v1,u2,v2) {
+    const x1 = p.x(u1), x2 = p.x(u2), z1 = p.z(v1), z2 = p.z(v2), t = .24;
+    k.box((x1+x2)/2,BED/2,(z1+z2)/2,x2-x1,BED,z2-z1,SLAB);
+    for (const x of [x1+t/2,x2-t/2]) k.box(x,BED+.05,(z1+z2)/2,t,.1,z2-z1,SLAB);
+    for (const z of [z1+t/2,z2-t/2]) k.box((x1+x2)/2,BED+.05,z,x2-x1-2*t,.1,t,SLAB);
+    meadow(x1+t,z1+t,x2-t,z2-t,BED+.012,() => .12);
+    beds.push([x1+t,z1+t,x2-t,z2-t]);
+  }
+  const beds = [];
+  bed(550.3,230,560.5,311); bed(560.5,266,570,311); bed(599.5,266,612.8,311);
+  for (const [u,v,h] of [[565.5,279,6.2],[606,276,7.4],[606,299,6.4]]) {
+    birch(p.x(u),p.z(v),h,3,BED);
+    k.blocker(p.x(u),BED+1.4,p.z(v),.3,2.8,.3);
+  }
+  freightCrate(607,240,1.3); freightCrate(604,322,1.2);
 
   // ---- container yard and the tank pen
   const weights = prints(surface(256,293,(ctx,random) => {
@@ -5201,6 +5213,7 @@ function buildDeadLease(scene, colliders) {
     return Math.min(1,e*.55+(patchy(x*.6,z*.6)>.6 ? .3 : .8)); };
   sow(p.x(549.5),p.z(150),p.x(613.5),p.z(353),0,2600,lot);
   sow(p.x(456),p.z(193),p.x(491.5),p.z(258),.03,420,yard);
+  for (const [a,b,c,d] of beds) sow(a,b,c,d,BED,Math.round((c-a)*(d-b)*9),() => .1,1.25);
   const grass = new THREE.BufferGeometry();
   grass.setAttribute('position',new THREE.Float32BufferAttribute(blades,3));
   grass.setAttribute('color',new THREE.Float32BufferAttribute(bladeTint,3));
