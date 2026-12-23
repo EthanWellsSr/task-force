@@ -1112,6 +1112,17 @@ function updatePlayer(dt) {
 let swayT = 0, cookDip = 0;
 const _ss = u => u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u); // clamped smoothstep
 
+// #29: explosion shake state. Blast paths (throwables.js) write a distance-
+// scaled kick here; the camera code below decays it over ~300 ms. Reduced
+// motion drops the shake entirely at the source.
+const _shake = { t: 0, amp: 0 };
+function addExplosionShake(dist) {
+  if (UI.settings.reducedMotion || dist >= 16) return; // out past the kick radius
+  const f = Math.pow(1 - dist / 16, 1.4); // strongest point-blank, fades with range
+  _shake.amp = Math.max(f, _shake.amp * (_shake.t / 0.3)); // keep a stronger live shake
+  _shake.t = 0.3;
+}
+
 function updateCameraAndViewmodel(dt) {
   const def = curW().def;
   swayT += dt;
@@ -1125,6 +1136,16 @@ function updateCameraAndViewmodel(dt) {
   }
   G.camera.position.set(player.pos.x, player.pos.y + eyeHeight(), player.pos.z);
   G.camera.rotation.set(pitch, yaw, 0);
+
+  // #29: explosion shake — decaying rotational kick, phases off G.time so the
+  // wobble reads as impact rather than a slow drift
+  if (_shake.t > 0) {
+    _shake.t = Math.max(0, _shake.t - dt);
+    const k = _shake.amp * (_shake.t / 0.3); // linear decay from the impact moment
+    G.camera.rotation.y += Math.sin(G.time * 97) * 0.055 * k;
+    G.camera.rotation.x += Math.sin(G.time * 61 + 2.1) * 0.045 * k;
+    G.camera.rotation.z += Math.sin(G.time * 131 + 4.2) * 0.07 * k;
+  }
 
   // melee: quick-swap to the knife and slash across the screen — pure lerp
   // keyframes off meleeT; the knife hides exactly when canFire's melee gate

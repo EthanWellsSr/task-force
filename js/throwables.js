@@ -1068,7 +1068,9 @@ function playFragExplosionFx(p) {
       p.z + (Math.random() - 0.5) * 1.6);
     fxFire(_victimAt, 0.3 + Math.random() * 0.3, 1.2 + Math.random());
   }
-  AudioSys.explosion(Math.hypot(p.x - player.pos.x, p.z - player.pos.z), audioPan(_blastAt));
+  const dist = Math.hypot(p.x - player.pos.x, p.z - player.pos.z);
+  addExplosionShake(dist); // #29: distance-scaled camera kick (no-op under reduced motion)
+  AudioSys.explosion(dist, audioPan(_blastAt));
 }
 
 // #16b: a throwable carries its `owner` (the thrower) so a bot's frag
@@ -1125,7 +1127,9 @@ function claymoreDetonate(t) {
   };
   _blastAt.set(p.x, p.y + 0.2, p.z);
   fxFire(_blastAt, 0.3, 3.5);
-  AudioSys.explosion(Math.hypot(p.x - player.pos.x, p.z - player.pos.z), audioPan(_blastAt));
+  const dist = Math.hypot(p.x - player.pos.x, p.z - player.pos.z);
+  addExplosionShake(dist); // #29: directional blast still kicks the camera
+  AudioSys.explosion(dist, audioPan(_blastAt));
   for (const b of G.bots) {
     if (!b.alive) continue;
     if (b.team === owner.team && b !== owner) continue; // teammates safe

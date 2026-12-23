@@ -4,12 +4,6 @@ Scope rules I'm using: single-file or tight edits to existing modules, testable 
 opening index.html or running checks/*.cjs, no new toolchains or assets beyond what's
 in the repo. Easiest first:
 
-29. Explosion shake. When a grenade, C4, or streak blast goes off near the player,
-    kick the camera with a short distance-scaled shake that decays in ~300 ms;
-    reduced motion drops it entirely. Wire the blast path in throwables.js into
-    a small shake state read by the render loop, and verify in Playwright that
-    shaking is non-zero right after a scripted close blast and settles back to
-    zero with no pad involvement.
 30. Gun game tier banner. The ladder swaps your weapon silently on every tier-up and
     on knife/tomahawk/throwing-knife demotions (advanceGunGame, js/main.js); flash a
     short crosshair banner naming the new gun on any change — amber for an upgrade,
@@ -60,6 +54,13 @@ in the repo. Easiest first:
     the opening draw; animation suppressed under reduced motion, color cue only);
     verify in Playwright that switching rifle-to-pistol pulses both elements, the
     opening draw stays quiet, and re-selecting the same slot changes nothing.
+38. Sprint-exhaustion lockout cue. Stamina bottoms out and sprint hard-locks
+    until it regenerates past the hysteresis floor — but #sprintBar just sits
+    empty, so the lockout reads as "still regenerating" rather than "locked".
+    On the exhaustion edge, flash the sprint bar once (amber class), re-arm when
+    stamina climbs back over the floor or a fresh sprint begins; reduced motion
+    keeps only the color cue. Verify in Playwright that draining stamina fires
+    the cue exactly once per lockout cycle and that recovery never re-triggers it.
 
 Notes on my odds: items 3, 4, 7 are solid fits for me — mostly reading code,
 small targeted edits, verifiable in place. Items 2, 6, 8, 9 need more taste but are doable.
