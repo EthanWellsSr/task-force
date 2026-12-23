@@ -1726,6 +1726,21 @@ const UI = {
 
   // banked-killstreak selector under the minimap (null hides it)
   setJammed(on) { this.$('jamTag').classList.toggle('hidden', !on); },
+  // #56: the jam tag's plain strip counts the window down while a jam is
+  // live — refreshStreakTag only fires on start/end transitions, so the
+  // per-frame seconds ride drawMinimap. null (or an expired window) resets
+  // the text to the static strip so a fresh deploy never shows a stale count.
+  setJamCountdown(sec) {
+    const c = this._hudCache;
+    if (sec === null || sec <= 0) {
+      if (c.jamSec !== null) { c.jamSec = null; this.$('jamTag').textContent = 'COMMS JAMMED'; }
+      return;
+    }
+    const s = Math.max(1, Math.ceil(sec));
+    if (c.jamSec === s) return;
+    c.jamSec = s;
+    this.$('jamTag').textContent = 'COMMS JAMMED ' + s + 'S';
+  },
 
   // #54: UAV uptime chip — amber "UAV nS" countdown while a friendly UAV
   // window is running; passing 0 hides it. Text-only, so reduced motion

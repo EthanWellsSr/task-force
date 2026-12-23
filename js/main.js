@@ -442,6 +442,9 @@ function drawMinimap() {
   // lapses, swallowed while jammed, and a jam ending mid-UAV hands the
   // window its remainder because uavUntil was never cleared.
   UI.setUavChip(jammed ? 0 : Math.max(0, Math.ceil(G.uavUntil - G.time)));
+  // #56: while your comms are jammed the tag counts the window down instead of
+  // reading like a fresh deploy; null the moment it lapses resets the strip.
+  UI.setJamCountdown(jammed ? G.jamUntil - G.time : null);
   if (jammed) {
     mmCtx.clearRect(0, 0, 150, 150);
     mmCtx.globalAlpha = 0.4;

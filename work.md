@@ -4,19 +4,6 @@ Scope rules I'm using: single-file or tight edits to existing modules, testable 
 opening index.html or running checks/*.cjs, no new toolchains or assets beyond what's
 in the repo. Easiest first:
 
-56. Jam-window countdown on the comms tag. A Counter-UAV jam blacks out your
-    minimap and kills its UAV benefit for 15 s (G.jamUntil, js/streaks.js),
-    but #jamTag is a static ON/OFF strip — with nothing counting down, a jam
-    that just landed reads the same as one about to expire, and re-pushing into
-    a dead window feels like a bug. While commsJammed(player) holds, swap the
-    tag text to "COMMS JAMMED nS" ticking from G.jamUntil (refresh on the
-    jam-start/end transition drawMinimap already tracks, plus per-frame while
-    shown); it reverts to the plain strip the moment the window lapses or the
-    jam lifts; text-only so reduced motion needs no path; verify in Playwright
-    that a deployed enemy CUAV shows a plausible countdown ticking down, an
-    expired jam never shows one, and a friendly-side deployer never sees the
-    tag at all.
-
 57. Match-point tell on the scorebar. The score segments fill toward the goal
     (--won in updateScores, js/ui.js) and pulse when a side scores (#27), but
     nothing marks the moment a team or FFA leader sits one point from victory —
@@ -112,6 +99,22 @@ in the repo. Easiest first:
     settings.reducedMotion; verify in Playwright that with the setting on the
     countdown goes static and the strobe slows to a dip while both states are
     live, and that turning it off restores the original loops.
+
+65. CUAV jam-window readout for the deployer. Buying a Counter-UAV opens a
+    15 s window where enemy bots lose all gunfire intel (deployCounterUav
+    writes G.jamUntil/jamTeam, js/streaks.js) — the push timing that window
+    buys is exactly what a deployer needs to know, yet the only cue is one
+    audio sting: #jamTag lights when YOUR comms jam (#56 now counts it down),
+    and since bots never deploy streaks your own enemy-side jam gets no readout
+    at all. While a jam window is live that does NOT affect you
+    (G.jamUntil > G.time and !commsJammed(player)), pin one small amber chip in
+    the #streaks block reading "CUAV JAM nS" ticking from G.jamUntil — same
+    per-frame slot as the UAV uptime chip, hidden the instant the window lapses
+    or your own comms jam (#jamTag owns that readout), and FFA's all-lobby jam
+    counts since you deploy into it unharmed; text-only so reduced motion needs
+    no path; verify in Playwright that a real KILLSTREAKS.cuav.deploy() raises
+    the chip with a plausible countdown, an expired window hides it, your own
+    jammed side suppresses it, and a fresh match stays quiet.
 
 
 Notes on my odds: items 3, 4, 7 are solid fits for me — mostly reading code,
