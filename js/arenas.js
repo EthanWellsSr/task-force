@@ -580,6 +580,69 @@ function buildBreachworks(scene, colliders) {
     }
   });
 
+  // Positions are shared by the floor stains and loose fragments. A local
+  // sequence keeps each scatter stable across restarts and graphics checks.
+  function scatterSeed(seed) {
+    return () => {
+      seed = (Math.imul(seed,1664525)+1013904223) >>> 0;
+      return seed/4294967296;
+    };
+  }
+  const spalls = [];
+  const chipRandom = scatterSeed(677);
+  for (const [x,z] of p.points([[425,429],[456,431],[478,427],[505,431],
+    [450,316],[485,305],[426,267],[462,238],[379,290],[502,199],[530,275],
+    [362,150],[395,338],[477,177],[387,221],[514,325],[346,310]])) {
+    for (let n=0;n<6;n++) {
+      const angle = chipRandom()*Math.PI*2, distance = chipRandom()*1.32;
+      spalls.push([x+distance*Math.cos(angle),z+distance*Math.sin(angle),.033+chipRandom()**2*.089]);
+    }
+  }
+  // One draw for all the loose aggregate. The lower facets sit in the slab.
+  const chips = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1),k.mat(0xffffff),spalls.length*6);
+  const chipPose = new THREE.Object3D();
+  spalls.forEach(([x,z,r],i) => {
+    for (let n=0;n<6;n++) {
+      const t = chipRandom()*Math.PI*2, d = r*(1.1+chipRandom()*4);
+      const size = r*(.12+.32*chipRandom());
+      chipPose.position.set(x+Math.cos(t)*d,.002,z+Math.sin(t)*d);
+      chipPose.rotation.set(0,chipRandom()*Math.PI,0);
+      chipPose.scale.set(size,size*.43,size*(.4+chipRandom()*.55));
+      chipPose.updateMatrix();
+      chips.setMatrixAt(i*6+n,chipPose.matrix);
+      chips.setColorAt(i*6+n,new THREE.Color([0x867e6d,0xaaa08c,0x605948,0xb6a98e][n%4]));
+    }
+  });
+  chips.receiveShadow = true;
+  chips.frustumCulled = false;
+  scene.add(chips);
+
+  if (typeof document !== 'undefined') {
+    // Small impact edges need more texels than the hall-wide dust layer.
+    const pits = paintLayer(256,256,219,(ctx,random) => {
+      for (let n=0;n<16;n++) {
+        const x = 32+n%4*64, y = 32+Math.floor(n/4)*64;
+        for (const [r,tint] of [[19,'#b3a58d'],[16,'#716452'],[11,'#423a2e'],[6,'#302b25']]) {
+          ctx.beginPath();
+          ctx.fillStyle = tint;
+          for (let j=0;j<17;j++) {
+            const a = j*Math.PI*2/17, d = r*(.58+random()*.73);
+            ctx.lineTo(x+Math.cos(a)*d,y+Math.sin(a)*d);
+          }
+          ctx.fill();
+        }
+        for (let i=0;i<92;i++) {
+          ctx.fillStyle = i%3 ? '#443a2b99' : '#ded4b591';
+          ctx.fillRect(x+random()*38-19,y+random()*38-19,1+random()*2,2);
+        }
+      }
+    });
+    const pockmarks = rangeFaces(pits,face => spalls.forEach(([x,z,r],i) => {
+      face(x-r*1.8,0,z+r*1.3,[r*3.6,0,0],[0,0,-r*2.6],i%4/4,Math.floor(i%16/4)/4,.25,.25);
+    }));
+    pockmarks.alphaTest = .4;
+  }
+
   // World-sized overlay keeps cracks unique and tyre marks under the wrecks.
   if (typeof document !== 'undefined') {
     const map = paintLayer(1024, 2048, 541, (ctx, random) => {
@@ -658,6 +721,7 @@ function buildBreachworks(scene, colliders) {
         ctx.restore();
       }
 
+      for (const [x,z,r] of spalls) stain(x,z,r*3.4,'#30261fa0');
     });
     const wear = new THREE.Mesh(new THREE.PlaneGeometry(1024/30,2048/30),
       new THREE.MeshBasicMaterial({ map, transparent:true, depthWrite:false, polygonOffset:true, polygonOffsetFactor:-1, polygonOffsetUnits:-1 }));
