@@ -3874,10 +3874,14 @@ function buildDeadLease(scene, colliders) {
   // Distemper over plaster: celadon dado, a brushed line, bare skim above.
   // Mould creeps down from the slab and paint sheds in curled flakes.
   k.mat(INNER).map = surface(1024,218,(ctx,random) => {
-    const m = 1024/6, dado = 1.22*m, head = 3.3*m;
+    const m = 1024/6, dado = 1.3*m, plinth = .58*m, head = 3.3*m;
     ctx.fillStyle = '#cbc9bd'; ctx.fillRect(0,0,1024,1024);
     ctx.fillStyle = '#93a68f'; ctx.fillRect(0,0,1024,dado);
     ctx.fillStyle = '#6d8069'; ctx.fillRect(0,dado,1024,5);
+    // Below the green the finish is gone, back to bare grey render.
+    ctx.fillStyle = '#85847a'; ctx.fillRect(0,0,1024,plinth);
+    ctx.fillStyle = '#5b5e52'; ctx.fillRect(0,plinth-3,1024,4);
+    for (let x=0;x<1024;x+=2) { const h = (Math.sin(x*.049)+Math.sin(x*.123)+Math.sin(x*.31))*3+random()*5; ctx.fillStyle = '#85847a'; if (h>0) ctx.fillRect(x,plinth,2,h); }
     ctx.fillStyle = '#5c5e53'; ctx.fillRect(0,0,1024,.13*m);
     const blot = (x,y,r,tone,n = 9) => {
       ctx.fillStyle = tone;
@@ -4551,6 +4555,28 @@ function buildDeadLease(scene, colliders) {
     if (clear(x,z,.2)) invoices.place(x,.027+i*.00006,z,litter()*7,.21,.297,true);
   }
   invoices.finish();
+  // Old newspaper: whole spreads, drifted deepest against the walls.
+  const press = prints(surface(512,1986,(ctx,random) => {
+    ctx.fillStyle = '#8f8b7b'; ctx.fillRect(0,0,512,512);
+    ctx.fillStyle = '#6d695b'; ctx.fillRect(254,0,4,512);
+    ctx.fillStyle = '#2b2a25'; ctx.font = 'bold 58px serif'; ctx.fillText('ТРУД',22,62); ctx.font = 'bold 30px serif'; ctx.fillText('НА СТРОЙКЕ',282,48,210);
+    ctx.fillRect(18,74,222,3); ctx.fillRect(276,62,218,2);
+    for (const [x,y,h] of [[18,88,404],[94,88,170],[170,88,404],[276,76,150],[352,250,240],[428,76,416]]) for (let j=0;j<h;j+=7) { ctx.fillStyle = '#35342d99'; ctx.fillRect(x,y+j,58+random()*10,3); }
+    for (const [x,y,w,h] of [[94,270,70,96],[352,78,68,140],[276,246,68,110]]) {
+      const g = ctx.createLinearGradient(x,y,x+w,y+h); g.addColorStop(0,'#5f5c51'); g.addColorStop(1,'#312f2a'); ctx.fillStyle = g; ctx.fillRect(x,y,w,h);
+    }
+    for (let i=0;i<40;i++) { const x = random()*512, y = random()*512, r = 20+random()*80, g = ctx.createRadialGradient(x,y,0,x,y,r); g.addColorStop(0,'#4a3f2850'); g.addColorStop(1,'#4a3f2800'); ctx.fillStyle = g; ctx.fillRect(x-r,y-r,2*r,2*r); }
+    ctx.globalCompositeOperation = 'destination-out'; ctx.fillStyle = '#000';
+    for (let i=0;i<26;i++) { const a = random()*4|0, t = random()*512, r = 6+random()*26; ctx.beginPath(); ctx.arc(a<2?t:a===2?0:512,a===0?0:a===1?512:t,r,0,7); ctx.fill(); }
+  }),.5);
+  // Offices and corridors only; the machine shop stays swept bare.
+  const shops = floors.length; floors.length -= 3;
+  for (let i=0;i<330;i++) {
+    const [x,z] = spot(), s = .6+litter()*.35;
+    if (clear(x,z,.24)) press.place(x,.0275+i*.00004,z,litter()*7,s,s*.72,true);
+  }
+  press.finish();
+  while (floors.length<shops) floors.push([376,22,564,118]);
   // Fallen plaster, brick ends and tile from the walls and ceilings.
   {
     const bits = [], tint = new THREE.Color();
@@ -4598,7 +4624,31 @@ function buildDeadLease(scene, colliders) {
     sack.castShadow = sack.receiveShadow = true;
     scene.add(sack);
   }
-  rack(394.5,236,.5,3); rack(496,299,.5,3);
+  // Iron bunks from the works hostel: striped ticking, a pillow, a blanket.
+  const ticking = new THREE.MeshLambertMaterial({map:surface(256,88,(ctx,random) => {
+    ctx.fillStyle = '#7d8073'; ctx.fillRect(0,0,256,256);
+    for (let x=0;x<256;x+=16) { ctx.fillStyle = '#4e5c58'; ctx.fillRect(x,0,5,256); ctx.fillStyle = '#5d5140'; ctx.fillRect(x+9,0,1.5,256); }
+    for (let i=0;i<34;i++) { const x = random()*256, y = random()*256, r = 12+random()*50, g = ctx.createRadialGradient(x,y,0,x,y,r); g.addColorStop(0,i%3?'#3a2f1e70':'#6b4a2a66'); g.addColorStop(1,'#3a2f1e00'); ctx.fillStyle = g; ctx.fillRect(x-r,y-r,2*r,2*r); }
+  })});
+  function bunk(u,v,seed) {
+    const x = p.x(u), z = p.z(v), w = .86, d = 2, random = sequence(seed), iron = 0x33382f;
+    k.blocker(x,.95,z,w,1.9,d);
+    k.trim(scene,add => {
+      for (const a of [-1,1]) for (const b of [-1,1]) add(x+a*(w/2-.025),.96,z+b*(d/2-.025),.05,1.92,.05,iron);
+      for (const y of [.38,.98,1.56]) {
+        for (const a of [-1,1]) add(x+a*(w/2-.025),y,z,.04,.07,d,iron);
+        for (const b of [-1,1]) { add(x,y,z+b*(d/2-.025),w,.07,.04,iron); add(x,y+.24,z+b*(d/2-.025),w,.03,.03,iron); }
+        for (let i=0;i<7;i++) add(x,y,z-.84+i*.28,w,.015,.03,0x4b4234);
+      }
+    });
+    const lay = (geometry,m,a,y,b,r=0) => { const q = new THREE.Mesh(geometry,m); q.position.set(x+a,y,z+b); q.rotation.y = r; q.castShadow = q.receiveShadow = true; scene.add(q); };
+    for (const [i,y] of [.44,1.04,1.62].entries()) {
+      lay(Graphics.bevel ? Graphics.bevel(w-.08,.13,1.86) : new THREE.BoxGeometry(w-.08,.13,1.86),ticking,0,y+.05,(random()-.5)*.08,(random()-.5)*.03);
+      if (random()<.8) lay(new THREE.SphereGeometry(.5,14,8).scale(.62,.16,.4),k.mat([0x6d5f48,0x7a7460][i%2]),(random()-.5)*.1,y+.17,-.68,(random()-.5)*.4);
+      if (i!==1) lay(new THREE.BoxGeometry(w+.02,.05,.75),k.mat([0x4d4a3a,0x3f4a47][i>>1]),0,y+.125,.45+(random()-.5)*.2,(random()-.5)*.05);
+    }
+  }
+  bunk(396,231,41); bunk(396,241.5,42); bunk(494,294,43); bunk(494,304.5,44); rack(546.5,257.5-14,.5,2.4);
   // Ply wardrobes, one door hanging, and spare boards against the wall.
   function wardrobe(u,v,side) {
     const x = p.x(u), z = p.z(v), wood = 0x5f4229;
