@@ -437,8 +437,8 @@ function buildBreachworks(scene, colliders) {
   const k = new MapKit(scene, colliders);
   const p = new Blueprint(k, 440.5, 252, .16);
   const W = 16.6, D = 31.7, SHELL = 6.5;
-  const STEEL = 0x5b6673, STEEL2 = 0x556070, STEELD = 0x49525c, GLASS = 0x2a3138,
-        TRUSS = 0x3f4750, FLOOR = 0x8a857c, PLY = 0xb08a50, PLY2 = 0x9c7a42,
+  const STEEL = 0x78807d, STEEL2 = 0x767b76, STEELD = 0x434945,
+        TRUSS = 0x373933, FLOOR = 0x898478, PLY = 0xc6a26c, PLY2 = 0xab8655,
         WOOD = 0x8a6d4a, BOARD = 0x8a8478, SANDBAG = 0x8f8060, CRATE = 0x6f5f3f;
   const ns = { solid: false }, nsf = { solid: false, shadow: false };
   scene.background = new THREE.Color(0x9aa4ae);
@@ -456,8 +456,37 @@ function buildBreachworks(scene, colliders) {
     k.blocker(s * (W + .8), 7, 0, 1, 14, D * 2 + 4);
     k.blocker(0, 7, s * (D + .8), W * 2 + 4, 14, 1);
   }
-  k.mat(GLASS).emissive.setHex(0x728897);
-  k.mat(0xfff7d6).emissive.setHex(0xc5bf9f);
+  // Keep the roof open from above for aerial cameras. The two continuous
+  // roof lights cast bands of daylight across the course.
+  const roof = 9.6, bay = D * 2 / 9;
+  for (const sign of [-1, 1]) {
+    k.box(sign * (W + .2), (roof + SHELL) / 2, 0, .4, roof - SHELL, D * 2, STEEL, ns);
+    k.box(0, (roof + SHELL) / 2, sign * (D + .2), W * 2 + .8, roof - SHELL, .4, STEEL2, ns);
+  }
+  for (const [x, width] of [[-14.3, 4.6], [0, 11], [14.3, 4.6]]) {
+    const sheet = new THREE.Mesh(new THREE.PlaneGeometry(width, D * 2), k.mat(STEEL));
+    sheet.rotation.x = Math.PI / 2;
+    sheet.position.set(x, roof, 0);
+    sheet.castShadow = true;
+    sheet.frustumCulled = false;
+    scene.add(sheet);
+  }
+  // Keep the glowing tubes and frosted windows in a single unlit batch.
+  const lamps = new THREE.Group();
+  k.trim(lamps, add => {
+    for (let i = 0; i < 9; i++) {
+      const z = -D + (i + .5) * bay;
+      for (const x of [-9, 0, 9]) add(x, 7.96, z, .31, .05, 2.6, 0xfff2cc);
+      for (const sign of [-1, 1])
+        add(sign * (W - .04), 4.9, z, .08, 1.2, bay - 1.6, 0xa8bcc3);
+    }
+    for (const sign of [-1, 1]) for (let i = 0; i < 4; i++)
+      add(-W + (i + .5) * W / 2, 4.9, sign * (D - .04), W / 2 - 1.6, 1.2, .08, 0xa8bcc3);
+  });
+  lamps.children[0].material = new THREE.MeshBasicMaterial();
+  lamps.children[0].frustumCulled = false;
+  scene.add(lamps);
+
   k.trim(scene, add => {
     for (const s of [-1, 1]) {
       for (const end of [false, true]) {
@@ -468,26 +497,36 @@ function buildBreachworks(scene, colliders) {
         panel(0, .45, .04, half * 2, .9, .08, STEELD);
         panel(0, 1, .06, half * 2, .15, .06, 0xeaa843);
         const bays = end ? 4 : 9, width = half * 2 / bays;
-        for (let i = 0; i <= bays; i++) panel(-half + i * width, SHELL / 2, .06, .4, SHELL, .14, STEELD);
+        for (let i = 0; i <= bays; i++) panel(-half + i * width, roof / 2, .06, .4, roof, .14, STEELD);
         for (let i = 0; i < bays; i++) {
           const u = -half + (i + .5) * width;
-          panel(u, 4.9, .04, width - 1.6, 1.2, .08, GLASS);
+          panel(u, 4.24, .14, width - 1.35, .1, .28, STEELD);
           for (const y of [4.3, 4.9, 5.5]) panel(u, y, .1, width - 1.5, .055, .065, TRUSS);
           for (let j = -2; j <= 2; j++) panel(u + j * (width - 1.6) / 4, 4.9, .1, .055, 1.25, .065, TRUSS);
         }
       }
     }
-    // Glazed roof: trusses and purlins only, open to the light.
     for (let i = 0; i <= 9; i++) {
-      const z = -D + i * D * 2 / 9;
-      add(0, 6.55, z, W * 2, .35, .22, TRUSS);
+      const z = -D + i * bay;
+      for (const y of [8.4, 9.38]) add(0, y, z, W * 2, .18, .22, TRUSS);
+      for (const x of [-W + .3, W - .3]) add(x, 8.85, z, .55, 1.4, .3, STEELD);
       if (i < 9) for (const x of [-9, 0, 9]) {
-        add(x, 6.05, z + 3.5, .38, .2, 2.8, 0x272e36);
-        add(x, 5.94, z + 3.5, .3, .035, 2.6, 0xfff7d6);
+        add(x, 8.08, z + bay / 2, .42, .18, 2.8, TRUSS);
+        for (const offset of [-1, 1]) add(x, 8.75, z + bay / 2 + offset, .035, 1.2, .035, TRUSS);
       }
     }
-    for (const x of [-12, -6, 0, 6, 12]) add(x, 6.8, 0, .16, .2, D * 2, TRUSS);
+    for (const x of [-12, -9, -5.5, 0, 5.5, 9, 12]) add(x, 9.49, 0, .16, .2, D * 2, TRUSS);
   });
+  // Alternating diagonal webs share one draw across all ten trusses.
+  const webs = new THREE.InstancedMesh(new THREE.BoxGeometry(), k.mat(TRUSS), 200);
+  const step = W / 10;
+  for (let i = 0; i < webs.count; i++) {
+    const m = new THREE.Matrix4().makeRotationZ((i % 2 ? -1 : 1) * Math.atan(.98 / step));
+    m.scale(new THREE.Vector3(Math.hypot(step, .98), .095, .12));
+    webs.setMatrixAt(i, m.setPosition(-W + (i % 20 + .5) * step, 8.89, -D + Math.floor(i / 20) * bay));
+  }
+  webs.frustumCulled = false;
+  scene.add(webs);
   k.box(-32, 5, -8, 14, 10, 60, 0x6a7480, nsf);
   k.box(32, 5, 6, 14, 10, 60, 0x707a86, nsf);
   k.box(4, 5, -52, 30, 10, 14, 0x66707c, nsf);
@@ -528,6 +567,36 @@ function buildBreachworks(scene, colliders) {
     p.deck([[pu(8), pv(27)], [pu(22), pv(27)], [pu(38), pv(27)], [pu(38), pv(9)]], 2);
   }
 
+  // Frame individual sheets without bridging the doorway and window cuts.
+  k.trim(scene, add => {
+    for (const mesh of scene.children) {
+      if (mesh.material !== k.mat(PLY)) continue;
+      const {width, height, depth} = mesh.geometry.parameters;
+      const {x, y, z} = mesh.position;
+      const alongX = width > depth, span = Math.max(width, depth);
+      const batten = (u, v, w, h, extra, tint) => alongX
+        ? add(x + u, v, z, w, h, depth + extra, tint)
+        : add(x, v, z + u, width + extra, h, w, tint);
+      if (span < .3 || height < .6) continue;
+      batten(0, y + height / 2 - .05, span + .008, .11, .045, 0x805d3a);
+      if (y - height / 2 < .01) batten(0, .1, span + .012, .2, .05, 0x66513b);
+      const sheets = Math.ceil(span / 1.6);
+      for (let i = 0; i <= sheets; i++)
+        batten((i / sheets - .5) * (span - .1), y, .085, height - .01, .075, 0x99764c);
+    }
+    for (const sign of [-1, 1]) {
+      const x = p.x(sign > 0 ? 446 : 453), z = p.z(sign > 0 ? 110 : 386);
+      const paint = sign > 0 ? 0x35545b : 0x8e3924;
+      for (const y of [.12, 1.95]) add(x, y, z - sign * .01, 4.8, .18, .08, 0x705138);
+      for (const offset of [-2.32, 2.32]) {
+        add(x + offset, 1, z - sign * .035, .16, 2, .12, 0x896640);
+        add(x + offset, 1.45, z - sign * .04, .165, .56, .13, paint);
+      }
+      for (let i = 0; i < 5; i++)
+        add(x - sign * 3.552, .4 * (i + 1) - .035, z + sign * (.07 + .55 * i), 1.87, .07, .04, 0xe5ac44);
+    }
+  });
+
   // ---- central tower: switchback stair inside four posts up to a deck,
   // railed except on the south side above the landing circle.
   const tx = p.x(436), tz = p.z(243), tw = 1.75, td = 2.4;
@@ -549,6 +618,22 @@ function buildBreachworks(scene, colliders) {
   for (const sx of [-1, 1]) for (const sz of [-1, 1])
     k.box(tx + sx * (tw + .1), 6.9, tz + sz * (td + .1), .16, 1.8, .16, WOOD, ns);
   k.box(tx, 7.8, tz, tw * 2 + .8, .14, td * 2 + .8, PLY2, ns);
+  k.trim(scene, add => {
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+      const x = tx + sx * (tw + .1), z = tz + sz * (td + .1);
+      for (const y of [.22, 4.62, 5.91, 7.52]) {
+        add(x, y, z, .26, .27, .26, TRUSS);
+        for (const dy of [-.07, .07]) add(x, y + dy, z, .055, .055, .28, 0xa9a697);
+      }
+      for (const y of [1.15, 1.46]) add(x, y, z, .21, .15, .21, 0xe9b343);
+    }
+    for (const sx of [-1, 1]) {
+      add(tx + sx * (tw + .1), 7.67, tz, .19, .18, td * 2 + .8, 0x634a36);
+      add(tx + sx * .85, 4.64, tz + td + 1.1, 1.68, .25, .08, TRUSS);
+      for (let i = 0; i < 5; i++)
+        add(tx + sx * (.2 + .32 * i), 4.64, tz + td + 1.15, .15, .23, .025, 0xe2ad43);
+    }
+  });
   const disc = (x, y, z, r, color) => {
     const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, .02, 36), k.mat(color));
     m.position.set(x, y, z); m.receiveShadow = true; scene.add(m);
@@ -635,6 +720,55 @@ function buildBreachworks(scene, colliders) {
       add(x - .03, y, z + a, .03, h, l, c);
   });
 
+  // One weathered paint atlas for the two stations and their firing ports.
+  if (typeof document !== 'undefined') {
+    const canvas = document.createElement('canvas');
+    canvas.width = 1024; canvas.height = 512;
+    const ctx = canvas.getContext('2d');
+    const positions = [], uvs = [], indices = [];
+    function stencil(row, x, y, z, w, face) {
+      const base = positions.length / 3;
+      for (const [u,v] of [[0,0],[1,0],[1,1],[0,1]]) {
+        positions.push(x + face * (u - .5) * w, y + (v - .5) * w / 4, z);
+        uvs.push(u, (1 - row + v) / 2);
+      }
+      indices.push(base,base+1,base+2,base,base+2,base+3);
+    }
+    for (const row of [0,1]) {
+      ctx.save();
+      ctx.translate(0, row * 256);
+      ctx.fillStyle = row ? '#983e26' : '#30565e';
+      ctx.fillRect(6, 8, 1012, 240);
+      ctx.fillStyle = '#efe6cf';
+      ctx.font = '900 210px Arial';
+      ctx.fillText(row ? '02' : '01', 24, 202);
+      ctx.fillRect(288, 35, 7, 186);
+      ctx.font = 'bold 52px monospace';
+      ctx.fillText('BW   /   TRAINING HALL', 332, 85);
+      ctx.font = '900 116px Arial';
+      ctx.fillText(row ? 'LIVE FIRE' : 'ASSEMBLY', 326, 205, 650);
+      ctx.restore();
+      const face = row ? 1 : -1;
+      stencil(row, p.x(row ? 453 : 446), 1.15, p.z(row ? 386 : 110) + face * .012, 3.75, face);
+      stencil(row, p.x(row ? 460 : 439), 1.52, p.z(row ? 350 : 146) - face * .012, 3.3, -face);
+    }
+    const pixels = ctx.getImageData(0,0,1024,512);
+    const grain = surfaceGrain.image.data;
+    for (let i = 0; i < pixels.data.length; i += 4)
+      if (grain[i % grain.length] < 211) pixels.data[i + 3] = 0;
+    ctx.putImageData(pixels,0,0);
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions,3));
+    geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs,2));
+    geometry.setIndex(indices);
+    geometry.computeVertexNormals();
+    const signs = new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({
+      map: new THREE.CanvasTexture(canvas), alphaTest: .45,
+    }));
+    signs.receiveShadow = true;
+    scene.add(signs);
+  }
+
   const spawns = {
     tf: p.points([[350, 78], [385, 78], [420, 78], [455, 78], [490, 78], [528, 78]]),
     sp: p.points([[350, 420], [380, 425], [412, 418], [440, 422], [472, 422], [518, 422]]),
@@ -645,8 +779,8 @@ function buildBreachworks(scene, colliders) {
     name: 'BREACHWORKS', bounds, spawns,
     graph: p.graph(bounds, 2.4, spawns),
     targets: [0, 1, 2, 3, 4, 5].map(i => [p.x(432 + i * 16), 1.1, p.z(434) - .071, Math.PI]),
-    sun: { color: 0xf4f0e4, intensity: .9, pos: [20, 40, -15] },
-    hemi: { sky: 0xaeb8c4, ground: 0x5a544a, intensity: .85 },
+    sun: { color: 0xffedce, intensity: 1.05, pos: [14, 40, -18] },
+    hemi: { sky: 0xcad2d3, ground: 0x817561, intensity: 1.08 },
     windows: k.windows,
   };
 }
