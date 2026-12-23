@@ -564,6 +564,9 @@ label { display:block; font-size:10px; letter-spacing:2px; color:#b7c1c9; margin
   font-size:10px; font-weight:800; letter-spacing:.6px; line-height:1.5; white-space:pre-line;
 }
 #jamTag { margin-top:4px; padding:7px 9px; background:#7c2018; color:#ffe3dd; font-size:10px; font-weight:800; letter-spacing:.6px; }
+/* #54: UAV uptime chip — amber countdown tag under the jam-tag slot; static
+   text, so reduced motion needs no path */
+#uavChip { margin-top:4px; padding:5px 9px; background:#3a2c08; color:#ffd479; font-size:10px; font-weight:800; letter-spacing:.6px; }
 #streakBanner {
   position:absolute; top:84px; left:50%; transform:translateX(-50%);
   padding:8px 40px; white-space:nowrap; font-size:15px; font-weight:800; letter-spacing:2px; color:#ffa068;

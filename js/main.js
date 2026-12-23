@@ -438,6 +438,10 @@ function drawMinimap() {
   // uavUntil — a jam that ends mid-UAV hands the UAV back its remainder.
   const jammed = commsJammed(player);
   if (jammed !== _jamTagShown) { _jamTagShown = jammed; refreshStreakTag(); }
+  // #54: UAV uptime chip rides this same frame — hidden once the window
+  // lapses, swallowed while jammed, and a jam ending mid-UAV hands the
+  // window its remainder because uavUntil was never cleared.
+  UI.setUavChip(jammed ? 0 : Math.max(0, Math.ceil(G.uavUntil - G.time)));
   if (jammed) {
     mmCtx.clearRect(0, 0, 150, 150);
     mmCtx.globalAlpha = 0.4;

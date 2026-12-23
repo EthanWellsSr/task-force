@@ -4,16 +4,6 @@ Scope rules I'm using: single-file or tight edits to existing modules, testable 
 opening index.html or running checks/*.cjs, no new toolchains or assets beyond what's
 in the repo. Easiest first:
 
-54. UAV uptime chip. A friendly UAV paints red enemy diamonds on the minimap for
-    20 s (G.uavUntil, set in js/streaks.js), but nothing on screen says how much
-    of that window is left — a comms jam gets its own COMMS JAMMED tag (#jamTag)
-    while the one streak whose whole job is handing you targeting info just
-    silently stops. While G.time < G.uavUntil and your comms aren't jammed, show
-    a small amber "UAV nS" countdown near the minimap block; it hides the instant
-    the window lapses or a jam swallows the map, and the text-only cue needs no
-    reduced-motion path; verify in Playwright that deploying a friendly UAV raises
-    the chip and ticks it down to zero, an enemy-jammed player never shows it while
-    the jam runs, and a second deploy re-arms the count.
 55. Incoming-strike tell on enemy napalm/airstrike. Enemy napalm and precision
     airstrikes rain canisters anywhere on the map (js/streaks.js _napalmDrops):
     the only warning is a distance-panned audio whistle per drop and world-space
@@ -107,6 +97,19 @@ in the repo. Easiest first:
     so reduced motion changes nothing; verify in Playwright that firing four
     rounds with one registered hit raises a chip reading 25%, an untouched player
     stays chip-less, and clearing the counters hides it again.
+
+63. Equipped-perk readout during a match. Perks are picked three-deep on the
+    loadout screen (PERKS in js/weapons.js, committed into player.perks) but
+    nothing mid-match says which ones are running — ninja's quieter steps,
+    hardline's discounted streaks, scavenger's corpse dots all fire invisibly,
+    and the only place a loadout ever lists them again is the post-match profile
+    card. Pin one small static chip near the vitals block listing the equipped
+    perk names (perkById lookups, tier order) for as long as the match runs;
+    perks never change mid-match so it can render once at deploy and hide when
+    the set empties; text-only so reduced motion needs no path; verify in
+    Playwright that committing one perk per tier raises a chip naming all three,
+    an empty perk set stays dark, and names map through perkById rather than raw
+    ids.
 
 
 Notes on my odds: items 3, 4, 7 are solid fits for me — mostly reading code,

@@ -1707,6 +1707,17 @@ const UI = {
   // banked-killstreak selector under the minimap (null hides it)
   setJammed(on) { this.$('jamTag').classList.toggle('hidden', !on); },
 
+  // #54: UAV uptime chip — amber "UAV nS" countdown while a friendly UAV
+  // window is running; passing 0 hides it. Text-only, so reduced motion
+  // needs no path.
+  setUavChip(sec) {
+    const el = this.$('uavChip');
+    if (!sec) { el.classList.add('hidden'); return; }
+    const text = 'UAV ' + sec + 'S';
+    if (el.textContent !== text) el.textContent = text; // once per second, not per frame
+    el.classList.remove('hidden');
+  },
+
   setStreakTag(text) {
     const el = this.$('streakTag');
     if (text) {
