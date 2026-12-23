@@ -2046,8 +2046,105 @@ function buildBreachworks(scene, colliders) {
   rangeBags(p.x(468), .55, p.z(321), 5.6, 1.1, .9, SANDBAG);
   rangeBags(p.x(486), .55, p.z(300), 2.6, 1.1, .9, SANDBAG);
   p.block(499, 336, 513, 364, .5, WOOD); p.block(484, 336, 499, 346, .5, WOOD);
-  k.barrel(p.x(535), p.z(300)); k.barrel(p.x(530), p.z(305));
-  k.barrel(p.x(345), p.z(330)); k.barrel(p.x(505), p.z(165));
+  // Four local skins keep their own paint, serial and damage pattern.
+  // Reuse MapKit's lathed shell and collider but bypass the generic drum
+  // batch, which assumes identical UVs for every barrel in the scene.
+  const drums = typeof document === 'undefined' ? surfaceGrain :
+    paintLayer(1024,2304,740,(ctx,random) => {
+      for (let i=0;i<4;i++) {
+        ctx.save();
+        ctx.translate(0,i*512);
+        ctx.beginPath();
+        ctx.rect(0,0,1024,512);
+        ctx.clip();
+        const enamel = ['#964631','#5f7268','#88402d','#a35b38'][i];
+        ctx.fillStyle = enamel;
+        ctx.fillRect(0,0,1024,512);
+        ctx.fillStyle = '#c1ac7d';
+        ctx.fillRect(0,379,1024,46);
+        ctx.fillRect(0,430,1024,7);
+        for (const x of [4,345,686]) {
+          ctx.save();
+          ctx.translate(x,305);
+          ctx.scale(1,-1);
+          ctx.fillStyle = '#ded0a8';
+          ctx.font = 'bold 39px monospace';
+          ctx.fillText('BW  '+(81+i),0,39);
+          ctx.fillRect(0,49,138,4);
+          ctx.font = 'bold 18px monospace';
+          ctx.fillText('RANGE STORES',0,78);
+          ctx.fillText('EMPTY / 200 L',0,103);
+          ctx.restore();
+        }
+        for (let n=0;n<185;n++) {
+          const u = random()*1024, v = random()*512, r = 9+random()*85;
+          const wash = ctx.createRadialGradient(u,v,0,u,v,r);
+          wash.addColorStop(0,n%3 ? '#25190e80' : '#f8d39778');
+          wash.addColorStop(1,'#47210900');
+          ctx.fillStyle = wash;
+          ctx.fillRect(u-r,v-r,r*2,r*2);
+        }
+        for (const y of [10,153,347,499]) {
+          ctx.fillStyle = '#351f159e';
+          ctx.fillRect(0,y-8,1024,17);
+          ctx.fillStyle = '#b79469';
+          ctx.fillRect(0,y+5,1024,3);
+          for (let j=0;j<149;j++) {
+            const x = random()*1024, run = 12+random()**3*106;
+            const rust = ctx.createLinearGradient(x,y,x,y-run);
+            rust.addColorStop(0,'#351e10ef');
+            rust.addColorStop(.28,'#95350586');
+            rust.addColorStop(1,'#ae421100');
+            ctx.fillStyle = rust;
+            ctx.fillRect(x,y+random()*10,1+random()*9,-run);
+          }
+        }
+        for (let n=0;n<7200;n++) {
+          ctx.fillStyle = ['#311d13ab','#d1aa777a','#a04b1ca8'][n%3];
+          ctx.fillRect(random()*1024,random()*512,1+random()**4*13,1+random()*3);
+        }
+        for (let n=0;n<8;n++)
+          metalHits(ctx,random,65+random()*894,70+random()*362,4,63,5.7);
+        ctx.restore();
+        // The recessed lid needs planar coordinates, separate from the rim.
+        ctx.save();
+        ctx.translate(128+i*256,2176);
+        const lid = ctx.createRadialGradient(0,0,0,0,0,126);
+        lid.addColorStop(0,enamel);
+        lid.addColorStop(.8,enamel);
+        lid.addColorStop(1,'#362012');
+        ctx.fillStyle = lid;
+        ctx.fillRect(-128,-128,256,256);
+        for (let n=0;n<2200;n++) {
+          ctx.fillStyle = n%3 ? '#2e180f73' : '#efc89361';
+          ctx.fillRect(random()*246-123,random()*246-123,random()*7,random()*3);
+        }
+        metalHits(ctx,random,-37,34,3,44,4);
+        ctx.restore();
+      }
+    });
+  const drumSkin = new THREE.MeshPhongMaterial({map:drums,vertexColors:true,shininess:11,specular:0x242018});
+  let drumIndex = 0;
+  function rangeDrum(x,z) {
+    const i = drumIndex++;
+    const start = scene.children.length;
+    k.barrel(x,z);
+    const drum = scene.children[start];
+    delete drum.userData.drum;
+    drum.material = drumSkin;
+    const {position,uv} = drum.geometry.attributes;
+    for (let j=0;j<position.count;j++) {
+      const height = position.getY(j)/1.1;
+      const u = position.getX(j), v = position.getZ(j);
+      if (height>.97 && Math.hypot(u,v)<.37)
+        uv.setXY(j,(128+i*256+u*340)/1024,(2176+v*340)/2304);
+      else uv.setY(j,(i*512+2+508*height)/2304);
+    }
+    drum.rotation.y = i*1.79;
+  }
+
+  rangeDrum(p.x(535), p.z(300)); rangeDrum(p.x(530), p.z(305));
+  rangeDrum(p.x(345), p.z(330)); rangeDrum(p.x(505), p.z(165));
   rangeCrate(p.x(372), p.z(120), 1.2, CRATE); rangeCrate(p.x(345), p.z(118), 1, CRATE);
   rangeCrate(p.x(372), p.z(370), 1.2, CRATE); rangeCrate(p.x(350), p.z(362), 1, CRATE);
   for (const u of [512, 536]) k.box(p.x(u), .42, p.z(212), 1.5, .84, .8, WOOD);
