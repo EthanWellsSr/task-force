@@ -5117,10 +5117,10 @@ function buildDeadLease(scene, colliders) {
   }));
   const bodywork = new THREE.MeshPhongMaterial({map:patina,vertexColors:true,
     side:THREE.DoubleSide,shininess:12,specular:0x171717});
-  function sedan(u,v,paint,burnt=false) {
-    const x = p.x(u), z = p.z(v), random = sequence(u);
-    k.blocker(x,.55,z,1.8,1.1,4.2);
-    k.blocker(x,1.35,z+.2,1.7,.7,2);
+  function sedan(u,v,paint,yaw=0,burnt=false) {
+    const x = p.x(u), z = p.z(v), random = sequence(Math.round(u)), built = scene.children.length;
+    p.turned(x,z,1.8,4.2,yaw,1.1);
+    p.turned(x+.2*Math.sin(yaw),z+.2*Math.cos(yaw),1.7,2,yaw,.7,1);
     const vertices = [], colors = [], uv = [], index = [];
     function panel(a,b,c,d,color,glass=false) {
       const i = vertices.length/3, tint = new THREE.Color(color), start = random();
@@ -5159,7 +5159,7 @@ function buildDeadLease(scene, colliders) {
     panel(roofline[0],roofline[1],roofline[4],roofline[5],paint);
     panel(roofline[1],roofline[2],roofline[3],roofline[4],paint);
     panel(roofline[5],roofline[6],roofline[7],roofline[0],paint);
-    if (u===592) plates.place(x,.81,z+2.131,0,.49,.16);
+    if (!burnt) plates.place(x+2.131*Math.sin(yaw),.81,z+2.131*Math.cos(yaw),yaw,.49,.16);
     for (const side of [-1,1]) {
       const a = side*.852, b = side*.72;
       panel([b,1.63,.13],[b,1.63,.23],[a,1.06,.25],[a,1.06,.14],0x171918);
@@ -5209,9 +5209,20 @@ function buildDeadLease(scene, colliders) {
     }
     wheels.castShadow = wheels.receiveShadow = true;
     scene.add(wheels);
+    // Everything above is drawn square to the plan. Swing it about the centre.
+    const swing = new THREE.Matrix4().makeTranslation(x,0,z).multiply(new THREE.Matrix4().makeRotationY(yaw))
+      .multiply(new THREE.Matrix4().makeTranslation(-x,0,-z)), at = new THREE.Matrix4();
+    for (const m of scene.children.slice(built)) {
+      if (!m.isInstancedMesh) { m.position.applyMatrix4(swing); m.rotation.y = yaw; continue; }
+      for (let j=0;j<m.count;j++) { m.getMatrixAt(j,at); m.setMatrixAt(j,at.premultiply(swing)); }
+    }
   }
-  sedan(405,338,0xc2bda9); sedan(592,196,0x8d9ea6);
-  sedan(566,330,0xb0a47e); sedan(585,255,0x524944,true);
+  // Abandoned at angles across the yard, one nosed along the annex, and four
+  // left about the car park.
+  sedan(316,340,0x7d4c3b,1.86); sedan(361,347,0x7c8a73,1.12); sedan(404,337,0x66735f,.34);
+  sedan(452.6,335.5,0xb4b9a4,1.15); sedan(487.2,364,0xb89d52,0);
+  sedan(574.4,198,0xaeb8a6,.96); sedan(571.5,218.5,0x8d9ea6,1.5); sedan(602,222,0x744638,1.62);
+  sedan(577,250.5,0x524944,2.03,true);
   plates.finish();
   const drumStart = scene.children.length;
   const drums = (u, v, y = 0) => raised(y, () => { for (const a of [-.42, .42]) for (const b of [-.42, .42]) k.barrel(p.x(u) + a, p.z(v) + b, a * b > 0 ? 0x4e6572 : 0x8a4a35); });
@@ -5621,7 +5632,7 @@ function buildDeadLease(scene, colliders) {
   caps.receiveShadow = valves.receiveShadow = true;
   scene.add(caps,valves);
   k.sandbags(p.x(336), .5, p.z(330), 2.2, 1, .8, 0x8f8060);
-  for (const [u, v, s] of [[300, 440, 1.3], [306, 436, 1], [445, 440, 1.2], [372, 444, 1.1], [448, 345, 1.1]]) freightCrate(u,v,s);
+  for (const [u, v, s] of [[300, 440, 1.3], [306, 436, 1], [445, 440, 1.2], [372, 444, 1.1]]) freightCrate(u,v,s);
   shippingLabel.finish();
 
   // Loading entrance. Keep the shutter rolled above the opening and
