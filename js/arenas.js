@@ -815,6 +815,82 @@ function buildBreachworks(scene, colliders) {
     p.deck([[pu(8), pv(27)], [pu(22), pv(27)], [pu(38), pv(27)], [pu(38), pv(9)]], 2);
   }
 
+  // Sacrificial boards on either side of the firing slots. These stop
+  // below the sightline and leave the clear width of each port unchanged.
+  if (typeof document !== 'undefined') {
+    const patches = paintLayer(512,1024,239,(ctx,random) => {
+      for (let i=0;i<4;i++) {
+        ctx.save();
+        ctx.translate(0,256*i);
+        ctx.beginPath();
+        ctx.rect(0,0,512,256);
+        ctx.clip();
+        ctx.fillStyle = ['#916744','#a5794f','#86603d','#b68a5c'][i];
+        ctx.fillRect(0,0,512,256);
+        for (let j=0;j<2100;j++) {
+          ctx.fillStyle = j%2 ? '#492e1b26' : '#ffdfaa3b';
+          ctx.fillRect(random()*512,random()*256,2+random()**3*106,1+random());
+        }
+        for (const y of [1,85,169,252]) {
+          ctx.fillStyle = '#352319';
+          ctx.fillRect(0,y,512,3);
+          ctx.fillStyle = '#ddae76';
+          ctx.fillRect(0,y+3,512,1);
+        }
+        for (const x of [19,489]) for (const y of [16,67,101,150,187,235]) {
+          ctx.fillStyle = '#372413';
+          ctx.beginPath();
+          ctx.arc(x,y,5,0,Math.PI*2);
+          ctx.fill();
+          ctx.fillStyle = '#87745c';
+          ctx.fillRect(x-3,y-3,6,6);
+        }
+        // Long chips follow the grain. Concentrate old hits near the port.
+        for (let j=0;j<34;j++) {
+          const x = 40+random()**2*426, y = 12+random()*233;
+          for (let n=0;n<11;n++) {
+            ctx.fillStyle = n%2 ? '#e4b372c9' : '#4a2b18ac';
+            ctx.fillRect(x-random()*19,y+random()*14-7,random()*41,1+random()*2);
+          }
+          ctx.fillStyle = '#27190e';
+          ctx.beginPath();
+          ctx.ellipse(x,y,3+random()*4,2+random()*3,0,0,Math.PI*2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+    });
+    timberFaces(patches,face => {
+      for (const s of [-1,1]) {
+        const x = p.x(s>0 ? 439 : 460), z = p.z(s>0 ? 145.6 : 350.4);
+        for (const side of [-1,1]) for (const front of [-1,1]) {
+          const row = (s>0 ? 0 : 2)+(side>0 ? 1 : 0);
+          face(x+side*1.39,2.86,z+front*.098,[side*1.75,0,0],[0,.84,0],
+            0,row*.25+.002,1,.246);
+        }
+      }
+    });
+  }
+  k.trim(scene,add => {
+    for (const s of [-1,1]) {
+      const x = p.x(s>0 ? 439 : 460), z = p.z(s>0 ? 145.6 : 350.4);
+      const paint = s>0 ? 0x35545b : 0x8e3924;
+      add(x,2.912,z,2.53,.08,.255,0x65462d);
+      add(x,2.93,z-s*.119,2.38,.029,.057,0xa88a61);
+      add(x,2.78,z-s*.068,2.46,.14,.062,paint);
+      for (const side of [-1,1]) {
+        add(x+side*2.265,3.28,z,1.76,.849,.19,0x65432a);
+        add(x+side*1.335,3.36,z,.094,1.04,.222,0x715238);
+        for (const y of [2.95,3.61]) {
+          add(x+side*1.34,y,z,.11,.17,.24,0x50493e);
+          add(x+side*1.34,y,z,.043,.043,.26,0xa49980);
+        }
+        add(x+side*1.07,2.76,z,.125,.29,.226,0x504537);
+        add(x+side*1.07,2.68,z,.044,.044,.244,0x988463);
+      }
+    }
+  });
+
   // Frame individual sheets without bridging the doorway and window cuts.
   k.trim(scene, add => {
     for (const mesh of scene.children) {
