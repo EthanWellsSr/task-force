@@ -4,10 +4,6 @@ Scope rules I'm using: single-file or tight edits to existing modules, testable 
 opening index.html or running checks/*.cjs, no new toolchains or assets beyond what's
 in the repo. Easiest first:
 
-25. Hitmarker feedback. When a shot of yours lands damage on an enemy, flash a small
-    crosshair hitmarker (solid for the killing blow); fade it within ~300ms and suppress
-    under reduced motion; wire combat.js hit/kill events into a ui.js overlay element and
-    verify in a Playwright run that firing at a bot lights the marker but missing does not.
 26. Spawn protection readout. While the #18a spawn invuln is active, show a slim amber
     shield timer on the HUD; it must vanish the instant firing cancels the protect (same
     rule) and once the 3 s lapse; wire player.spawnProtectT into the ui.js HUD update and
@@ -52,6 +48,12 @@ in the repo. Easiest first:
     the ammo counter while player.reloadT drives a perShotReload gun, clear it the
     instant the bolt is ready, and verify in Playwright that the tell appears right
     after a shot, clears when re-cocked, and never fires for ordinary magazines.
+34. Low-ammo band agreement. The amber tint (#ammoCount.low) uses `mag <= max(3, mag*0.2)`
+    while the RELOAD prompt (updateReload) uses `mag <= max(1, floor(mag*0.2))`, so on
+    small magazines the warning lights one to two rounds before the hint suggests
+    reloading. Unify both bands in ui.js on one helper so tint, dry click, and prompt
+    edge together, and verify in Playwright across a pistol and a rifle that the three
+    signals flip on the same round.
 
 Notes on my odds: items 3, 4, 7 are solid fits for me — mostly reading code,
 small targeted edits, verifiable in place. Items 2, 6, 8, 9 need more taste but are doable.

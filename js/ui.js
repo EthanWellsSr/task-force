@@ -1389,6 +1389,7 @@ const UI = {
   },
 
   showHitmarker(kill, headshot = false) {
+    if (this.settings.reducedMotion) return; // #25: no flash under reduced motion
     const hm = this.$('hitmarker');
     hm.classList.remove('hidden');
     hm.classList.toggle('kill', !!kill);
