@@ -4012,6 +4012,56 @@ function buildDeadLease(scene, colliders) {
   k.box(p.x(481), .5, p.z(79.5), 9.4, 1, .35, CONC);
   for (const [u, v, s] of [[555, 66, 1.3], [556, 75, 1.2], [554, 84, 1.3], [383, 32, 1.2], [390, 30, 1], [547, 113, 1.1]]) k.crate(p.x(u), p.z(v), s, CRATE);
 
+  // Service runs, chipped column guards and faded warehouse bay numbers.
+  const guard = prints(surface(256,63,(ctx,random) => {
+    ctx.fillStyle = '#292b28';
+    ctx.fillRect(0,0,256,256);
+    ctx.fillStyle = '#c59947';
+    for (let x=-256;x<256;x+=128) {
+      ctx.beginPath();
+      ctx.moveTo(x,256); ctx.lineTo(x+256,0);
+      ctx.lineTo(x+320,0); ctx.lineTo(x+64,256);
+      ctx.fill();
+    }
+    for (let j=0;j<2400;j++) ctx.clearRect(random()*256,random()*256,random()*6,random()*4);
+  }),.42);
+  k.trim(scene,add => {
+    for (const u of [397,433,507,543.5]) for (const v of [44.5,73,103]) {
+      const x = p.x(u), z = p.z(v);
+      add(x,.19,z,.84,.36,.84,0x3b4040);
+      add(x,1.17,z,.8,.07,.8,0x493c31);
+      for (let i=0;i<4;i++) {
+        const a = i*Math.PI/2;
+        guard.place(x+.382*Math.sin(a),.755,z+.382*Math.cos(a),a,.747,.76);
+      }
+    }
+    for (const v of [44.5,73,103]) {
+      add(p.x(470),4.48,p.z(v),40.25,.115,.115,0x823b2c);
+      for (let u=383;u<564;u+=12) add(p.x(u),4.73,p.z(v),.042,.67,.17,0x383c3b);
+    }
+    for (const u of [377.6,562.4]) {
+      for (let i=0;i<3;i++)
+        add(p.x(u),3.58+i*.24,p.z(70),.15,.15,20.55,i===1?0x793c2c:0x414c50);
+      for (let v=29;v<118;v+=14)
+        add(p.x(u),3.82,p.z(v),.26,.8,.08,0x3c3730);
+    }
+    for (const u of [450,496]) for (let v=30;v<116;v+=5)
+      add(p.x(u),.028,p.z(v),.09,.007,.72,0xa9884c);
+  });
+  guard.finish();
+  for (const [u,n] of [[415,'01'],[470,'02'],[525,'03']]) {
+    const stencil = prints(surface(256,u,(ctx,random) => {
+      ctx.fillStyle = '#3b4849';
+      ctx.font = 'bold 180px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(n,128,200);
+      ctx.clearRect(0,130,256,4);
+      for (let i=0;i<1900;i++) ctx.clearRect(random()*256,random()*256,random()*6,random()*3);
+    }),.4);
+    stencil.place(p.x(u),2.82,p.z(22)+.16,0,3.7,3.7);
+    stencil.finish();
+  }
+
   // ---- west yard: lean-to, wreck, skip and stacked drums
   p.block(256.5, 151, 283, 195, 2.7, RUST);
   k.trim(scene, add => {
