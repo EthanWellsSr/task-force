@@ -840,8 +840,6 @@ function buildBreachworks(scene, colliders) {
         add(x + offset, 1, z - sign * .035, .16, 2, .12, 0x896640);
         add(x + offset, 1.45, z - sign * .04, .165, .56, .13, paint);
       }
-      for (let i = 0; i < 5; i++)
-        add(x - sign * 3.552, .4 * (i + 1) - .035, z + sign * (.07 + .55 * i), 1.87, .07, .04, 0xe5ac44);
     }
   });
 
@@ -896,6 +894,63 @@ function buildBreachworks(scene, colliders) {
       deck(tx-tw,2.4,tz-td,tw*2,1.4);
       deck(tx-tw,4.8,tz-td,1.8,td*2);
       deck(tx-tw,4.8,tz+td,tw*2,1.1);
+    });
+  }
+
+  // Six worn steps share one texture. Each strip folds over the leading
+  // edge from the riser to the tread, with the grit worn through in the middle.
+  if (typeof document !== 'undefined') {
+    const steps = paintLayer(512,1536,186,(ctx,random) => {
+      for (let i=0;i<6;i++) {
+        ctx.save();
+        ctx.translate(0,i*256);
+        ctx.fillStyle = ['#755134','#926e49','#7c5d3c'][i%3];
+        ctx.fillRect(0,0,512,256);
+        ctx.fillStyle = '#35271e';
+        ctx.fillRect(0,0,512,9);
+        ctx.fillRect(0,171,512,4);
+        ctx.fillStyle = '#332f29';
+        ctx.fillRect(8,122,496,38);
+        ctx.fillStyle = '#dba336';
+        ctx.fillRect(0,89,512,31);
+        ctx.fillStyle = '#ffcf68';
+        ctx.fillRect(0,106,512,4);
+        for (let n=0;n<2800;n++) {
+          ctx.fillStyle = n%3 ? '#24170e38' : '#f9e0ae45';
+          ctx.fillRect(random()*512,random()*256,1+random()**3*92,random()*2);
+        }
+        for (let n=0;n<1500;n++) {
+          const u = 256+(random()+random()-1)*240;
+          ctx.fillStyle = n%3 ? '#33251a62' : '#b49267a3';
+          ctx.fillRect(u,67+random()*124,1+random()*14,1+random()*5);
+        }
+        for (const x of [22,490]) for (const y of [29,98,140,234]) {
+          ctx.fillStyle = '#382216c2';
+          ctx.beginPath();
+          ctx.arc(x,y,6,0,Math.PI*2);
+          ctx.fill();
+          ctx.fillStyle = '#968770';
+          ctx.fillRect(x-3,y-3,6,6);
+          ctx.fillStyle = '#382c22';
+          ctx.fillRect(x-3,y,6,1);
+        }
+        ctx.restore();
+      }
+    });
+    timberFaces(steps, face => {
+      function flight(x,y,z,sign,width,count,offset) {
+        for (let i=0;i<count;i++) {
+          const front = z+sign*.55*i, height = y+.4*i;
+          const v = ((i+offset)%6)/6;
+          const start = x-sign*width/2, across = [sign*width,0,0];
+          face(start,height,front,across,[0,.4,0],0,v+.001,1,107/1536);
+          face(start,height+.4,front,across,[0,0,sign*.55],0,v+109/1536,1,145/1536);
+        }
+      }
+      flight(tx-.85,0,tz+td,-1,1.5,6,0);
+      flight(tx+.85,2.4,tz-.95,1,1.5,6,3);
+      flight(p.x(423.8),0,p.z(110.5),1,1.9,5,1);
+      flight(p.x(475.2),0,p.z(385.5),-1,1.9,5,4);
     });
   }
 
