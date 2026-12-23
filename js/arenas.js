@@ -1248,6 +1248,35 @@ function buildBreachworks(scene, colliders) {
           ctx.beginPath();
           ctx.rect(1,1,254,254);
           ctx.clip();
+          // Former patch footprints remain visible around newer damage.
+          // A separate seed keeps the underlying impact locations fixed.
+          if ((tile+side*2)%4===0) {
+            const wear = scatterSeed(991+tile);
+            ctx.save();
+            ctx.translate(118+wear()*20,128);
+            ctx.rotate((wear()-.5)*.095);
+            const w = 168+wear()*59, h = 124+wear()*86;
+            ctx.fillStyle = '#f3cc834a';
+            ctx.fillRect(-w/2,-h/2,w,h);
+            for (const sign of [-1,1]) {
+              for (let j=0;j<82;j++) {
+                ctx.fillStyle = j%3 ? '#462a114f' : '#e4c08a72';
+                ctx.fillRect(sign*w/2+wear()*4-2,(wear()-.5)*h,wear()*3,wear()*9);
+                ctx.fillRect((wear()-.5)*w,sign*h/2+wear()*3-2,wear()*7,wear()*2);
+              }
+              for (let j=0;j<4;j++) {
+                const x = sign*(w/2-9), y = (j/3-.5)*(h-19);
+                ctx.fillStyle = '#6b311881';
+                ctx.fillRect(x-1.5,y,3,-wear()*21);
+                ctx.fillStyle = '#362313';
+                ctx.beginPath();
+                ctx.arc(x,y,2.6,0,2*Math.PI);
+                ctx.fill();
+              }
+            }
+            ctx.restore();
+          }
+
           for (const hit of hits) plyHit(ctx,random,...hit,side);
           ctx.restore();
         }
