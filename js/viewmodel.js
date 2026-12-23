@@ -787,8 +787,10 @@ const VM_RECIPES = {
     p(.051,.052,.284,dark,0,-.017,-.142);
     p(.054,.036,.107,mid,0,-.044,-.18);
     p(.059,.008,.112,dark,0,-.062,-.18);
-    p(.045,.012,.35,black,0,.047,-.257);
-    for(let i=0;i<17;i++) p(.048,.006,.012,mid,0,.056,-.092-i*.02);
+    // Full-length flat-top rail, rear face to the handguard joint: the real
+    // upper carries rail its whole length, not a stub over mid-receiver.
+    p(.045,.012,.44,black,0,.047,-.216);
+    for(let i=0;i<20;i++) p(.048,.006,.012,mid,0,.056,-.030-i*.02);
     p(.076,.012,.02,black,0,.034,-.014);
     p(.016,.023,.045,mid,-.03,.003,-.122);
     for (const z of [-.025,-.106,-.247])
@@ -813,14 +815,19 @@ const VM_RECIPES = {
     p(.027,.024,.095,dark,0,-.041,.092).rotation.x=.38;
     p(.033,.107,.045,black,0,-.082,-.042,true).rotation.x=-.24;
     p(.012,.009,.081,black,0,-.075,-.099);
-    s(.04,.014,.04,black,0,.061,-.118);
-    ring(.019,.013,black,0,.082,-.118);
-    for(const side of [-1,1]) {
-      s(.007,.028,.024,mid,.02*side,.071,-.118);
+    // Fold-down backup irons for the bare flat-top: a hinge block at the
+    // rail's rear end plus a thin upright head with a round peep hole — the
+    // flip-sight layout real M4s carry when no optic is mounted. The A2 front
+    // post sits in its protective ears ahead, tip level with the aperture.
+    s(.034,.012,.034,black,0,.058,-.044);   // hinge base seated on the rail
+    s(.030,.034,.010,black,0,.076,-.044);   // upright sight head
+    ring(.017,.012,black,0,.080,-.044);     // round peep aperture at the eye line
+    for(const side of [-1,1])               // A2 protective ears leaning inward
       s(.006,.052,.014,dark,.014*side,.058,-.668).rotation.z=side*.13;
-    }
-    s(.036,.025,.026,dark,0,.039,-.668);
-    s(.004,.032,.007,black,0,.066,-.668);
+    s(.036,.025,.026,dark,0,.039,-.668);    // A2 front sight base
+    s(.044,.018,.030,dark,0,.027,-.664);    // tapered wrap onto the barrel
+    s(.014,.015,.026,black,0,.014,-.660);   // bayonet lug stub under the base
+    s(.004,.032,.007,black,0,.066,-.668);   // A2 post; tip at .082 = eye line
     return 0.82;
   },
   // Original fixed-stock Type 3 AK-47: milled receiver, reddish shellacked
