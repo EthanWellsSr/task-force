@@ -4,13 +4,6 @@ Scope rules I'm using: single-file or tight edits to existing modules, testable 
 opening index.html or running checks/*.cjs, no new toolchains or assets beyond what's
 in the repo. Easiest first:
 
-50. Stun whiteout reads too blind. Normal play snaps the stun overlay to full white
-    (main.js feeds UI.stunOverlay Math.min(1, 1.3*stunT/stunMax), while the flashbang
-    owns pure white), but P48's contract calls stun 'see-but-can't-act' and reserves
-    information denial for the flash — a fully opaque screen hides exactly what the
-    wade is supposed to be about. Cap the stun haze near the 0.65 ceiling reduced
-    motion already uses so the threat stays readable; verify in Playwright that
-    opacity never exceeds the cap during a stun and reaches zero once stunT expires.
 51. Streak-loss tell on death. Dying mid-streak silently zeros _streakKills
     (js/combat.js:218) — one kill from a care package, dead, and nothing says the
     progress was wiped; the spawn screen reads "KILLED BY" and stops there. When a
@@ -95,6 +88,15 @@ in the repo. Easiest first:
     styled like the existing rows; verify in Playwright that seeded bests
     render on both rows with their numbers, a fresh profile shows zeros, and
     hand-edited junk bests coerce to zero instead of rendering NaN.
+
+59. Revenge tag on the killfeed. Dying hands js/combat.js the fatal shot's
+    originator (the spawn screen already reads "KILLED BY" from it), but putting
+    that same enemy down later in the match is silent — no acknowledgement that
+    the grudge settled. When registerKill's killer matches whoever last killed
+    the player, raise one amber reward-feed line ("REVENGE — <name>"), once per
+    offender and re-armed by a fresh match; verify in Playwright that killing
+    your last killer fires exactly one line, a different enemy stays quiet, and
+    startMatch re-arms revenge against the new last killer.
 
 
 Notes on my odds: items 3, 4, 7 are solid fits for me — mostly reading code,

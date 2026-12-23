@@ -1629,10 +1629,12 @@ function loop() {
       }
     }
     drawMinimap();
-    // stun whiteout: snaps to full, fades out over the stun's duration
-    // (UI gates the DOM write, so this only costs while stunned)
+    // stun whiteout: fades out over the stun's duration (UI gates the DOM
+    // write, so this only costs while stunned). P48 reserves full blind for
+    // the flashbang — stun is see-but-can't-act, so its haze peaks at the
+    // 0.65 ceiling reduced motion already used instead of pure white.
     UI.stunOverlay(player.alive && player.stunT > 0
-      ? Math.min(1, 1.3 * player.stunT / player.stunMax) : 0);
+      ? Math.min(0.65, 1.3 * player.stunT / player.stunMax) : 0);
     // P48: flash whiteout — the #flashWhite overlay + opacity shaping is
     // the UI lane's half. Contract: UI.updateFlash(flashT, flashMaxT)
     // every frame (raw seconds; 0 when unflashed/dead so it self-clears);
