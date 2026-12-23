@@ -1377,10 +1377,12 @@ const UI = {
     }
     const goal = mode && mode.scoreSource === 'gunLadder' ? GUN_LADDER.length : this.settings.scoreLimit;
     for (const [key, id, value] of [['tf', 'scoreTF', tf], ['sp', 'scoreSP', sp]]) {
+      const scored = c[key] !== undefined && c[key] !== value; // a real award, not the first paint
       if (c[key] === value && c.goal === goal) continue;
       c[key] = value;
       this.$(id).textContent = value;
       this.$(id).parentElement.style.setProperty('--won', Math.min(100, 100 * value / goal) + '%');
+      if (scored) this.pulseScore(key); // #27: flash the side that just scored
     }
     c.goal = goal;
     let timer;
@@ -1398,6 +1400,17 @@ const UI = {
     tEl.classList.toggle('warn', warn);
     tEl.classList.toggle('pulse', warn && !this.settings.reducedMotion);
     tEl.classList.toggle('final', timeLeft <= 30);
+  },
+
+  // #27: one-shot flash on the segment that just scored; reduced motion drops
+  // the scale and keeps only the brightness cue (.rm keyframes).
+  pulseScore(key) {
+    const el = document.querySelector('#scorebar .team-score.' + key);
+    if (!el) return;
+    el.classList.remove('pulse', 'rm');
+    void el.offsetWidth; // restart the flash when scores move in quick succession
+    el.classList.add('pulse');
+    if (this.settings.reducedMotion) el.classList.add('rm'); // brightness cue only, no scale
   },
 
   showHitmarker(kill, headshot = false) {

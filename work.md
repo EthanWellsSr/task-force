@@ -4,10 +4,6 @@ Scope rules I'm using: single-file or tight edits to existing modules, testable 
 opening index.html or running checks/*.cjs, no new toolchains or assets beyond what's
 in the repo. Easiest first:
 
-27. Scorebar score pulse. When either team scores, flash that side's scorebar segment
-    (brief brightness/scale pulse); reduced motion keeps only the color flash. Verify
-    with Playwright by awarding points and watching the matching segment's style change
-    on #scorebar without touching the other side.
 28. Player multi-kill callout. When the player chains two or more kills within a few
     seconds, pop a brief DOUBLE KILL / TRIPLE KILL banner near the crosshair (amber,
     fades in ~1 s); reuse the per-combatant multi-kill counter from item 15 and stay
@@ -55,6 +51,13 @@ in the repo. Easiest first:
     bot's spawnProtectT is up (same vanish rule: their firing or the 3 s lapse), and
     verify in Playwright by spawning an enemy, watching the pip appear, then clearing
     it through the bot fire path.
+36. Reload-complete tell. When a reload finishes seating a fresh magazine, #ammoMag
+    just silently snaps back to full — the drain bar vanishing reads as "done" only
+    if you were watching it. Give the mag counter one soft confirmation flash at the
+    moment the round count restores (a small tick, not a banner), suppressed under
+    reduced motion; verify in Playwright that the cue fires exactly once per
+    completed reload — on auto-reload after the last shot and on the manual R press
+    — and stays silent when a swap or weapon change bypasses reloading.
 
 Notes on my odds: items 3, 4, 7 are solid fits for me — mostly reading code,
 small targeted edits, verifiable in place. Items 2, 6, 8, 9 need more taste but are doable.

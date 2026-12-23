@@ -469,6 +469,12 @@ label { display:block; font-size:10px; letter-spacing:2px; color:#b7c1c9; margin
 .team-score::after { content:""; position:absolute; bottom:0; width:var(--won,0%); height:3px; background:currentColor; }
 .team-score.tf::after { right:0; }
 .team-score.sp::after { left:0; }
+/* #27: scorebar score pulse — the side that just scored flashes its segment
+   (brightness + scale); reduced motion keeps only the brightness/color cue */
+.team-score.pulse { animation:scorePulse .45s ease-out; }
+.team-score.pulse.rm { animation-name:scoreFlash; }
+@keyframes scorePulse { 0% { filter:brightness(1.85) saturate(1.25); transform:scale(1.06); } }
+@keyframes scoreFlash { 0% { filter:brightness(1.7); } }
 /* final-minute warning (under 60 s): amber, with the pulse dropped under reduced motion */
 #matchTimer.warn { color:#ffc47e; }
 #matchTimer.pulse { animation:timerPulse 1s ease-in-out infinite; }
