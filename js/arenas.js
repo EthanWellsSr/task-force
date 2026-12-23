@@ -888,8 +888,126 @@ function buildBreachworks(scene, colliders) {
     }
   });
   scene.add(ribs);
-  k.car(p.x(406), p.z(209), 0x6a6660, true);
-  k.car(p.x(467), p.z(266), 0x5a6a72, true);
+  // Wrecks retain the stock two-piece collision hull. Loft the visible
+  // sheet metal through longitudinal sections, including the wheel arches.
+  function wreck(x, z, colour, variant) {
+    k.blocker(x,.55,z,1.8,1.1,4.2);
+    k.blocker(x,1.35,z+.2,1.7,.7,2);
+    const body = new THREE.Group();
+    body.position.set(x,0,z);
+    scene.add(body);
+    const positions = [], colours = [], uvs = [], indices = [];
+    const rubber = 0x202021, iron = 0x50473b, glass = 0x242b2c;
+    // Project the two sides, ends and top onto separate strips of one skin.
+    function face(a,b,c,d,tint,axis,sign) {
+      const base = positions.length/3;
+      const rgb = new THREE.Color(tint);
+      for (const [u,y,v] of [a,b,c,d]) {
+        positions.push(u,y,v);
+        colours.push(rgb.r,rgb.g,rgb.b);
+        if (axis === 0) uvs.push(.5+v*.23,(sign<0 ? 0 : .25)+y*.14);
+        if (axis === 1) uvs.push(.5+v*.23,.625+u*.12);
+        if (axis === 2) uvs.push((sign<0 ? .25 : .75)+u*.24,.75+y*.14);
+      }
+      const edge = q => new THREE.Vector3(q[0]-a[0],q[1]-a[1],q[2]-a[2]);
+      const order = edge(b).cross(edge(d)).getComponent(axis)*sign >= 0
+        ? [0,1,2,0,2,3] : [0,3,2,0,2,1];
+      for (const n of order) indices.push(base+n);
+    }
+    const sections = [-2.1,-2.01,-1.85,-1.76,-1.72,-1.61,-1.47,-1.32,-1.17,-1.03,-.92,-.88,-.8,-.45,-.18,.14,.44,.7,.83];
+    sections.push(...sections.slice(0,12).reverse().map(v=>-v));
+    function section(v,s) {
+      const end = Math.max(0,Math.abs(v)-1.83);
+      const wheel = Math.abs(Math.abs(v)-1.32);
+      const lip = wheel < .441 ? .35+Math.sqrt(Math.max(0,.44**2-wheel**2)) : .22;
+      const height = 1.09-end*.44-Math.max(0,-v-.8)*.055;
+      const dent = s===variant ? Math.max(0,1-Math.abs(v+.18)*2.3)*.105 : 0;
+      const w = .91-end*.47;
+      return [[s*(w-.06),lip,v],[s*(w-dent),Math.max(lip+.04,.57),v],
+        [s*(w-.012),height-.1,v],[s*(w-.085),height-.022,v],[s*(w-.19),height,v],
+        [0,height+.018+end*.08,v]];
+    }
+    for (const s of [-1,1]) {
+      for (let i=1;i<sections.length;i++) {
+        const a = section(sections[i-1],s), b = section(sections[i],s);
+        for (let n=0;n<5;n++)
+          face(a[n],b[n],b[n+1],a[n+1],colour,n<3 ? 0 : 1,n<3 ? s : 1);
+        face(a[0],b[0],[s*.69,b[0][1],b[0][2]],[s*.69,a[0][1],a[0][2]],rubber,1,-1);
+      }
+      const left = section(2.1*s,-1), right = section(2.1*s,1);
+      for (let n=0;n<4;n++)
+        face(left[n],right[n],right[n+1],left[n+1],n===0 ? rubber : colour,2,s);
+      // Taper the pillars in both directions. Each wreck has a different
+      // collapsed roof corner and a different crumple in the doors.
+      const sill = (u,t) => [u*.82,1.055,t];
+      const roof = (u,t) => [u*.689,1.625-(u===variant && t>.5 ? .082 : 0),t];
+      const nose = variant>0 ? -.39 : -.31, tail = variant>0 ? .84 : .94;
+      for (const [u,v,l,r,tint] of [[-.89,-.775,nose-.07,nose+.014,colour],
+        [-.775,.12,nose+.014,.12,glass],[.12,.215,.12,.215,rubber],
+        [.215,1.025,.215,tail-.095,glass],[1.025,1.29,tail-.095,tail+.055,colour]])
+        face(sill(s,u),sill(s,v),roof(s,r),roof(s,l),tint,0,s);
+      const low = s<0 ? -.89 : 1.29, high = s<0 ? nose-.07 : tail+.055;
+      for (const [l,r,tint] of [[-1,-.91,colour],[-.91,.91,glass],[.91,1,colour]])
+        face(sill(l,low),sill(r,low),roof(r,high),roof(l,high),tint,2,s);
+      // Close the curved edges above the windscreens and boot.
+      const crown = t => [0,1.687,t];
+      face(roof(-1,high),roof(1,high),crown(high),crown(high),colour,2,s);
+      face(left[4],right[4],left[5],left[5],colour,2,s);
+      face(roof(s,nose-.07),roof(s,tail+.055),crown(tail+.055),crown(nose-.07),colour,1,1);
+    }
+    const shell = new THREE.BufferGeometry();
+    shell.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+    shell.setAttribute('color',new THREE.Float32BufferAttribute(colours,3));
+    shell.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));
+    shell.setIndex(indices);
+    shell.computeVertexNormals();
+    const metal = new THREE.Mesh(shell,new THREE.MeshPhongMaterial({
+      vertexColors:true, map:surfaceGrain, specular:0x171513, shininess:14, side:THREE.DoubleSide,
+    }));
+    metal.castShadow = metal.receiveShadow = true;
+    body.add(metal);
+    k.box(x,.29,z,1.48,.45,3.91,0x131313,ns);
+    k.trim(body, add => {
+      add(0,.79,-2.106,.89,.26,.043,rubber);
+      for (let i=0;i<5;i++) add(0,.685+.047*i,-2.136,.84,.017,.025,iron);
+      add(0,.74,2.11,.54,.17,.03,0x2a2722);
+      for (const s of [-1,1]) {
+        add(0,.445,s*2.093,1.64,.155,.145,rubber);
+        add(0,.489,s*2.16,1.45,.028,.028,iron);
+        add(s*.605,.768,-2.109,.292,.189,.054,0x181715);
+        add(s*.622,.793,2.107,.268,.132,.047,s===variant ? 0x5d2014 : 0x241e19);
+        for (const v of [.008,.798]) add(s*.904,.925,v,.034,.04,.161,iron);
+        add(s*.868,.335,0,.042,.084,1.69,rubber);
+      }
+    });
+    const wheels = new THREE.InstancedMesh(new THREE.CylinderGeometry(1,1,1,24),k.mat(0xffffff),4*15);
+    const pose = new THREE.Object3D();
+    pose.rotation.z = Math.PI/2;
+    let count = 0;
+    for (const s of [-1,1]) for (const v of [-1.32,1.32]) {
+      function ring(offset, radius, width, tint, dy=0, dz=0) {
+        pose.position.set(s*offset,.345+dy,v+dz);
+        pose.scale.set(radius,width,radius);
+        pose.updateMatrix();
+        wheels.setMatrixAt(count,pose.matrix);
+        wheels.setColorAt(count++,new THREE.Color(tint));
+      }
+      ring(.812,.365,.23,0x161617);
+      ring(.923,.251,.025,iron);
+      ring(.932,.213,.018,0x242120);
+      ring(.943,.154,.02,0x554633);
+      ring(.958,.069,.035,0x312b24);
+      for (let j=0;j<5;j++) {
+        const a = 2*Math.PI*j/5+v;
+        ring(.954,.036,.009,0x191817,.119*Math.sin(a),.119*Math.cos(a));
+        ring(.977,.013,.02,0x837157,.047*Math.sin(a),.047*Math.cos(a));
+      }
+    }
+    wheels.castShadow = wheels.receiveShadow = true;
+    body.add(wheels);
+  }
+  wreck(p.x(406),p.z(209),0x988874,-1);
+  wreck(p.x(467),p.z(266),0x74868a,1);
   k.crate(p.x(367), p.z(301), 1.2, CRATE); k.crate(p.x(375), p.z(304), 1, CRATE);
   k.crate(p.x(389), p.z(236), 1, CRATE); k.crate(p.x(492), p.z(236), 1, CRATE);
   k.crate(p.x(447), p.z(192), 1.2, CRATE); k.crate(p.x(456), p.z(191), 1, CRATE);
