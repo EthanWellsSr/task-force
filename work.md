@@ -1,150 +1,100 @@
-# TASK FORCE — candidate work items (from the local model, Qwen4)
+# TASK FORCE: weapon accuracy
 
-New focus for the loop: make the guns read as real hardware instead of
-hand-drawn blocks. Every weapon needs a look over — bodies, sights, furniture,
-barrels, magazines, and camos. The ten items below are starting candidates,
-not an exhaustive list: keep scanning the viewmodel, weapons, bots, and killcam
-code for whatever else reads as fake, add what you find to the bottom of the
-list, and prune anything that turns out not to matter once a look is done.
-Scope rules I'm using: single-file or tight edits to existing modules (mostly
-js/viewmodel.js), testable by opening index.html or running checks/*.cjs, no
-new toolchains or assets beyond what's in the repo. Easiest first:
+One weapon per session. For that session, be the specialist on that one gun: learn what the real
+one looks like, then make the game's version match it. Take the first item in the list. Leave the
+other weapons alone.
 
-(Old candidates 58–66 were HUD/gameplay tells; this pass replaces them with a
-full gun-realism sweep, renumbered to continue the sequence.)
+The first two items are shared parts, not weapons: they get finished first because every gun uses
+them. They have their own instructions in the list.
 
-67. Iron sight rebuild. Every non-optic gun aims past two thin rectangular
-    parts pushed into the `irons` array (e.g. js/viewmodel.js line ~997: a
-    single beveled box for the front post and one for the rear), so the
-    silhouette reads as furniture chips, not a sight: no aperture geometry, no
-    protective ears, front and rear at heights that don't line up into a
-    believable sight picture. Give irons actual anatomy — a blade front post
-    with a notch cut through it (two prongs on an ear base), a rear aperture
-    or notch sighted in along the same axis, both raised to consistent height
-    above the receiver with proper overhang depth. Rebuild inside the
-    `sight`/`irons` machinery so every existing recipe converts for free;
-    verify in Playwright that an iron-sighted weapon carries tagged aperture
-    meshes at the expected heights, that a sight-alignment raycast from the
-    camera through adsPos passes unobstructed with irons equipped and blocked
-    by an optic (existing attachment logic unchanged), and that a full
-    `npm test` still passes.
+Commit and push as often as you like. Keep going until you think the gun is perfect, then delete it
+from the list, commit, push and stop. If `git log` shows an earlier session already started on this
+gun, continue from there.
 
-68. Optic housing bodies. Red dot, holo, ACOG, and scopes are currently built
-    from bare glowing reticle boxes plus one small emissive "front lens" box
-    (js/viewmodel.js ~1083-1147) — the emitter reads as a floating light with
-    no tube, no hood, no mount. Give each optic real hardware: a housing tube
-    or block body over the receiver (LatheGeometry for round bodies), a mount
-    footprint clamped at the VM_OPTIC z, a hood/lens shroud around the front
-    element, and ejection-window cutouts where the host gun has an ejection
-    port. Keep every reticle's position exact — `userData.adsPos` must stay on
-    the aim point — so all existing ADS checks pass untouched; verify in
-    Playwright that each optic type adds housing meshes parented under vmGun,
-    that adsPos for reddot/holo/acog/scope weapons is unchanged versus before,
-    and that a screenshot at full ADS shows the reticle centered inside a
-    housing rather than floating beside one.
+## What to do for a weapon
 
-69. Lens glass discipline. Optic lenses are solid emissive boxes today
-    (js/viewmodel.js ~1174: a glowing front lens), which makes every optic
-    read as a flashlight bulb aimed at the player. Replace the emissive slab
-    with a tinted transparent front element — a thin disc or box in
-    MeshPhongMaterial with low opacity, a specular highlight facing the eye,
-    and the reticle glow kept separate so only the reticle emits; add a faint
-    lens ring around each optic body from item 68's housing. Tint per optic
-    family (neutral gray for irons-class optics, amber for ACOG-style) but
-    keep total emissive luminance at or below what a red dot shows today so
-    bloom does not spike; verify in Playwright that mounted optics expose a
-    transparent front mesh with opacity under 0.5 and that the reticle mesh is
-    still separately visible, and run checks/attachnotice.cjs plus the full
-    suite to confirm nothing regressed.
+1. **Research the real gun first.** Find what makes it recognizable from the shooter's view: overall
+   shape and proportions, sights, handguard, receiver, magazine, stock, barrel and muzzle, controls,
+   materials and colors. Use reference pictures as well as text.
+2. **Take "before" screenshots** and list what is wrong compared with the real gun.
+3. **Rebuild what is wrong:**
+   - **Iron sights:** the right type of front and rear sight for this gun (post, blade, hood, ears,
+     notch, aperture), lined up so that aiming gives a clear, usable sight picture. The gun's body
+     must not block the view.
+   - **Body:** correct silhouette and proportions, with real parts instead of plain boxes.
+   - **Magazine, barrel and stock:** correct shape, size and position.
+   - **Materials:** the right metal, polymer or wood in the right places.
+   - **Optics:** red dot, holo, ACOG and variable scope each sit properly on this gun's mount, with
+     nothing floating, sinking in or blocking the reticle.
+   - **Camos:** they cover the right parts of this gun and don't stretch or smear.
+4. **Take "after" screenshots** from the hip and aiming, with irons, with each optic it accepts and
+   with at least two camos. Compare them with the real gun and fix what still looks wrong.
+   Repeat until you can't find anything left to fix.
 
-70. Signature rifle fore-end pass. The standout guns share one flat beveled-box
-    handguard each in their VM_RECIPES entry (m4a1, ak47, scar, tar21, acr,
-    famas...), which is the single biggest "hand-drawn block" tell on screen —
-    real fore-ends have profiles, heat shields, or wrap texture. Give the top
-    offenders per-key recipes: M4-style ribbed quad-rail with visible slot
-    lines, AK lower handguard with wood grain (the `wood` material path in
-    part() already handles stock grain — reuse it), SCAR polymer panels with a
-    seam line, TARIQ/ACR smooth shrouds with front-sight tower cutouts. Keep
-    VM_GRIP entries valid (support fist anchors to the underside) and lengths
-    within recipe `len` so recoil/bloom stats don't shift; verify in Playwright
-    that each reworked weapon exposes more than one fore-end mesh, that the
-    support hand still grips at its VM_GRIP anchor after a reload animation,
-    and that checks/recoilpunch.cjs and checks/weaponswap.cjs pass.
+## Where things are
 
-71. Magazine geometry by family. Mags are single mid-gray boxes on every gun
-    (magp calls in the recipes), so an AR magazine with no curve reads wrong on
-    a curving 5.56 well and a straight AK box floats out of a curved well —
-    and nothing shows what's actually feeding. Reshape magParts per family:
-    a slight forward curve plus floorplate and witness-hole groove for STANAG
-    mags (m4a1, scar, acr...), a properly curved banana for AKs, straight
-    boxes only for pistols/SMGs where they belong; add a follower disc visible
-    at the top of the well that rides down as rounds are spent and springs up
-    on reload (hook into the existing mag cycle — `cycleParts`/reload flow in
-    viewmodel.js); verify in Playwright that an AK and an M4 each carry a
-    curved mag mesh, that firing empties lowers the follower toward zero, and
-    that a completed reload restores it without overlapping the receiver.
+- Each gun is its own recipe in `VM_RECIPES` in js/viewmodel.js, under the key shown in the list. The
+  recipe also builds the gun that bots carry, so check that it still looks right there.
+- `VM_OPTIC`, `VM_GRIP` and `VM_HANDS` hold each gun's optic mount, foregrip and hand positions. If
+  you move a part, update this gun's entries so hands and attachments still meet it.
+- Iron sight parts go through `s` so that an optic hides them. Moving magazine parts go through `m`,
+  and pump, slide and bolt parts go through `k`, so the animations keep working.
+- Shared code (the optic bodies and reticles, camo patterns, `part()`, `cyl()`) affects every gun.
+  Only the shared parts sessions change it. Don't change it for one weapon.
+- Don't change damage, recoil, fire rate, zoom, or any other handling numbers.
 
-72. Ejection ports and brass for cycle guns. Nothing ejects from any weapon —
-    the bolt cycles (cycleParts) but no port is cut and no casing ever leaves
-    the gun, so even a fully-animated AK feels like a toy hammering into solid
-    metal. Cut a dark inset ejection-port rectangle on the right side of each
-    cycle-able receiver inside its recipe, then spawn one small tumbling brass
-    casing per fired shot for those guns: a tiny cylinder with spin kicked out
-    of the port, arcing under the existing battlefx gravity budget and
-    despawning within ~1.5 s; gate it on reduced motion (no casings) the same
-    way effects.js gates its other spawns; verify in Playwright that firing an
-    M4 raises exactly one casing mesh with port-side origin, that casings are
-    gone after 2 s, and that a reduced-motion player fires clean.
+## Shared parts
 
-73. Camo patterns that earn their names. Camos (VM_CAMOS, js/viewmodel.js
-    ~142-157) all share one blotchy camoTexture() with four shade-ramp colors,
-    so digital looks like woodland, tiger stripes read as random blobs, and
-    hex reads as noise — the label is doing all the work. Build real pattern
-    maps per camo family inside the texture factory: pixel-block tiles for
-    camoDigital, bold vertical/angled stripes for camoTiger, a tessellated
-    hex grid for camoHex, topo contour lines for camoTopo, splinter shards for
-    camoSplinter; keep the shade-ramp tinting and camoOn routing exactly as-is
-    so mounted attachments still stay black. Cache generated canvases per camo
-    id like weaponGrain does; verify in Playwright that three distinct camos
-    produce pixel-hashes differing by more than a threshold on a shared test
-    render, that every existing camo attachment still swaps the gun's shade
-    ramp (checks touching attachments pass), and that gold stays pattern-free.
+1. Optics (`optics`): the red dot, holo, ACOG and variable scope, plus the snipers' built-in scope.
+   Research the real ones. Give each a real housing, mount, lenses and reticle, with clear glass
+   you can aim through. Keep the reticles on the exact point of aim, and the zoom and handling
+   numbers the same. Check each optic on at least one gun from every class, from the hip and aiming.
+2. Camo patterns (`camos`): every camo in `VM_CAMOS`. Each one must look like its name (tiger has
+   stripes, digital has pixels, hex has hexagons, and so on) instead of blotches or one flat color.
+   Get the colors, pattern size and finish right, with no stretching or smearing. Keep gold
+   pattern-free. Check each camo on at least a rifle, a pistol and a sniper.
 
-74. Edge wear beyond blued steel. The rubbed-edge treatment (vertexColors wear
-    from bevel normals, js/viewmodel.js ~913-926) fires only on dark red/blue
-    steel parts; polymer handguards, painted furniture, and mags stay perfect
-    forever next to worn barrels, which breaks the material story. Extend wear
-    to molded polymer (lighter scuffing amplitude than metal), add muzzle-crown
-    abrasion rings where the barrel meets the flash (a thin brighter band via
-    vertex colors on the muzzle section of cyl() parts), and let wear scale
-    subtly with shots fired this match on heavily-fired guns; keep camo parts
-    fully masked by the existing camoOn gate so patterns never get scuffed
-    white; verify in Playwright that a polymer-handguard weapon carries a
-    vertexColors attribute after a few volleys, that camo-equipped weapons show
-    no wear shading change from firing, and that checks/ammoamber.cjs and the
-    full suite pass.
+## Weapons
 
-75. Barrel profiles and crowns. Barrels are uniform-radius cylinders with a
-    flat open end on every gun (cyl()/tube() in the recipes), so snipers have
-    pencil barrels that should taper or bull, pistons show no crown at all,
-    and DI guns like the M4 have no gas block to tie the front sight to. Per
-    class: taper or thicken sniper barrels (LatheGeometry profile over the
-    cyl call), add a chamfered darker crown ring at every muzzle face, mount a
-    gas block + front-sight base on DI-pattern rifles where the recipe lacks
-    one, and keep bore tubes aligned with VM_OPTIC/VM_GRIP z coordinates so
-    nothing shifts the sight line; verify in Playwright that barrett/intervention
-    expose a barrel mesh wider than 1.2x at mid-length versus before, that each
-    rifle shows a gas-block mesh between handguard and muzzle, and that ADS
-    alignment checks still pass for every affected weapon key.
+### Assault rifles
+3. M4A1 (`m4a1`)
+4. FN SCAR-H (`scar`)
+5. AK-47 (`ak47`)
+6. Remington ACR (`acr`)
+7. Tavor TAR-21 (`tar21`)
+8. FAMAS (`famas`)
+9. FN FAL (`fal`)
+10. FN F2000 (`f2000`)
 
-76. Stock and furniture realism pass. Stocks are single boxes behind the
-    receiver on most guns — no cheek rest, no tube, no skeleton cutouts — so
-    ARs should carry a collapsible six-position stock on a buffer tube with a
-    latch line, snipers (barrett, intervention) a skeletal chassis or thumbhole
-    stock, and pump shotguns (r870, spas12) a heat-shielded fore-end wood.
-    Rebuild the stock sections inside each recipe using shell()/part() geometry,
-    keep grip-hand VM_HANDS anchors on the pistol-grip part unchanged so
-    shooting poses never break, and preserve `len` for swap framing; verify in
-    Playwright that m4a1 shows a tube-plus-stock mesh group, barrett shows more
-    stock geometry than before, the firing-hand fist still sits at its VM_HANDS
-    anchor after deploy, and checks/weaponswap.cjs plus the full suite pass.
+### SMGs
+11. HK MP5K (`mp5k`)
+12. HK UMP45 (`ump45`)
+13. KRISS Vector (`vector`)
+14. FN P90 (`p90`)
+15. MAC-10 (`mac10`)
+
+### LMGs
+16. RPD (`rpd`)
+17. M240 (`m240`)
+18. HK MG4 (`mg4`)
+19. M60E4 (`m60`)
+
+### Shotguns
+20. Remington 870 MCS (`r870`)
+21. Atchisson AA-12 (`aa12`)
+22. Franchi SPAS-12 (`spas12`)
+
+### Sniper and marksman rifles
+23. CheyTac M200 Intervention (`intervention`)
+24. Barrett M82 (`barrett`)
+25. M14 EBR (`m14`)
+
+### Handguns
+26. HK USP45 (`usp`)
+27. Desert Eagle (`deagle`)
+28. Beretta M9 (`m9`)
+29. Glock 18 (`g18`)
+
+### Special
+30. Crossbow (`crossbow`)
+31. Tomahawk (`tomahawk`): no sights, optics or recipe. It is built by `buildAxeViewModel`.
