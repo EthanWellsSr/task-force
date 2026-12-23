@@ -134,26 +134,31 @@ const VM_MAG_PULL = {
 };
 
 // Camo palettes (#9e): 4 shades dark→light per camo, zero stat effect.
-// A part's original color maps onto the ramp by luminance (camoShade), so
-// recipe-local colors (SCAR tan, TAR-21 olive, P90 shell) recolor too —
-// swapping only the injected dark/mid/wood would leave those guns bare.
-// pattern camos multiply a shared grayscale blotch CanvasTexture into the
-// Lambert color; gold is a flat swap. Attachment parts stay black.
+// Gold maps part colors onto its ramp by luminance (camoShade), so recipe-local
+// colors (SCAR tan, TAR-21 olive, P90 shell) recolor too — swapping only the
+// injected dark/mid/wood would leave those guns bare. Pattern camos instead own
+// their whole surface: a per-camo painter (CAMO_PAINT below) draws the pattern's
+// real palette into one seamless tile and every base-gun part shows it, while
+// `tile` sets how many world meters one tile spans so pattern density stays
+// constant across parts of very different sizes. Attachment parts stay black.
 const VM_CAMOS = {
-  camoDesert:   { shades: [0x4f4530, 0x7d6c48, 0xa38e61, 0xc4ad7e], pattern: true },
-  camoWoodland: { shades: [0x1f2b1a, 0x3a4f2e, 0x59683f, 0x7c8656], pattern: true },
-  camoUrban:    { shades: [0x25292d, 0x444b52, 0x68717a, 0x9aa3aa], pattern: true },
-  camoArctic:   { shades: [0x7d8790, 0xa2acb5, 0xc8d2d9, 0xf0f3f5], pattern: true },
-  camoJungle:   { shades: [0x15271b, 0x284a2f, 0x3f6b42, 0x71935c], pattern: true },
-  camoDigital:  { shades: [0x2b3134, 0x4a555b, 0x6b797f, 0x93a1a6], pattern: true },
-  camoTiger:    { shades: [0x1b1710, 0x6c4518, 0xb56f20, 0xd49a3a], pattern: true },
-  camoHex:      { shades: [0x1c2528, 0x365055, 0x5f7d7f, 0x91a6a4], pattern: true },
-  camoCarbon:   { shades: [0x111315, 0x25292d, 0x3c4348, 0x5e666b], pattern: true },
-  camoRedline:  { shades: [0x1a1010, 0x3a1c1d, 0x7c2428, 0xd13a3f], pattern: true },
-  camoBlueSteel:{ shades: [0x13202d, 0x26415c, 0x3d6790, 0x78a3c4], pattern: true },
-  camoTopo:     { shades: [0x2c3329, 0x526147, 0x81936e, 0xb8c49a], pattern: true },
-  camoSplinter: { shades: [0x22261d, 0x535945, 0x858b6b, 0xb6ba91], pattern: true },
-  camoGold:     { shades: [0x7a5714, 0xa87c1e, 0xd2a428, 0xf0c94e], pattern: false },
+  camoDesert:   { shades: [0x4f4530, 0x7d6c48, 0xa38e61, 0xc4ad7e], pattern: true, tile: 0.22 },
+  camoWoodland: { shades: [0x1f2b1a, 0x3a4f2e, 0x59683f, 0x7c8656], pattern: true, tile: 0.26 },
+  camoUrban:    { shades: [0x25292d, 0x444b52, 0x68717a, 0x9aa3aa], pattern: true, tile: 0.20 },
+  camoArctic:   { shades: [0x7d8790, 0xa2acb5, 0xc8d2d9, 0xf0f3f5], pattern: true, tile: 0.18 },
+  camoJungle:   { shades: [0x15271b, 0x284a2f, 0x3f6b42, 0x71935c], pattern: true, tile: 0.24 },
+  camoDigital:  { shades: [0x2b3134, 0x4a555b, 0x6b797f, 0x93a1a6], pattern: true, tile: 0.10 },
+  camoTiger:    { shades: [0x1b1710, 0x6c4518, 0xb56f20, 0xd49a3a], pattern: true, tile: 0.15 },
+  camoHex:      { shades: [0x1c2528, 0x365055, 0x5f7d7f, 0x91a6a4], pattern: true, tile: 0.20 },
+  camoCarbon:   { shades: [0x111315, 0x25292d, 0x3c4348, 0x5e666b], pattern: true, tile: 0.07,
+                  finish: { specular: 0x565c62, shininess: 78 } },
+  camoRedline:  { shades: [0x1a1010, 0x3a1c1d, 0x7c2428, 0xd13a3f], pattern: true, tile: 0.15 },
+  camoBlueSteel:{ shades: [0x13202d, 0x26415c, 0x3d6790, 0x78a3c4], pattern: true, tile: 0.12,
+                  finish: { specular: 0x6e889e, shininess: 84 } },
+  camoTopo:     { shades: [0x2c3329, 0x526147, 0x81936e, 0xb8c49a], pattern: true, tile: 0.24 },
+  camoSplinter: { shades: [0x22261d, 0x535945, 0x858b6b, 0xb6ba91], pattern: true, tile: 0.18 },
+  camoGold:     { shades: [0x7a5714, 0xa87c1e, 0xd2a428, 0xf0c94e], pattern: false,
+                  finish: { specular: 0x9c7c2c, shininess: 96 } },
 };
 
 // A pair of shared grayscale tiles. Longitudinal tool marks on steel,
@@ -235,31 +240,358 @@ function stockGrain() {
   return texture;
 }
 
-// Shared blotch overlay for pattern camos — white base so the Lambert
-// color shows through, gray ellipses darken into camo splotches. Box UVs
-// stretch it per face, so splotch scale varies per part like real wraps.
-let _camoTex = null;
-function camoTexture() {
-  if (_camoTex) return _camoTex;
-  const cv = document.createElement('canvas');
-  cv.width = cv.height = 64;
-  const ctx = cv.getContext('2d');
-  ctx.fillStyle = '#fff';
-  ctx.fillRect(0, 0, 64, 64);
-  const blots = [
-    [9, 11, 12, 7, '#a0a0a0'], [34, 5, 10, 8, '#c4c4c4'], [55, 14, 11, 9, '#adadad'],
-    [20, 30, 9, 11, '#b8b8b8'], [45, 34, 13, 8, '#9c9c9c'], [4, 44, 8, 9, '#c0c0c0'],
-    [26, 52, 12, 8, '#a6a6a6'], [54, 54, 9, 10, '#bcbcbc'], [40, 20, 6, 6, '#949494'],
-  ];
-  for (const [x, y, rx, ry, c] of blots) {
-    ctx.fillStyle = c;
+// Camo pattern painters (#camos): one canvas per camo id, drawn once and cached.
+// Each painter fills the tile with the camo's REAL palette colors (not a gray
+// mask), so stripes read black-on-tan, pixels stay hard-edged and hexagons keep
+// their gaps regardless of which part color sits underneath. Tiles are wrapped
+// (every motif near an edge is redrawn shifted by one tile in each axis) so UVs
+// beyond [0,1] repeat without seams, and a seeded RNG keeps every painter's
+// output deterministic across sessions and machines.
+const camoTexCache = new Map();
+
+function camoRng(seed) {
+  let s = seed >>> 0 || 1;
+  return () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) >>> 8) / 16777216;
+}
+const camoHash = str => { let h = 9; for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 2654435761); return h >>> 0; };
+const css = hex => '#' + hex.toString(16).padStart(6, '0');
+const mixHex = (a, b, t) => {
+  const ar = a >> 16 & 255, ag = a >> 8 & 255, ab = a & 255;
+  const br = b >> 16 & 255, bg = b >> 8 & 255, bb = b & 255;
+  return (Math.round(ar + (br - ar) * t) << 16) | (Math.round(ag + (bg - ag) * t) << 8) | Math.round(ab + (bb - ab) * t);
+};
+
+// Organic splotch: a cluster of overlapping ellipses, the field-camo language.
+function camoBlot(ctx, x, y, r, c, rng, lumps = 3) {
+  ctx.fillStyle = c;
+  for (let k = 0; k < lumps; k++) {
+    const a = rng() * Math.PI * 2, d = r * 0.45 * rng();
     ctx.beginPath();
-    ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+    ctx.ellipse(x + Math.cos(a) * d, y + Math.sin(a) * d,
+      r * (0.55 + rng() * 0.5), r * (0.45 + rng() * 0.5), rng() * Math.PI, 0, Math.PI * 2);
     ctx.fill();
   }
-  _camoTex = new THREE.CanvasTexture(cv);
-  return _camoTex;
 }
+
+// Paint fn(ctx, S, sh, rng): draws one seamless tile of size S for shades sh.
+const CAMO_PAINT = {
+  camoDesert(ctx, S, sh, rng) {
+    ctx.fillStyle = css(sh[3]); ctx.fillRect(0, 0, S, S);
+    const cols = [css(sh[2]), css(sh[1]), css(mixHex(sh[2], 0x6b6a4f, .5)), css(sh[0])];
+    for (let i = 0; i < 7; i++) camoBlot(ctx, rng() * S, rng() * S, 34 + rng() * 34, cols[i % 2], rng, 4);
+    for (let i = 0; i < 12; i++) camoBlot(ctx, rng() * S, rng() * S, 12 + rng() * 16, cols[(i + 1) % 3], rng, 2);
+    ctx.fillStyle = css(sh[0]);
+    for (let i = 0; i < 26; i++) { const r = 2 + rng() * 4; ctx.beginPath(); ctx.arc(rng() * S, rng() * S, r, 0, 7); ctx.fill(); }
+  },
+  camoWoodland(ctx, S, sh, rng) {
+    ctx.fillStyle = css(sh[2]); ctx.fillRect(0, 0, S, S);
+    const leaf = (x, y, a, l, w, c) => {
+      ctx.save(); ctx.translate(x, y); ctx.rotate(a); ctx.fillStyle = c;
+      ctx.beginPath(); ctx.ellipse(0, 0, l, w, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+    };
+    const cols = [css(sh[0]), css(sh[1]), '4a3a24'.replace(/^/, '#'), css(sh[3])];
+    for (let i = 0; i < 9; i++) {
+      const cx = rng() * S, cy = rng() * S, base = rng() * Math.PI;
+      for (let k = 0; k < 4; k++) leaf(cx + (rng() - .5) * 46, cy + (rng() - .5) * 46,
+        base + (rng() - .5) * 1.2, 26 + rng() * 30, 7 + rng() * 9, cols[k === 0 ? i % 3 : (i + k) % 4]);
+    }
+    for (let i = 0; i < 10; i++) camoBlot(ctx, rng() * S, rng() * S, 10 + rng() * 22, cols[(i + 2) % 4], rng, 2);
+  },
+  camoUrban(ctx, S, sh, rng) {
+    ctx.fillStyle = css(sh[2]); ctx.fillRect(0, 0, S, S);
+    const shard = (x, y, r, c) => {
+      ctx.fillStyle = c; ctx.beginPath();
+      const n = 5 + (rng() * 3 | 0), a0 = rng() * Math.PI * 2;
+      for (let k = 0; k < n; k++) {
+        const a = a0 + k / n * Math.PI * 2, d = r * (0.45 + rng() * 0.6);
+        ctx[k ? 'lineTo' : 'moveTo'](x + Math.cos(a) * d, y + Math.sin(a) * d);
+      }
+      ctx.closePath(); ctx.fill();
+    };
+    const cols = [css(sh[1]), css(sh[3]), css(sh[0]), css(sh[2])];
+    for (let i = 0; i < 16; i++) shard(rng() * S, rng() * S, 22 + rng() * 38, cols[i % 4 === 2 ? 2 : i % 4]);
+    for (let i = 0; i < 22; i++) shard(rng() * S, rng() * S, 5 + rng() * 10, cols[(i + 1) % 4]);
+  },
+  camoArctic(ctx, S, sh, rng) {
+    ctx.fillStyle = css(mixHex(sh[3], 0xffffff, .5)); ctx.fillRect(0, 0, S, S);
+    for (let i = 0; i < 9; i++) camoBlot(ctx, rng() * S, rng() * S, 26 + rng() * 40, i % 2 ? css(sh[2]) : css(sh[1]), rng, 3);
+    for (let i = 0; i < 70; i++) {
+      ctx.fillStyle = i % 3 ? css(sh[1]) : css(sh[0]);
+      ctx.save(); ctx.translate(rng() * S, rng() * S); ctx.rotate(rng() * Math.PI);
+      ctx.fillRect(-3 - rng() * 4, -1, 6 + rng() * 8, 2); ctx.restore();
+    }
+  },
+  camoJungle(ctx, S, sh, rng) {
+    ctx.fillStyle = css(sh[1]); ctx.fillRect(0, 0, S, S);
+    const leafy = (x, y, a, l, w, c) => {
+      ctx.save(); ctx.translate(x, y); ctx.rotate(a); ctx.fillStyle = c;
+      ctx.beginPath(); ctx.moveTo(-l, 0);
+      ctx.quadraticCurveTo(0, -w, l, 0); ctx.quadraticCurveTo(0, w * .8, -l, 0);
+      ctx.fill(); ctx.restore();
+    };
+    const cols = [css(sh[0]), css(sh[2]), css(sh[3]), '#4a3a24'];
+    for (let i = 0; i < 11; i++) {
+      const cx = rng() * S, cy = rng() * S;
+      for (let k = 0; k < 5; k++) leafy(cx + (rng() - .5) * 40, cy + (rng() - .5) * 40,
+        rng() * Math.PI, 18 + rng() * 26, 6 + rng() * 9, cols[k === 3 && i % 4 ? (i + k) % 3 : (i + k) % 4]);
+    }
+    for (let i = 0; i < 14; i++) camoBlot(ctx, rng() * S, rng() * S, 6 + rng() * 14, cols[(i + 1) % 3], rng, 2);
+  },
+  camoDigital(ctx, S, sh, rng) {
+    // Hard-edged pixel blocks on an 8x8 grid; two smoothing passes grow
+    // same-shade clusters so the result reads like ACU pixels, not confetti.
+    // Cells stay ~1.5 cm across the tile: real digital camo pixels are that big,
+    // and finer just dissolves into gray at gameplay distance.
+    const C = S / 8, g = [];
+    for (let y = 0; y < 8; y++) { g[y] = []; for (let x = 0; x < 8; x++) g[y][x] = rng() * 4 | 0; }
+    for (let pass = 0; pass < 2; pass++) for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
+      const n = [g[y][(x + 7) % 8], g[y][(x + 1) % 8], g[(y + 7) % 8][x], g[(y + 1) % 8][x]];
+      if (rng() < .62) g[y][x] = n[rng() * 4 | 0];
+    }
+    for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) { ctx.fillStyle = css(sh[g[y][x]]); ctx.fillRect(x * C, y * C, C, C); }
+  },
+  camoTiger(ctx, S, sh, rng) {
+    ctx.fillStyle = css(mixHex(sh[3], sh[2], .45)); ctx.fillRect(0, 0, S, S);
+    // Wavy near-black stripes at ~tile/4 spacing: cores 1-2 cm wide with tapered
+    // ends and a brown shadow fringe; the sine phase is periodic in y so tiles
+    // stack. Widths are tile fractions, not fixed pixels, because tiger camo has
+    // to read as bold bands at any viewing distance.
+    for (let k = 0; k < 4; k++) {
+      const x0 = (k + rng() * .35) * S / 4, w = S * (0.07 + rng() * 0.06), ph = rng() * Math.PI * 2;
+      const edge = (off, wid, c) => {
+        ctx.fillStyle = c; ctx.beginPath();
+        for (let y = -8; y <= S + 8; y += 8) {
+          const t = y / S * Math.PI * 4 + ph;
+          ctx.lineTo(x0 + off + Math.sin(t) * 16, y);
+        }
+        for (let y = S + 8; y >= -8; y -= 8) {
+          const t = y / S * Math.PI * 4 + ph;
+          const taper = .55 + .45 * Math.sin(y / S * Math.PI * 2 + ph);
+          ctx.lineTo(x0 + off + Math.sin(t) * 16 + wid * taper, y);
+        }
+        ctx.closePath(); ctx.fill();
+      };
+      edge(-w * .5 - 8, w * .8, css(mixHex(sh[1], sh[0], .35)));
+      edge(0, w, css(sh[0]));
+    }
+    ctx.fillStyle = css(sh[0]);
+    for (let i = 0; i < 20; i++) { const r = 1.5 + rng() * 3; ctx.beginPath(); ctx.arc(rng() * S, rng() * S, r, 0, 7); ctx.fill(); }
+  },
+  camoHex(ctx, S, sh, rng) {
+    // Honeycomb mosaic: pointy-top cells squashed in y just enough that both
+    // lattice periods divide the tile (a true hex grid cannot tile a square),
+    // dark gaps left by inset fills; cell colors key off column/row mod the
+    // period so wrapped copies match exactly.
+    const R0 = S / (4 * Math.sqrt(3)), f = 4 * Math.sqrt(3) / 9;
+    ctx.save(); ctx.scale(1, f);
+    const hw = Math.sqrt(3) * R0, gap = R0 * .16;
+    // Cell colors key off column mod 4 and row parity — the two lattice
+    // periods — so a cell and its wrapped twin always agree. The picks span all
+    // four shades (dark gaps included) so neighbouring hexagons contrast enough
+    // to read as a honeycomb instead of one muddy field.
+    const lo = rng() < .5 ? 0 : 1, hi = 3 - lo;
+    const picks = []; for (let i = 0; i < 8; i++) {
+      const r = rng();
+      picks[i] = r < .34 ? sh[lo] : r < .68 ? sh[hi] : r < .92 ? sh[(lo + 2) % 4] : sh[(hi + 2) % 4];
+    }
+    ctx.fillStyle = css(sh[0]); ctx.fillRect(0, -S, S, 3 * S);
+    for (let row = -1; row < 14; row++) for (let col = -1; col < 5; col++) {
+      const cx = col * hw + (row & 1 ? hw / 2 : 0), cy = row * R0 * 1.5;
+      ctx.fillStyle = css(picks[(((col % 4) + 4) % 4) * 2 + (row & 1)]);
+      ctx.beginPath();
+      for (let k = 0; k < 6; k++) {
+        const a = Math.PI / 2 + k * Math.PI / 3;
+        ctx[k ? 'lineTo' : 'moveTo'](cx + Math.cos(a) * (R0 - gap), cy + Math.sin(a) * (R0 - gap));
+      }
+      ctx.closePath(); ctx.fill();
+    }
+    ctx.restore();
+  },
+  camoCarbon(ctx, S, sh, rng) {
+    // 2/2 twill weave: each strand cell draws a light-to-dark gradient along
+    // its own axis and flips axis on the checker parity, giving the woven
+    // relief; three full-width sheen bands (periodic in y) keep it from
+    // reading flat without breaking the tile seam. Weave cells stay a few mm
+    // across (tile is small) so the twill reads as texture, not chess squares.
+    const C = S / 16, lo = css(sh[0]), hi = css(mixHex(sh[1], sh[3], .35));
+    for (let j = 0; j < 16; j++) for (let i = 0; i < 16; i++) {
+      const horiz = (i + j) % 2 === 0;
+      const grad = ctx.createLinearGradient(i * C, j * C, horiz ? (i + 1) * C : i * C, horiz ? j * C : (j + 1) * C);
+      grad.addColorStop(0, hi); grad.addColorStop(1, lo);
+      ctx.fillStyle = grad; ctx.fillRect(i * C, j * C, C, C);
+    }
+    for (const by of [S * .18, S * .5, S * .82]) {
+      const g2 = ctx.createLinearGradient(0, by - S * .09, 0, by + S * .09);
+      g2.addColorStop(0, 'rgba(255,255,255,0)'); g2.addColorStop(.5, 'rgba(255,255,255,.08)'); g2.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = g2; ctx.fillRect(0, by - S * .09, S, S * .18);
+    }
+  },
+  camoRedline(ctx, S, sh, rng) {
+    ctx.fillStyle = css(mixHex(sh[0], 0x141517, .5)); ctx.fillRect(0, 0, S, S);
+    for (let i = 0; i < 8; i++) camoBlot(ctx, rng() * S, rng() * S, 20 + rng() * 36, css(mixHex(sh[1], sh[0], .4)), rng, 2);
+    // Bold red wedge plus two pinstripes riding parallel to it.
+    const stripe = (off, w, c) => {
+      ctx.fillStyle = c; ctx.beginPath();
+      ctx.moveTo(-S * .2 + off, S * 1.2); ctx.lineTo(S * .55 + off, -S * .2);
+      ctx.lineTo(S * .55 + off + w, -S * .2); ctx.lineTo(-S * .2 + off + w, S * 1.2);
+      ctx.closePath(); ctx.fill();
+    };
+    stripe(S * .30, S * .10, css(mixHex(sh[2], sh[3], .4)));
+    stripe(S * .26, S * .02, css(sh[3]));
+    stripe(S * .43, S * .015, css(sh[2]));
+    ctx.fillStyle = css(sh[3]);
+    for (let i = 0; i < 10; i++) { const r = 1.5 + rng() * 2.5; ctx.beginPath(); ctx.arc(rng() * S, rng() * S, r, 0, 7); ctx.fill(); }
+  },
+  camoBlueSteel(ctx, S, sh, rng) {
+    // Brushed blue metal: hundreds of full-height streaks tile cleanly in x;
+    // soft tonal panels and a few bright scratch highlights sit on top.
+    ctx.fillStyle = css(sh[0]); ctx.fillRect(0, 0, S, S);
+    for (let i = 0; i < 320; i++) {
+      ctx.strokeStyle = rng() < .5 ? css(sh[1]) : css(sh[2]);
+      ctx.globalAlpha = .07 + rng() * .12; ctx.lineWidth = 2 + rng() * 4;
+      const x = rng() * S; ctx.beginPath(); ctx.moveTo(x, -4); ctx.lineTo(x + (rng() - .5) * 6, S + 4); ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+    for (let i = 0; i < 5; i++) camoBlot(ctx, rng() * S, rng() * S, 30 + rng() * 50, css(sh[1]), rng, 2);
+    ctx.strokeStyle = css(sh[3]); ctx.globalAlpha = .5;
+    for (let i = 0; i < 8; i++) { const x = rng() * S, y = rng() * S; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 20 + rng() * 40, y + (rng() - .5) * 8); ctx.stroke(); }
+    ctx.globalAlpha = 1;
+  },
+  camoTopo(ctx, S, sh, rng) {
+    // Hypsometric topo: nested irregular elevation rings stroked in brown,
+    // bands tinted between shades so the contour read survives at scale.
+    ctx.fillStyle = css(sh[3]); ctx.fillRect(0, 0, S, S);
+    // One noise path per ring, shared by its tint fill and brown stroke so
+    // the contour line always sits exactly on its band edge.
+    const trace = (cx, cy, r) => {
+      ctx.beginPath();
+      for (let k = 0; k <= 16; k++) {
+        const a = k / 16 * Math.PI * 2, d = r * (0.75 + rng() * .5);
+        ctx[k ? 'lineTo' : 'moveTo'](cx + Math.cos(a) * d, cy + Math.sin(a) * d);
+      }
+      ctx.closePath();
+    };
+    for (let f = 0; f < 6; f++) {
+      const cx = rng() * S, cy = rng() * S;
+      let r = 90 + rng() * 50;
+      while (r > 18) {
+        trace(cx, cy, r); // one noise path, filled and stroked as-is
+        if (r > 40) { ctx.fillStyle = css(mixHex(sh[2], sh[f % 2 ? 3 : 1], .35)); ctx.fill(); }
+        ctx.strokeStyle = '#4a3a26'; ctx.lineWidth = 2; ctx.stroke();
+        r *= .72 + rng() * .1;
+      }
+    }
+  },
+  camoSplinter(ctx, S, sh, rng) {
+    // MARPAT-style: long sharp angular slivers at random bearings over the
+    // mid shade, a few near-black and tan ones for depth.
+    ctx.fillStyle = css(sh[2]); ctx.fillRect(0, 0, S, S);
+    const cols = [css(sh[0]), css(sh[1]), css(sh[3]), css(mixHex(sh[1], sh[0], .5))];
+    for (let i = 0; i < 46; i++) {
+      const x = rng() * S, y = rng() * S, a = rng() * Math.PI, l = 30 + rng() * 80, w = 4 + rng() * 10;
+      ctx.save(); ctx.translate(x, y); ctx.rotate(a); ctx.fillStyle = cols[rng() * 4 | 0];
+      ctx.beginPath();
+      ctx.moveTo(0, -w / 2); ctx.lineTo(l, -w / 4); ctx.lineTo(l * .92, w / 3); ctx.lineTo(-l * .1, w / 2.5);
+      ctx.closePath(); ctx.fill(); ctx.restore();
+    }
+  },
+};
+
+// Fine speckle over painted surfaces so the finish grain survives the pattern
+// swap (digital stays crisp — its pixels are the point).
+function camoSpeckle(ctx, S, rng) {
+  for (let i = 0; i < 2600; i++) {
+    ctx.fillStyle = rng() < .5 ? 'rgba(0,0,0,.05)' : 'rgba(255,255,255,.045)';
+    ctx.fillRect(rng() * S, rng() * S, 1 + rng(), 1 + rng());
+  }
+}
+
+function camoTexture(id) {
+  if (camoTexCache.has(id)) return camoTexCache.get(id);
+  const S = 512;
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = S;
+  const ctx = cv.getContext('2d');
+  const sh = VM_CAMOS[id].shades;
+  // Paint once normally, then eight edge-continuation passes: motifs clipped
+  // at a tile edge must reappear on the opposite side for repeat-wrap. A pass
+  // shifted by ±S would repaint the whole canvas with its background fill, so
+  // any fillRect that misses the canvas interior is suppressed there — only
+  // the slivers of edge-crossing motifs survive into the tile.
+  const paint = CAMO_PAINT[id];
+  const run = () => paint(ctx, S, sh, camoRng(camoHash(id)));
+  if (id !== 'camoDigital') {
+    run();
+    const orig = ctx.fillRect.bind(ctx);
+    for (const dx of [-S, 0, S]) for (const dy of [-S, 0, S]) {
+      if (!dx && !dy) continue;
+      ctx.save(); ctx.translate(dx, dy);
+      ctx.fillRect = (x, y, w, h) => {
+        const m = ctx.getTransform(); // user rect -> device bbox under translate/scale
+        const ax = m.a * x + m.c * y + m.e, ay = m.b * x + m.d * y + m.f;
+        const bx = m.a * (x + w) + m.c * (y + h) + m.e, by = m.b * (x + w) + m.d * (y + h) + m.f;
+        const ox = Math.max(0, Math.min(ax, bx)), ow = Math.min(S, Math.max(ax, bx)) - ox;
+        const oy = Math.max(0, Math.min(ay, by)), oh = Math.min(S, Math.max(ay, by)) - oy;
+        if (ow > 0 && oh > 0) orig(x, y, w, h);
+      };
+      run();
+      ctx.restore();
+    }
+    ctx.fillRect = orig;
+  } else run();
+  if (id !== 'camoDigital' && id !== 'camoCarbon') camoSpeckle(ctx, S, camoRng(camoHash(id) ^ 7));
+  // Upload pixels ourselves instead of handing the canvas to GL: headless
+  // software GL has been observed sampling a painted tile as its background
+  // average, and ImageData->Uint8Array goes through an independent upload path.
+  // DataTexture rows start at the bottom, so write them flipped.
+  const src = ctx.getImageData(0, 0, S, S).data;
+  const data = new Uint8Array(S * S * 4);
+  for (let y = 0; y < S; y++) {
+    const row = src.subarray((S - 1 - y) * S * 4, (S - y) * S * 4);
+    data.set(row, y * S * 4);
+  }
+  const texture = new THREE.DataTexture(data, S, S, THREE.RGBAFormat);
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  texture.generateMipmaps = true;
+  texture.minFilter = THREE.LinearMipmapLinearFilter;
+  texture.magFilter = THREE.LinearFilter;
+  texture.anisotropy = 4;
+  texture.needsUpdate = true;
+  camoTexCache.set(id, texture);
+  return texture;
+}
+
+// Camo UV normalization: box faces map one whole tile across each face, so a
+// long barrel and a sight blade would show the pattern at wildly different
+// scales. Rescale UVs by each part's real dimensions instead, with a per-part
+// offset so adjacent parts never line their wraps up like printed decals.
+const camoFrac = v => v - Math.floor(v);
+function camoBoxUV(geo, w, h, d, tile, ox, oy) {
+  const pos = geo.attributes.position, nor = geo.attributes.normal, uv = geo.attributes.uv;
+  for (let i = 0; i < pos.count; i++) {
+    const nx = Math.abs(nor.getX(i)), ny = Math.abs(nor.getY(i)), nz = Math.abs(nor.getZ(i));
+    let u, v;
+    if (nx >= ny && nx >= nz) { u = pos.getZ(i); v = pos.getY(i); }
+    else if (ny >= nz) { u = pos.getX(i); v = pos.getZ(i); }
+    else { u = pos.getX(i); v = pos.getY(i); }
+    uv.setXY(i, u / tile + ox, v / tile + oy);
+  }
+}
+function camoCylUV(geo, r, l, tile, ox, oy) {
+  const uv = geo.attributes.uv, cu = 2 * Math.PI * r / tile, cv = l / tile;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * cu + ox, uv.getY(i) * cv + oy);
+}
+function camoShellUV(geo, sections, tile, ox, oy) {
+  // v already runs 0..1 along the whole section stack; u wraps one ring. Scale
+  // both by real meters (mean ellipse perimeter for the wrap).
+  const z0 = sections[0][0], z1 = sections[sections.length - 1][0];
+  let per = 0;
+  for (const s of sections) { const a = s[1] / 2, b = s[2] / 2; per += Math.PI * (3 * (a + b) - Math.sqrt((3 * a + b) * (a + 3 * b))); }
+  per /= sections.length;
+  const uv = geo.attributes.uv, cv = Math.abs(z1 - z0) / tile;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * per / tile + ox, uv.getY(i) * cv + oy);
+}
+
 
 // Map an original part color onto a camo shade ramp by luminance —
 // gradient stops, not bands, so within-gun contrast (receiver vs mag vs
@@ -878,24 +1210,37 @@ function buildViewModel(w, switching = false) {
   // the hatchet so it can hide while the axe is out (thrown, mag 0).
   if (w.model === 'tomahawk') { vmGun = buildAxeViewModel(); vmRoot.add(vmGun); return; }
   const g = new THREE.Group();
-  // camo (#9e): while camoOn, every part color routes through the shade
-  // ramp (+ blotch map for pattern camos); cleared after the base gun so
-  // mounted attachments (optic, foregrip) keep their black furniture
+  // camo (#9e + #camos): while camoOn, a patterned camo owns the surface —
+  // its painted tile at a fixed world size replaces both the shade ramp and
+  // the grain map; gold keeps the luminance ramp plus grain. Cleared after
+  // the base gun so mounted attachments (optic, foregrip) stay black.
   const camoId = w.attachments && w.attachments.find(id => VM_CAMOS[id]);
   let camoOn = camoId ? VM_CAMOS[camoId] : null;
-  const mat = (c, molded = false) => new THREE.MeshPhongMaterial({
-    color: camoOn ? camoShade(c, camoOn.shades) : c,
-    map: camoOn?.pattern ? camoTexture() : finishGrain(molded),
-    specular: molded ? (c === black ? 0x080809 : 0x1c1d19) : 0x42464c,
-    shininess: molded ? 15 : 48,
-    bumpMap: molded ? finishGrain(true) : null,
-    bumpScale: .0006,
-  });
+  // Per-part wrap offsets so neighbouring parts never line their tiles up.
+  const camoOff = (x, y, z) => [camoFrac((x + z) * 3.7), camoFrac((y - z) * 2.9)];
+  const mat = (c, molded = false) => {
+    const material = new THREE.MeshPhongMaterial({
+      color: camoOn ? (camoOn.pattern ? 0xffffff : camoShade(c, camoOn.shades)) : c,
+      map: camoOn?.pattern ? camoTexture(camoId) : finishGrain(molded),
+      specular: molded ? (c === black ? 0x080809 : 0x1c1d19) : 0x42464c,
+      shininess: molded ? 15 : 48,
+      bumpMap: molded ? finishGrain(true) : null,
+      bumpScale: .0006,
+    });
+    if (camoOn?.finish) { material.specular.setHex(camoOn.finish.specular); material.shininess = camoOn.finish.shininess; }
+    return material;
+  };
   const shell = (color, sections) => {
-    g.add(new THREE.Mesh(Graphics.shell(sections), mat(color, true)));
+    const geometry = Graphics.shell(sections);
+    if (camoOn?.pattern) {
+      const [ox, oy] = camoOff(sections[0][0], sections[0][3] || 0, 0);
+      camoShellUV(geometry, sections, camoOn.tile, ox, oy);
+    }
+    g.add(new THREE.Mesh(geometry, mat(color, true)));
   };
   const part = (wd, h, d, c, x, y, z, molded = false) => {
     const geometry = Graphics.bevel(wd,h,d);
+    if (camoOn?.pattern) { const [ox, oy] = camoOff(x, y, z); camoBoxUV(geometry, wd, h, d, camoOn.tile, ox, oy); }
     const material = mat(c,molded);
     if (!camoOn && (c===wood || c===0x7d351f || c===0x562416)) {
       const {position,normal,uv}=geometry.attributes;
@@ -912,8 +1257,10 @@ function buildViewModel(w, switching = false) {
     }
     // Rubbed edges catch light on blued and parkerized parts. Use the
     // bevel normals so broad faces retain their original finish and camo.
+    // Painted surfaces wear to base coat, not bright steel, so pattern
+    // camos skip the vertex wear.
     const red=c>>16, blue=c&255;
-    if (!molded && red<105 && Math.abs(red-blue)<18 && Math.min(wd,h,d)>.005) {
+    if (!molded && !camoOn?.pattern && red<105 && Math.abs(red-blue)<18 && Math.min(wd,h,d)>.005) {
       const normal=geometry.attributes.normal;
       const shades=new Float32Array(normal.count*3);
       for(let i=0;i<normal.count;i++) {
@@ -929,15 +1276,24 @@ function buildViewModel(w, switching = false) {
     g.add(m);
     return m;
   };
+  // Cylinder helpers apply camo UVs too: u wraps the circumference and v runs
+  // the length in real meters so tiles keep one world size on any radius.
+  const cylUV = (geometry, r, l, x, y, z) => {
+    if (camoOn?.pattern) { const [ox, oy] = camoOff(x, y, z); camoCylUV(geometry, r, l, camoOn.tile, ox, oy); }
+  };
   const cyl = (r, l, c, x, y, z) => {
-    const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, l, 20), mat(c));
+    const geometry = new THREE.CylinderGeometry(r, r, l, 20);
+    cylUV(geometry, r, l, x, y, z);
+    const m = new THREE.Mesh(geometry, mat(c));
     m.rotation.x = Math.PI / 2;
     m.position.set(x, y, z);
     g.add(m);
     return m;
   };
   const vcyl = (r, l, c, x, y, z) => {
-    const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, l, 20), mat(c));
+    const geometry = new THREE.CylinderGeometry(r, r, l, 20);
+    cylUV(geometry, r, l, x, y, z);
+    const m = new THREE.Mesh(geometry, mat(c));
     m.position.set(x, y, z);
     g.add(m);
     return m;
@@ -945,7 +1301,9 @@ function buildViewModel(w, switching = false) {
   const tube = (r, l, c, x, y, z) => {
     const material = mat(c);
     material.side = THREE.DoubleSide;
-    const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, l, 14, 1, true), material);
+    const geometry = new THREE.CylinderGeometry(r, r, l, 14, 1, true);
+    cylUV(geometry, r, l, x, y, z);
+    const m = new THREE.Mesh(geometry, material);
     m.rotation.x = Math.PI / 2;
     m.position.set(x, y, z);
     g.add(m);
