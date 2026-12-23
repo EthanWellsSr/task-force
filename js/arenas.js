@@ -4640,9 +4640,61 @@ function buildDeadLease(scene, colliders) {
   freightCrate(607,272,1.3); freightCrate(607,304,1.2);
 
   // ---- container yard and the tank pen
+  const weights = prints(surface(256,293,(ctx,random) => {
+    ctx.fillStyle = '#c29c50';
+    ctx.fillRect(0,0,256,256);
+    ctx.strokeStyle = ctx.fillStyle = '#242420';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(9,10,238,236);
+    ctx.font = 'bold 34px monospace';
+    ctx.fillText('22G1',23,52);
+    ctx.font = 'bold 24px monospace';
+    for (const [i,line] of ['MAX   30480 KG','TARE   2240 KG','NET   28240 KG','VOL    33.2 M³'].entries()) {
+      ctx.fillRect(12,66+i*43,233,3);
+      ctx.fillText(line,23,97+i*43);
+    }
+    for (let i=0;i<370;i++) ctx.clearRect(random()*256,random()*256,random()*11,random()*6);
+  }),.4);
+  function cargoBox(u,v,i) {
+    const x = p.x(u), z = p.z(v), hollow = i===3 || i===4;
+    p.container(x,z,0,paint[i],{hollow});
+    k.trim(scene,add => {
+      for (const end of [-1,1]) {
+        const face = z+end*3.03;
+        if (!hollow) weights.place(x+.6,1.872,face+end*.037,end>0?0:Math.PI,.4,.32);
+        for (const s of [-1,1]) {
+          for (const y of [.12,2.48]) {
+            add(x+s*1.19,y,face,.184,.16,.16,0x3a3a34);
+            add(x+s*1.19,y,face+end*.082,.093,.066,.012,0x151718);
+          }
+          if (hollow) continue;
+          for (const y of [.37,1.26,2.23]) {
+            add(x+s*1.104,y,face+end*.045,.215,.104,.05,0x5d5c51);
+            add(x+s*1.162,y,face+end*.079,.065,.18,.065,0x393831);
+          }
+          for (const dx of [.27,.92]) {
+            const bar = x+s*dx;
+            for (const y of [.22,.61,1.48,2.36]) {
+              add(bar,y,face+end*.06,.105,.076,.05,0x474843);
+              add(bar,y,face+end*.087,.061,.044,.015,0x938675);
+            }
+            add(bar,.832,face+end*.096,.079,.133,.044,0x33352e);
+            add(bar+s*.108,.832,face+end*.104,.042,.08,.027,0x877a65);
+          }
+          for (let j=0;j<4;j++) {
+            const y = .36+j*.55;
+            if (s>0 && j===3) continue;
+            add(x+s*.598,y,face+end*.011,.51,.042,.029,0x393b37);
+          }
+        }
+      }
+    });
+  }
+
   const paint = [0x4a6a8a, 0x8a4a35, 0x4f7048, 0x9c8636, 0x8a4a35, 0x565a5c, 0x4a6a8a, 0x3d6b64];
   [[389.5, 377], [407.5, 376], [427.7, 374.5], [466.5, 377], [390.5, 417], [408.5, 417], [429, 415], [467, 414.5]]
-    .forEach(([u, v], i) => p.container(p.x(u), p.z(v), 0, paint[i], { hollow: i === 3 || i === 4 }));
+    .forEach(([u,v],i) => cargoBox(u,v,i));
+  weights.finish();
   for (const [a, b, c, d, gaps] of [[322, 379, 363, 379], [363, 379, 363, 422, [[400, 1.7, 0, 1]]], [322, 422, 363, 422], [322, 379, 322, 422]])
     p.wall(a, b, c, d, 1, CONC, { gaps, t: .3 });
   // End-cap hardware stays within the concrete tank pen. Instance the
