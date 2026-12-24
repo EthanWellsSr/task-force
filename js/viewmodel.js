@@ -37,7 +37,7 @@ const VM_OPTIC = {
   fal: { y: 0.04, z: -0.12 },
   mp5k: { y: 0.034, z: -0.1 },
   ump45: { y: 0.045, z: -0.12 },
-  vector: { y: 0.05, z: -0.15 },
+  vector: { y: 0.047, z: -0.16 },
   p90: { y: 0.052, z: -0.18 },
   rpd: { y: 0.045, z: -0.15 },
   m240: { y: 0.05, z: -0.16 },
@@ -69,7 +69,7 @@ const VM_GRIP = {
   fal: { y: -0.042, z: -0.46 },
   mp5k: { y: -0.055, z: -0.23 },
   ump45: { y: -0.035, z: -0.47 },
-  vector: { y: -0.088, z: -0.33 },
+  vector: { y: -0.057, z: -0.33 },
   p90: { y: -0.07, z: -0.3 },
   rpd: { y: -0.042, z: -0.47 },
   m240: { y: -0.045, z: -0.5 },
@@ -101,7 +101,7 @@ const VM_HANDS = {
   fal: { trig: [-0.086, -0.04] },
   mp5k: { trig: [-0.125, 0.012], sup: [-0.115, -0.23, 'grip'] },
   ump45: { trig: [-0.088, -0.05] },
-  vector: { trig: [-0.105, -0.03] },
+  vector: { trig: [-0.105, -0.005] },
   p90: { trig: [-0.105, -0.2] },
   rpd: { trig: [-0.088, -0.06] },
   m240: { trig: [-0.088, -0.05] },
@@ -625,9 +625,9 @@ function camoShade(orig, shades) {
 // a built-in vertical foregrip goes through `u` so the foregrip attachment
 // replaces it instead of doubling up (only the MP5K has one); mag parts go
 // through `m` so the reload anim (#10b) can pull them — guns whose mag isn't
-// a separate visible part (pistol-grip mags, SPAS tube, Vector mag-in-grip)
-// skip it and only play the tilt + hand motion; pump sleeves / bolt handles
-// go through `k` so the cycle anim (#10c) can slide them.
+// a separate visible part (pistol-grip mags, SPAS tube) skip it and only play
+// the tilt + hand motion; pump sleeves / bolt handles go through `k` so the
+// cycle anim (#10c) can slide them.
 // Weapons without a recipe fall back to the generic per-class body below.
 const VM_RECIPES = {
   mac10({ p, m, s, ring, cyl, black, mid, dark }) {
@@ -1558,17 +1558,89 @@ const VM_RECIPES = {
     p(0.031, 0.084, 0.014, black, 0, -0.010, 0.362).rotation.x = -0.06; // rubber pad
     return 0.78;
   },
-  vector({ p, s, dark, mid }) {
-    p(0.05, 0.06, 0.42, dark, 0, 0.02, -0.17);       // upper rail/receiver
-    p(0.052, 0.085, 0.2, dark, 0, -0.045, -0.27);    // deep recoil housing
-    const grip = p(0.036, 0.13, 0.05, mid, 0, -0.095, -0.03); // mag-in-grip
+  vector({ p, s, m, k, shell, ring, cyl, dark, mid, black }) {
+    // KRISS Vector SMG: boxy anodized upper over a charcoal polymer lower,
+    // full-length top rail riding high above the bore (the Super V bolt sinks
+    // below the receiver, so the sight line sits well up). Controls cluster on
+    // the left front face — folding non-reciprocating charge handle with the
+    // bolt catch under it and the mag release forward — ambidextrous safety
+    // levers ride high over the trigger, a big ejection window opens on the
+    // right, the straight Glock-pattern 30-rd box hangs from its own well ahead
+    // of the grip, a short threaded barrel pokes out to a knurled protector,
+    // and behind the receiver the side-folding stock reads as skeleton tubes.
+    const alu = 0x24262a, poly = 0x2c2f33, inset = 0x17191c;
+    shell(alu, [
+      [-0.500, 0.046, 0.062, -0.004],  // nose collar around the barrel
+      [-0.430, 0.060, 0.084, +0.002],
+      [+0.060, 0.060, 0.084, +0.002],  // tall boxy housing over the action
+      [+0.120, 0.052, 0.070, -0.002]]);// rear face into the stock hinge
+    p(0.058, 0.044, 0.46, poly, 0, -0.030, -0.13);   // polymer lower under the upper
+    // Side rail panels on both flanks (tape-switch sections on the real gun) —
+    // they also give the laser emitter something to sit against.
+    for (const side of [-1, 1]) p(0.008, 0.026, 0.15, inset, side * 0.032, -0.014, -0.31);
+    p(0.028, 0.010, 0.13, inset, 0, -0.052, -0.33);  // bottom rail stub for the foregrip
+    // Full-length flat-top rail with slot teeth over the housing top.
+    p(0.042, 0.010, 0.54, black, 0, 0.047, -0.22);
+    for (let i = 0; i < 26; i++) p(0.046, 0.006, 0.012, mid, 0, 0.054, -0.045 - i * 0.0175);
+    // Charging handle in its left slot: pivot boss at the rear, folded rod
+    // angled forward with the latch tab at its tip (non-reciprocating; `k`).
+    p(0.005, 0.012, 0.15, inset, -0.028, 0.020, -0.16);
+    p(0.010, 0.014, 0.010, inset, -0.028, 0.020, -0.095);
+    k(0.007, 0.010, 0.085, mid, -0.027, 0.020, -0.135);
+    p(0.013, 0.016, 0.014, mid, -0.028, 0.019, -0.178);
+    p(0.006, 0.018, 0.032, mid, -0.028, 0.002, -0.10);   // bolt catch under it
+    p(0.008, 0.015, 0.026, mid, -0.027, -0.024, -0.19);  // mag release forward of the well
+    for (const side of [-1, 1])                        // ambi safety over the guard
+      p(0.007, 0.011, 0.036, mid, side * 0.028, -0.024, -0.058);
+    // Big ejection window on the right with its bright top edge.
+    p(0.004, 0.030, 0.085, inset, 0.028, 0.004, -0.145);
+    p(0.005, 0.005, 0.080, mid, 0.0285, 0.020, -0.145);
+    // Trigger pack under the rear: guard bow, long shoe and a slightly raked
+    // grip with palm shelf (selector levers placed above already).
+    p(0.046, 0.050, 0.13, poly, 0, -0.070, -0.02);
+    p(0.020, 0.026, 0.010, poly, 0, -0.084, -0.072);
+    p(0.024, 0.007, 0.066, poly, 0, -0.096, -0.048);
+    p(0.005, 0.018, 0.008, mid, 0, -0.084, -0.058);
+    const grip = p(0.034, 0.095, 0.050, poly, 0, -0.118, 0.002);
     grip.rotation.x = -0.12;
-    p(0.028, 0.045, 0.14, dark, 0, 0.025, 0.06);     // thin stock bar
-    p(0.036, 0.06, 0.03, dark, 0, 0.01, 0.13);       // butt pad
-    p(0.024, 0.024, 0.07, mid, 0, 0.02, -0.41);      // barrel
-    s(0.012, 0.034, 0.018, dark, 0, 0.062, -0.36);
-    s(0.014, 0.03, 0.018, dark, 0, 0.058, 0);
-    return 0.46;
+    p(0.036, 0.016, 0.046, poly, 0, -0.162, 0.016);
+    // Magwell flare under the lower with the straight 30-rd Glock-pattern box
+    // hanging from it, tilted a hair forward, side witness ribs and a black
+    // floorplate lip.
+    p(0.046, 0.028, 0.14, poly, 0, -0.050, -0.175);
+    m(0.034, 0.142, 0.060, mid, 0, -0.120, -0.178).rotation.x = 0.05;
+    for (const side of [-1, 1])
+      m(0.004, 0.120, 0.008, inset, side * 0.0165, -0.120, -0.178).rotation.x = 0.05;
+    m(0.037, 0.012, 0.068, black, 0, -0.194, -0.172).rotation.x = 0.05;
+    // Short threaded barrel out of the nose to a knurled protector cap.
+    cyl(0.0125, 0.17, mid, 0, -0.002, -0.565);
+    cyl(0.016, 0.034, black, 0, -0.002, -0.640);
+    // Fold-down irons per the KRISS/MI spec: low protective front blade near
+    // the muzzle end of the rail and a clear aperture peep with protect cheeks
+    // at the rear — both hidden under any optic.
+    s(0.026, 0.012, 0.046, dark, 0, 0.057, -0.43);
+    for (const side of [-1, 1])
+      s(0.005, 0.030, 0.012, dark, side * 0.011, 0.072, -0.43).rotation.z = side * -0.08;
+    s(0.006, 0.032, 0.008, black, 0, 0.069, -0.432);
+    s(0.030, 0.012, 0.046, black, 0, 0.050, -0.010);
+    for (const side of [-1, 1])
+      s(0.006, 0.028, 0.010, black, side * 0.019, 0.070, -0.008);
+    s(0.010, 0.014, 0.010, dark, 0, 0.062, -0.008);
+    ring(0.013, 0.0085, black, 0, 0.079, -0.008);
+    // Side-folding stock: hinge block with the fold button on the right, thin
+    // upper arm and raked lower strut in a skeleton frame, squared butt column
+    // with its angled rubber pad — tubes stay clear of the sight line at ADS.
+    p(0.052, 0.056, 0.034, poly, 0, -0.008, 0.118);
+    p(0.010, 0.014, 0.016, mid, 0.029, -0.010, 0.122);
+    p(0.020, 0.015, 0.150, mid, 0, 0.014, 0.200);
+    p(0.017, 0.014, 0.146, mid, 0, -0.030, 0.196).rotation.x = 0.18;
+          p(0.009, 0.092, 0.014, mid, -0.017, -0.008, 0.284);   // butt frame posts
+      p(0.009, 0.092, 0.014, mid, 0.017, -0.008, 0.284);
+      p(0.043, 0.011, 0.014, mid, 0, 0.036, 0.284);          // frame bars
+      p(0.043, 0.011, 0.014, mid, 0, -0.050, 0.284);
+    p(0.024, 0.014, 0.052, poly, 0, 0.027, 0.242);
+    p(0.040, 0.104, 0.015, black, 0, -0.007, 0.298).rotation.x = -0.05;
+    return 0.66;
   },
   p90({ p, s, m, dark }) {
     const shell = 0x3c4038, magc = 0x6a7562;
