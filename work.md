@@ -43,40 +43,39 @@ gun, continue from there.
 ## Weapons
 
 ### Assault rifles
-1. Tavor TAR-21 (`tar21`)
-2. FAMAS (`famas`)
-3. FN FAL (`fal`)
-4. FN F2000 (`f2000`)
+1. FAMAS (`famas`)
+2. FN FAL (`fal`)
+3. FN F2000 (`f2000`)
 
 ### SMGs
-5. HK MP5K (`mp5k`)
-6. HK UMP45 (`ump45`)
-7. KRISS Vector (`vector`)
-8. FN P90 (`p90`)
-9. MAC-10 (`mac10`)
+4. HK MP5K (`mp5k`)
+5. HK UMP45 (`ump45`)
+6. KRISS Vector (`vector`)
+7. FN P90 (`p90`)
+8. MAC-10 (`mac10`)
 
 ### LMGs
-10. RPD (`rpd`)
-11. M240 (`m240`)
-12. HK MG4 (`mg4`)
-13. M60E4 (`m60`)
+9. RPD (`rpd`)
+10. M240 (`m240`)
+11. HK MG4 (`mg4`)
+12. M60E4 (`m60`)
 
 ### Shotguns
-14. Remington 870 MCS (`r870`)
-15. Atchisson AA-12 (`aa12`)
-16. Franchi SPAS-12 (`spas12`)
+13. Remington 870 MCS (`r870`)
+14. Atchisson AA-12 (`aa12`)
+15. Franchi SPAS-12 (`spas12`)
 
 ### Sniper and marksman rifles
-17. CheyTac M200 Intervention (`intervention`)
-18. Barrett M82 (`barrett`)
-19. M14 EBR (`m14`)
+16. CheyTac M200 Intervention (`intervention`)
+17. Barrett M82 (`barrett`)
+18. M14 EBR (`m14`)
 
 ### Handguns
-20. HK USP45 (`usp`)
-21. Desert Eagle (`deagle`)
-22. Beretta M9 (`m9`)
-23. Glock 18 (`g18`)
+19. HK USP45 (`usp`)
+20. Desert Eagle (`deagle`)
+21. Beretta M9 (`m9`)
+22. Glock 18 (`g18`)
 
 ### Special
-24. Crossbow (`crossbow`)
-25. Tomahawk (`tomahawk`): no sights, optics or recipe. It is built by `buildAxeViewModel`.
+23. Crossbow (`crossbow`)
+24. Tomahawk (`tomahawk`): no sights, optics or recipe. It is built by `buildAxeViewModel`.
