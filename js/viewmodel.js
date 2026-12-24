@@ -35,7 +35,7 @@ const VM_OPTIC = {
   tar21: { y: 0.058, z: -0.1 },
   famas: { y: 0.066, z: -0.13 },
   fal: { y: 0.04, z: -0.12 },
-  mp5k: { y: 0.043, z: -0.1 },
+  mp5k: { y: 0.034, z: -0.1 },
   ump45: { y: 0.045, z: -0.12 },
   vector: { y: 0.05, z: -0.15 },
   p90: { y: 0.052, z: -0.18 },
@@ -99,7 +99,7 @@ const VM_HANDS = {
   tar21: { trig: [-0.088, -0.23] },
   famas: { trig: [-0.092, -0.2] },
   fal: { trig: [-0.086, -0.04] },
-  mp5k: { trig: [-0.072, -0.02], sup: [-0.115, -0.23, 'grip'] },
+  mp5k: { trig: [-0.125, 0.012], sup: [-0.115, -0.23, 'grip'] },
   ump45: { trig: [-0.088, -0.05] },
   vector: { trig: [-0.105, -0.03] },
   p90: { trig: [-0.105, -0.2] },
@@ -1391,22 +1391,84 @@ const VM_RECIPES = {
       p(.052,.096,.018,dark,0,-.030,+0.224).rotation.x = -.08;
       return 1.04;
     },
-  mp5k({ p, s, u, m, dark, mid }) {
-    // MP5K identity: ultra-short front, vertical foregrip, a forward-curling
-    // 30-rd banana ahead of the pistol grip, no stock, HK drum rear sight.
-    p(0.05, 0.078, 0.34, dark, 0, 0, -0.12);         // slim stubby receiver
-    p(0.026, 0.026, 0.06, mid, 0, 0.004, -0.33);     // very short snub barrel
-    p(0.055, 0.06, 0.11, mid, 0, -0.03, -0.26);      // fat front handguard
-    u(0.036, 0.098, 0.05, dark, 0, -0.108, -0.26);   // built-in vertical foregrip
-    m(0.032, 0.092, 0.052, mid, 0, -0.07, -0.12);    // 30-rd banana, upper body...
-    const m2 = m(0.03, 0.092, 0.05, mid, 0, -0.162, -0.138); // ...lower half, meeting it
-    m2.rotation.x = 0.4;                             // curls forward toward the muzzle
-    const grip = p(0.032, 0.076, 0.048, dark, 0, -0.052, -0.005); // pistol grip
-    grip.rotation.x = -0.2;                          // raked back
-    p(0.044, 0.078, 0.05, dark, 0, 0, 0.055);        // short receiver rear cap (no stock)
-    s(0.022, 0.038, 0.024, dark, 0, 0.06, -0.3);     // hooded front sight
-    s(0.026, 0.032, 0.024, dark, 0, 0.056, 0.02);    // HK drum rear sight
-    return 0.34;
+  mp5k({ p, s, u, m, k, shell, cyl, ring, dark, mid, black }) {
+    // MP5K: rolled square-section steel tube receiver (shell with a .7 power so
+    // corners stay softly round), no handguard at all — the short threaded barrel
+    // stub and trunnion cap sit bare out front. The hooded post rides on the
+    // trunnion right behind the muzzle; the rotary-drum aperture assembly folds
+    // on top of the rear tube. A clamp-held vertical foregrip hangs ahead of the
+    // magwell, the 30-rd banana curls out below it, and the steel trigger pack
+    // dangles under the rear with its raked grip, ambi selector levers, the
+    // non-reciprocating charging handle in its left slot, and the ejection
+    // port on the right face. No stock: the tube just ends at its cap.
+    const steel = 0x2a2d30;
+    shell(steel, [
+      [-0.305, 0.041, 0.062, 0.004, 0.7],   // trunnion end: tall and squared
+      [-0.225, 0.043, 0.065, 0.004, 0.7],
+      [-0.100, 0.043, 0.065, 0.002, 0.7],   // tube over the magwell
+      [+0.012, 0.041, 0.061, 0.000, 0.7],
+      [+0.032, 0.037, 0.054, -0.002, 0.7], // rear taper to the end cap
+    ]);
+    p(0.041, 0.058, 0.018, steel, 0, -0.001, 0.036);   // rounded rear end cap
+    // Trunnion front block with the barrel exiting: short stub to a plain
+    // threaded muzzle face (no brake — K's have none), protector ring at the tip.
+    p(0.043, 0.070, 0.056, steel, 0, 0.004, -0.322);
+    cyl(0.0115, 0.070, mid, 0, 0.006, -0.367);
+    cyl(0.014, 0.018, steel, 0, 0.006, -0.378);
+    // Hooded front post on the trunnion top: base plate, two ears leaning in
+    // over a fat blade (thin blades vanish at sight distance), tip at the eye
+    // line (.081) just behind the muzzle.
+    s(0.028, 0.014, 0.050, dark, 0, 0.046, -0.300);
+    for (const side of [-1, 1])
+      s(0.006, 0.034, 0.014, dark, side * 0.012, 0.063, -0.300).rotation.z = side * -0.10;
+    s(0.007, 0.036, 0.008, black, 0, 0.063, -0.300);
+    // Rotary drum rear sight: the real drum is a low faceted housing lying on
+    // the rear tube top with its aperture at the very back end — from the eye
+    // that's just a small notch block, not a tower of clutter.
+    s(0.032, 0.014, 0.070, dark, 0, 0.036, -0.005);   // drum housing pad
+    s(0.024, 0.014, 0.046, mid, 0, 0.047, -0.008);    // faceted drum body
+    p(0.030, 0.006, 0.016, dark, 0, 0.052, -0.028);   // drum crown ridge
+    s(0.012, 0.012, 0.010, black, 0, 0.067, 0.004);   // low stem under the ring
+    ring(0.0115, 0.0080, black, 0, 0.080, 0.002);     // small clear aperture
+    for (const side of [-1, 1])
+      s(0.004, 0.024, 0.008, dark, side * 0.013, 0.068, 0.004); // protect ears
+    // Clamp collar + vertical foregrip ahead of the magwell (goes through `u`
+    // so the foregrip attachment replaces it), rubber shaft and flared base.
+    u(0.036, 0.020, 0.050, dark, 0, -0.040, -0.240);
+    // beveled box stands in for the grip shaft (the recipe helpers don't expose
+    // a vertical cylinder), tilted a hair forward like the factory grip.
+    const fgrip = u(0.033, 0.100, 0.040, steel, 0, -0.098, -0.242);
+    fgrip.rotation.x = 0.05;
+    p(0.038, 0.018, 0.046, black, 0, -0.147, -0.248);
+    // Magwell under the tube with its release button on the left face.
+    p(0.040, 0.034, 0.100, dark, 0, -0.046, -0.155);
+    p(0.009, 0.014, 0.026, mid, -0.023, -0.036, -0.185);
+    // 30-rd banana: upper body in the well, lower half curving forward toward
+    // the muzzle, black floorplate lip at the end.
+    m(0.035, 0.075, 0.056, mid, 0, -0.108, -0.150);
+    const lower = m(0.032, 0.075, 0.050, mid, 0, -0.180, -0.166);
+    lower.rotation.x = 0.45;
+    m(0.037, 0.012, 0.055, black, 0, -0.220, -0.200);
+    // Steel trigger pack under the rear tube: body, guard bow (riser + strap),
+    // raked grip with palm shelf, and the selector levers on both faces above
+    // the guard line.
+    p(0.042, 0.058, 0.130, dark, 0, -0.055, -0.010);
+    p(0.016, 0.018, 0.014, dark, 0, -0.072, -0.058);
+    p(0.030, 0.008, 0.090, dark, 0, -0.084, -0.026);
+    p(0.005, 0.020, 0.009, mid, 0, -0.066, -0.040);
+    const grip = p(0.031, 0.080, 0.047, dark, 0, -0.100, 0.030);
+    grip.rotation.x = -0.28;
+    p(0.033, 0.016, 0.045, dark, 0, -0.142, 0.045);
+    for (const side of [-1, 1]) p(0.008, 0.026, 0.030, mid, side * 0.024, -0.058, 0.012);
+    // Charging handle: recessed slot down the left tube face with the folded
+    // rod and knob riding in it (non-reciprocating; `k` for the cycle anim).
+    p(0.005, 0.012, 0.150, black, -0.0235, 0.019, -0.070);
+    k(0.006, 0.011, 0.070, mid, -0.026, 0.017, -0.038);
+    p(0.011, 0.015, 0.014, mid, -0.026, 0.014, -0.004);
+    // Ejection port on the right face with its latch ridge.
+    p(0.004, 0.026, 0.070, black, 0.0235, 0.010, -0.185);
+    p(0.004, 0.009, 0.026, mid, 0.025, 0.015, -0.200);
+    return 0.39;
   },
   ump45({ p, s, m, dark }) {
     // UMP45 identity: long flat polymer receiver, a long slightly forward-
