@@ -68,7 +68,7 @@ const VM_GRIP = {
   famas: { y: -0.039, z: -0.36 },
   fal: { y: -0.042, z: -0.46 },
   mp5k: { y: -0.055, z: -0.23 },
-  ump45: { y: -0.045, z: -0.3 },
+  ump45: { y: -0.035, z: -0.47 },
   vector: { y: -0.088, z: -0.33 },
   p90: { y: -0.07, z: -0.3 },
   rpd: { y: -0.042, z: -0.47 },
@@ -1469,23 +1469,94 @@ const VM_RECIPES = {
     p(0.004, 0.009, 0.026, mid, 0.025, 0.015, -0.200);
     return 0.39;
   },
-  ump45({ p, s, m, dark }) {
-    // UMP45 identity: long flat polymer receiver, a long slightly forward-
-    // raked .45 stick mag, and a skeletal side-folding stock (thin strut +
-    // buttplate) reading from the over-the-shoulder angle.
-    const poly = 0x3d4148;
-    p(0.05, 0.084, 0.44, poly, 0, 0, -0.16);         // long flat polymer receiver
-    p(0.024, 0.024, 0.12, dark, 0, 0.006, -0.44);    // barrel
-    const mag = m(0.034, 0.16, 0.062, dark, 0, -0.12, -0.11); // long .45 stick mag
-    mag.rotation.x = 0.16;                            // slight forward rake
-    const grip = p(0.032, 0.072, 0.046, dark, 0, -0.055, 0.0); // pistol grip
-    grip.rotation.x = -0.16;                          // raked back
-    p(0.026, 0.024, 0.19, poly, 0, 0.028, 0.135);    // upper folding-stock strut
-    p(0.02, 0.05, 0.02, poly, 0, -0.008, 0.135);     // stock crossbar
-    p(0.03, 0.088, 0.026, poly, 0, 0.02, 0.235);     // buttplate
-    s(0.013, 0.038, 0.02, dark, 0, 0.06, -0.37);     // front post
-    s(0.015, 0.032, 0.02, dark, 0, 0.057, -0.02);    // rear sight
-    return 0.5;
+  ump45({ p, s, m, k, shell, ring, cyl, dark, mid, black }) {
+    // HK UMP45: the MP5's boxy cheaper cousin — all-black charcoal polymer
+    // body with a full-length Picatinny rail along the receiver top, a slim
+    // rectangular forend with side-rail grooves and a bottom QD socket, an
+    // MP5-style hanging steel trigger pack with raked grip and ambidextrous
+    // selectors, non-reciprocating charging handle in its left slot, open
+    // ejection port on the right face and the bolt catch beside the pack.
+    // Folding irons ride the rail: hooded front post near the muzzle end,
+    // aperture peep with protect cheeks at the rear — both hidden under any
+    // optic. The 25-rd .45 box mag is long, straight-ish and tilted a hair
+    // forward; behind it the side-folding stock reads as thin steel tubes in
+    // a skeleton frame with an angled rubber-padded buttplate.
+    const poly = 0x2b2e32, inset = 0x17191c;
+    shell(poly, [
+      [-0.625, 0.040, 0.046, -0.001],   // forend nose cap
+      [-0.585, 0.046, 0.056,  0.000],
+      [-0.400, 0.048, 0.058,  0.000],   // forend run under the rail
+      [-0.372, 0.054, 0.066, -0.002],   // step up into the receiver
+      [-0.310, 0.056, 0.070, -0.003],
+      [+0.095, 0.056, 0.070, -0.003],
+      [+0.140, 0.048, 0.058, -0.006]]); // rear rounding into the stock hinge
+    // Side-rail grooves and a QD socket per face: the real UMP carries rails
+    // on both forend flanks (and underneath) for lights/lasers/grips.
+    for (const side of [-1, 1]) {
+      p(0.004, 0.016, 0.150, inset, side * 0.0245, -0.006, -0.490);
+      const qd = cyl(0.011, 0.008, mid, side * 0.0245, -0.014, -0.430);
+      qd.rotation.y = Math.PI / 2;
+    }
+    p(0.030, 0.008, 0.150, inset, 0, -0.031, -0.490);   // bottom rail stub
+    // Full-length flat-top rail over the body with slot teeth; smooth stretch
+    // forward of the fold-down front sight.
+    p(0.042, 0.012, 0.63, black, 0, 0.040, -0.290);
+    for (let i = 0; i < 24; i++) p(0.046, 0.006, 0.012, mid, 0, 0.047, -0.030 - i * 0.018);
+    // Charging handle in its left-side slot: rod with the knob at its front
+    // end riding aft for the cycle anim (non-reciprocating, MP5 style).
+    p(0.004, 0.010, 0.160, inset, -0.0295, 0.020, -0.090);
+    k(0.007, 0.010, 0.085, mid, -0.031, 0.020, -0.052);
+    k(0.013, 0.016, 0.018, mid, -0.032, 0.019, -0.088);
+    // Open ejection port on the right face with its bright top edge, and the
+    // bolt-catch paddle beside the trigger pack that drops the locked bolt.
+    p(0.004, 0.026, 0.072, inset, 0.0295, -0.006, -0.120);
+    p(0.005, 0.005, 0.076, mid, 0.030, 0.008, -0.120);
+    p(0.006, 0.016, 0.034, mid, -0.029, -0.030, -0.010);
+    // MP5-derived hanging trigger pack: housing under the receiver rear,
+    // guard bow (riser + strap), raked grip with palm shelf and the big
+    // ambidextrous selector levers above the guard on both faces.
+    p(0.046, 0.056, 0.140, dark, 0, -0.060, -0.010);
+    p(0.022, 0.030, 0.010, dark, 0, -0.072, -0.080);
+    p(0.022, 0.008, 0.048, dark, 0, -0.086, -0.058);
+    p(0.006, 0.028, 0.009, mid, 0, -0.064, -0.070);
+    const grip = p(0.033, 0.086, 0.048, dark, 0, -0.100, -0.010);
+    grip.rotation.x = -0.26;
+    p(0.036, 0.016, 0.050, dark, 0, -0.140, -0.038);
+    for (const side of [-1, 1]) p(0.012, 0.028, 0.014, mid, side * 0.025, -0.046, -0.058);
+    // Magwell flare under the receiver with the release button on the left;
+    // the long straight .45 box mag hangs from it tilted a hair forward.
+    p(0.046, 0.036, 0.120, dark, 0, -0.040, -0.145);
+    p(0.050, 0.010, 0.128, inset, 0, -0.056, -0.145);
+    p(0.009, 0.020, 0.034, mid, -0.027, -0.044, -0.185);
+    m(0.038, 0.150, 0.058, dark, 0, -0.118, -0.150).rotation.x = 0.10;
+    for (const side of [-1, 1]) for (const z of [-0.132, -0.168]) {
+      m(0.004, 0.120, 0.008, inset, side * 0.0195, -0.118, z).rotation.x = 0.10;
+    }
+    m(0.042, 0.012, 0.064, black, 0, -0.192, -0.163).rotation.x = 0.10;
+    // Short threaded barrel out of the forend nose to a plain protector cap.
+    cyl(0.0115, 0.090, mid, 0, -0.002, -0.660);
+    cyl(0.0140, 0.050, dark, 0, -0.002, -0.715);
+    // Fold-down irons over the rail per the HK spec: a protective front ring
+    // with a vertical post near the muzzle end — from the eye that is one clean
+    // circle around a single blade, no ears cluttering the aperture. The rear
+    // is an aperture peep on folding cheeks at the .08 eye line. Irons via
+    // `s`/`ring` so any optic hides them.
+    s(0.030, 0.012, 0.048, dark, 0, 0.056, -0.520);    // base block on the rail
+    ring(0.0145, 0.0095, black, 0, 0.076, -0.522);     // hood ring around the post
+    s(0.006, 0.019, 0.008, black, 0, 0.0715, -0.524);  // vertical post; tip .081
+    s(0.034, 0.012, 0.048, black, 0, 0.050, -0.005);
+    for (const side of [-1, 1]) s(0.007, 0.030, 0.010, black, side * 0.0205, 0.078, -0.005);
+    ring(0.017, 0.012, black, 0, 0.080, -0.005);
+    // Side-folding stock: hinge block at the receiver rear, thin upper arm and
+    // raked lower strut in a skeleton frame, squared butt column with its
+    // angled rubber pad — tubes stay well clear of the sight line at ADS.
+    p(0.050, 0.048, 0.030, dark, 0, -0.004, 0.152);
+    p(0.006, 0.020, 0.024, mid, -0.026, -0.006, 0.152);   // fold lever tab
+    p(0.017, 0.015, 0.190, mid, 0, 0.016, 0.250);         // upper arm
+    p(0.015, 0.014, 0.190, mid, 0, -0.038, 0.245).rotation.x = 0.20; // lower strut
+    p(0.034, 0.088, 0.020, mid, 0, -0.010, 0.348);        // butt column
+    p(0.031, 0.084, 0.014, black, 0, -0.010, 0.362).rotation.x = -0.06; // rubber pad
+    return 0.78;
   },
   vector({ p, s, dark, mid }) {
     p(0.05, 0.06, 0.42, dark, 0, 0.02, -0.17);       // upper rail/receiver
