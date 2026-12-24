@@ -43,34 +43,33 @@ gun, continue from there.
 ## Weapons
 
 ### SMGs
-1. HK MP5K (`mp5k`)
-2. HK UMP45 (`ump45`)
-3. KRISS Vector (`vector`)
-4. FN P90 (`p90`)
-5. MAC-10 (`mac10`)
+1. HK UMP45 (`ump45`)
+2. KRISS Vector (`vector`)
+3. FN P90 (`p90`)
+4. MAC-10 (`mac10`)
 
 ### LMGs
-6. RPD (`rpd`)
-7. M240 (`m240`)
-8. HK MG4 (`mg4`)
-9. M60E4 (`m60`)
+5. RPD (`rpd`)
+6. M240 (`m240`)
+7. HK MG4 (`mg4`)
+8. M60E4 (`m60`)
 
 ### Shotguns
-10. Remington 870 MCS (`r870`)
-11. Atchisson AA-12 (`aa12`)
-12. Franchi SPAS-12 (`spas12`)
+9. Remington 870 MCS (`r870`)
+10. Atchisson AA-12 (`aa12`)
+11. Franchi SPAS-12 (`spas12`)
 
 ### Sniper and marksman rifles
-13. CheyTac M200 Intervention (`intervention`)
-14. Barrett M82 (`barrett`)
-15. M14 EBR (`m14`)
+12. CheyTac M200 Intervention (`intervention`)
+13. Barrett M82 (`barrett`)
+14. M14 EBR (`m14`)
 
 ### Handguns
-16. HK USP45 (`usp`)
-17. Desert Eagle (`deagle`)
-18. Beretta M9 (`m9`)
-19. Glock 18 (`g18`)
+15. HK USP45 (`usp`)
+16. Desert Eagle (`deagle`)
+17. Beretta M9 (`m9`)
+18. Glock 18 (`g18`)
 
 ### Special
-20. Crossbow (`crossbow`)
-21. Tomahawk (`tomahawk`): no sights, optics or recipe. It is built by `buildAxeViewModel`.
+19. Crossbow (`crossbow`)
+20. Tomahawk (`tomahawk`): no sights, optics or recipe. It is built by `buildAxeViewModel`.
