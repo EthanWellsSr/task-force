@@ -1291,8 +1291,8 @@ const VM_RECIPES = {
       // Left side: charging-handle slot down the receiver edge with the folded
       // rod and knob riding in it; goes through `k` for the cycle anim.
       p(.005,.010,.16,slot,-.024,.030,-.11);
-      k(.014,.018,.05,parkHi,-.027,.022,-.090);
-      k(.020,.024,.026,mid,-.027,.026,-.058);
+      k(.008,.010,.075,parkHi,-.027,.024,-.095);
+      k(.014,.018,.018,mid,-.027,.014,-.062);
       // Hanging steel trigger housing: body, guard bow (riser, strap, blade),
       // cross-bolt safety and auto button on the left face of the pack.
       p(.046,.052,.15,parker,0,-.048,-.02);
