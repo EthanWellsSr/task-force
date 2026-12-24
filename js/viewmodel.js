@@ -1427,11 +1427,10 @@ const VM_RECIPES = {
     // that's just a small notch block, not a tower of clutter.
     s(0.032, 0.014, 0.070, dark, 0, 0.036, -0.005);   // drum housing pad
     s(0.024, 0.014, 0.046, mid, 0, 0.047, -0.008);    // faceted drum body
-    p(0.030, 0.006, 0.016, dark, 0, 0.052, -0.028);   // drum crown ridge
     s(0.012, 0.012, 0.010, black, 0, 0.067, 0.004);   // low stem under the ring
     ring(0.0115, 0.0080, black, 0, 0.080, 0.002);     // small clear aperture
     for (const side of [-1, 1])
-      s(0.004, 0.024, 0.008, dark, side * 0.013, 0.068, 0.004); // protect ears
+      s(0.005, 0.026, 0.009, dark, side * 0.017, 0.070, 0.004); // protect cheeks
     // Clamp collar + vertical foregrip ahead of the magwell (goes through `u`
     // so the foregrip attachment replaces it), rubber shaft and flared base.
     u(0.036, 0.020, 0.050, dark, 0, -0.040, -0.240);
