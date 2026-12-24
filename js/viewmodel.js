@@ -1266,17 +1266,88 @@ const VM_RECIPES = {
     ring(.016,.011,black,0,.084,.098);       // round aperture at the eye line
     return .72;
   },
-  fal({ p, s, m, dark, mid, wood }) {
-    p(0.05, 0.08, 0.5, dark, 0, 0, -0.25);           // long slim receiver
-    p(0.022, 0.022, 0.4, mid, 0, 0.008, -0.66);      // slim barrel
-    m(0.036, 0.12, 0.085, mid, 0, -0.095, -0.16);    // 20-rd mag
-    p(0.05, 0.085, 0.18, wood, 0, -0.005, 0.08);     // wood stock
-    p(0.03, 0.068, 0.04, wood, 0, -0.07, -0.04);     // wood grip
-    p(0.054, 0.06, 0.18, wood, 0, -0.012, -0.44);    // wood handguard
-    s(0.014, 0.05, 0.02, dark, 0, 0.062, -0.78);     // tall front sight
-    s(0.016, 0.032, 0.02, dark, 0, 0.055, -0.06);
-    return 0.88;
-  },
+      fal({ p, s, m, k, shell, ring, cyl, dark, mid, wood }) {
+      // FN FAL: one-piece walnut furniture around a pressed-steel receiver that
+      // hangs the trigger pack below it; charging handle folds out of a slot on
+      // the LEFT side while ejection happens on the right. Ramped aperture rear
+      // sight between protective ears up front at the muzzle end; 20-rd steel box
+      // mag ahead of the grip; gas cylinder and regulator under the barrel out
+      // to a birdcage flash hider with bayonet lug stub beneath it.
+      const parker = 0x2e3236, parkHi = 0x3c4045, slot = 0x1a1d20;
+      shell(parker,[
+        [-.50,.038,.056,-.006],    // receiver nose under the handguard clamp
+        [-.44,.046,.070,-.002],
+        [-.30,.050,.080, .000],    // full section over magwell and action
+        [-.12,.050,.080, .000],
+        [+.02,.046,.072,-.006],
+        [+.055,.036,.054,-.012]]); // rear rounding into the wood stock line
+      for (const z of [-.30, -.44]) // receiver cross-pin bosses peeking off both flats
+        p(.008,.008,.012,parkHi,0,.018,z);
+      // Right side: ejection port door with its hinge strip and latch notch —
+      // the only bright steel the shooter's eye catches on that face.
+      p(.005,.034,.076,parkHi,.024,-.016,-.125);
+      p(.004,.006,.080,parker,.024,.004,-.125);
+      p(.004,.008,.010,slot,.024,-.034,-.157);
+      // Left side: charging-handle slot down the receiver edge with the folded
+      // arm and knob riding in it; goes through `k` for the cycle anim.
+      p(.005,.010,.16,slot,-.024,.030,-.11);
+      k(.014,.018,.05,parkHi,-.027,.022,-.090);
+      k(.020,.024,.026,mid,-.027,.026,-.058);
+      // Hanging steel trigger housing: body, guard bow (riser, strap, blade),
+      // cross-bolt safety and auto button on the left face of the pack.
+      p(.046,.052,.15,parker,0,-.048,-.02);
+      p(.024,.030,.012,dark,0,-.070,-.098);
+      p(.022,.008,.075,dark,0,-.086,-.062);
+      p(.005,.030,.009,mid,0,-.062,-.066);
+      p(.006,.024,.036,parkHi,-.024,-.046,-.060);
+      p(.008,.010,.030,mid,-.029,-.048,-.078);
+      p(.014,.012,.020,dark,0,-.080,+.020);
+      // Mag release paddle on the left beside the well; wood handguard with its
+      // steel clamp band at the receiver joint and a reduced nose cap forward.
+      p(.007,.026,.034,parkHi,-.024,-.034,-.26);
+      p(.047,.054,.36,wood,0,-.016,-.67);
+      p(.053,.056,.026,parkHi,0,-.010,-.497);
+      p(.036,.042,.06,wood,0,-.018,-.86);
+      // Barrel out of the nose cap to the birdcage: gas cylinder slung under it,
+      // regulator knob and bayonet lug stub beneath the exposed stretch.
+      cyl(.0115,.34,mid,0,.006,-.85);
+      cyl(.0085,.14,parker,0,-.012,-.905);
+      p(.012,.018,.030,mid,0,-.026,-.955);     // regulator knob block
+      p(.007,.012,.045,dark,0,-.020,-.905);    // bayonet lug stub
+      cyl(.0195,.060,dark,0,.006,-1.01);       // birdcage hider body
+      for (const a of [[0,.0245],[0,-.0245],[.017,0],[-.017,0]])
+        p(.008,.008,.036,slot,a[0],.006+a[1],-1.01); // slot lines over the cage
+      // Front sight: hooded blade inside two leaning ear wings at the eye line;
+      // base clamps over the nose cap junction. Irons via `s` hide under optics.
+      s(.034,.024,.050,parker,0,.018,-.88);
+      s(.006,.040,.010,slot,0,.060,-.88);      // blade; tip at .080 = eye line
+      for (const side of [-1, 1])
+        s(.007,.048,.016,parker,side*.018,.058,-.88).rotation.z = side*-.12;
+      // Rear sight on the receiver top: a low ramp base with the aperture stem
+      // rising behind it, the ring at the eye line flanked by tall ears leaning
+      // inward — the FAL's ramp-and-peep picture. Irons via `s` hide under optics.
+      s(.034,.016,.072,parker,0,.050,-.048);
+      s(.014,.022,.016,parker,0,.066,-.040);   // stem up to the ring plane
+      for (const side of [-1, 1])
+        s(.007,.040,.014,dark,side*.0145,.080,-.030).rotation.z = side*-.12;
+      ring(.016,.010,slot,0,.081,-.030);       // aperture at the eye line
+      // 20-rd steel box mag ahead of the grip: body with side witness ribs and a
+      // black floorplate lip overhanging at the bottom.
+      m(.040,.150,.078,mid,0,-.106,-.335);
+      for (const side of [-1, 1]) for (const z of [-.312,-.358])
+        m(.004,.120,.008,dark,side*.021,-.106,z);
+      m(.044,.012,.084,slot,0,-.178,-.335);
+      // One-piece walnut butt behind the pack: slim wrist overlapping into a
+      // mid swell and a heel-sinking flare — the sections share their z-ranges
+      // so the stock reads continuous and ends by +0.24, never parking a wood
+      // wall in screen center at full ADS. Thin comb on top, angled steel plate.
+      p(.044,.070,.13,wood,0,-.026,+0.04);
+      p(.048,.072,.13,wood,0,-.030,+0.10);
+      p(.052,.066,.12,wood,0,-.038,+0.165);
+      p(.040,.016,.09,wood,0,+.002,+0.07);     // cheek comb
+      p(.050,.066,.018,dark,0,-.036,+0.234).rotation.x = -.10;
+      return 1.04;
+    },
   mp5k({ p, s, u, m, dark, mid }) {
     // MP5K identity: ultra-short front, vertical foregrip, a forward-curling
     // 30-rd banana ahead of the pistol grip, no stock, HK drum rear sight.
