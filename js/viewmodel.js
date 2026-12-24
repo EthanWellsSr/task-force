@@ -65,7 +65,7 @@ const VM_GRIP = {
   ak47: { y: -0.043, z: -0.52 },
   acr: { y: -0.044, z: -0.47 },
   tar21: { y: -0.04, z: -0.47 },
-  famas: { y: -0.045, z: -0.36 },
+  famas: { y: -0.039, z: -0.36 },
   fal: { y: -0.042, z: -0.46 },
   mp5k: { y: -0.055, z: -0.23 },
   ump45: { y: -0.045, z: -0.3 },
@@ -1174,17 +1174,97 @@ const VM_RECIPES = {
     m(.042,.012,.092,black,0,-.170,-.042);
     return .68;
   },
-  famas({ p, s, m, dark, mid }) {
-    p(0.055, 0.08, 0.56, dark, 0, -0.005, -0.15);    // bullpup body
-    p(0.026, 0.026, 0.26, mid, 0, 0.008, -0.55);     // barrel
-    p(0.022, 0.022, 0.46, mid, 0, 0.055, -0.13);     // full-length carry handle
-    p(0.016, 0.03, 0.02, mid, 0, 0.038, 0.07);       // handle posts
-    p(0.016, 0.03, 0.02, mid, 0, 0.038, -0.33);
-    m(0.038, 0.115, 0.075, mid, 0, -0.1, 0.06);      // mag behind grip
-    p(0.03, 0.062, 0.04, dark, 0, -0.075, -0.2);     // grip
-    s(0.012, 0.03, 0.018, dark, 0, 0.062, -0.34);    // sights at the handle ends
-    s(0.014, 0.026, 0.018, dark, 0, 0.06, 0.08);
-    return 0.7;
+  famas({ p, s, m, shell, ring, cyl, dark, mid, black }) {
+    // FAMAS F1 "Le Clairon": one-piece molded polymer bullpup that steps up from
+    // a slim low muzzle nose to the deep butt section, topped by the oversized
+    // full-length carry handle that flares wide toward the rear like a bugle's
+    // bell. The trigger-shaped charging tab rides on the handle between the two
+    // sight stations; folded bipod legs lie flat along both handguard sides;
+    // the left face carries an ejection port while a clip-on cheek pad covers
+    // the right one. Straight 25-round mag right behind the grip in the bullpup
+    // well; short barrel out to a cylindrical flash hider.
+    shell(dark,[
+      [-.545,.032,.046,-.012],   // muzzle nose: slim and low
+      [-.470,.040,.058,-.008],   // handguard section
+      [-.360,.048,.068,-.004],   // rear handguard rising to the receiver
+      [-.250,.054,.078,.000],    // forward receiver (bolt housing)
+      [-.070,.056,.084,.002],    // deep section over the magazine well
+      [+.050,.054,.082,.000],    // buttstock front
+      [+.105,.046,.070,-.004],   // shoulder tapering to the heel
+      [+.135,.028,.048,-.012]]); // angled rear endplate
+    p(.030,.048,.010,black,0,-.012,.139).rotation.x = .25; // rubber heel pad on the rear face
+    // Oversized carry handle: flat sight top at y .066 (the optic mount line),
+    // flaring from a narrow cap over the muzzle to the wide bell at the butt.
+    shell(dark,[
+      [-.498,.030,.026,.053,.85],
+      [-.400,.034,.026,.053,.85],
+      [-.180,.042,.026,.053,.85],
+      [+.040,.052,.026,.053,.85],
+      [+.128,.058,.026,.053,.85]]);
+    // Posts tying the raised handle down where the shell falls away beneath it:
+    // at the front-sight tower and mid-span, leaving the open bugle gap between.
+    p(.028,.034,.032,dark,0,.036,-.470);
+    p(.028,.036,.030,dark,0,.036,-.300);
+    // Trigger-shaped charging tab on the handle top between the sight stations,
+    // its knob angled forward: non-reciprocating and reachable from both sides,
+    // it stays behind every mounted optic's envelope so it never blocks one.
+    p(.010,.014,.015,black,0,.062,.050);
+    p(.009,.010,.022,dark,0,.058,.036).rotation.x = .3;
+    // Folded bipod: collar clamped under the fore-end, two legs lying flat along
+    // the handguard sides with tips converging just short of the muzzle.
+    p(.036,.024,.056,dark,0,-.046,-.420);
+    for (const side of [-1, 1]) {
+      p(.009,.013,.170,dark,side*.022,-.036,-.500).rotation.y = side*.035;
+      p(.012,.016,.030,dark,side*.020,-.040,-.586); // folded foot
+      p(.016,.020,.020,mid,side*.020,-.040,-.428);  // hinge lug at the collar
+    }
+    // Short barrel out of the nose to the cylindrical flash hider: steel body,
+    // step ring, dark hider with top and flank slot lines, bayonet stub under
+    // the joint.
+    cyl(.011,.10,mid,0,-.008,-.590);
+    cyl(.0135,.012,mid,0,-.008,-.634);
+    cyl(.017,.044,dark,0,-.008,-.660);
+    p(.005,.007,.036,black,0,.007,-.660);
+    for (const side of [-1, 1]) p(.008,.006,.036,black,side*.016,-.008,-.660);
+    p(.011,.013,.026,black,0,-.026,-.640);
+    // Controls under the receiver: the fire selector inside the long trigger-
+    // guard bow ahead of the trigger, the mag release on the left face beside
+    // the well, and the burst-mode tab under the butt behind it.
+    p(.018,.010,.026,mid,0,-.045,-.268);
+    p(.024,.038,.013,dark,0,-.060,-.293);    // guard bow front riser
+    p(.024,.009,.090,dark,0,-.079,-.255);    // strap running back to the grip
+    p(.006,.034,.010,mid,0,-.055,-.245);     // trigger blade in the guard loop
+    p(.006,.018,.022,mid,-.0295,-.016,.030); // mag release button (left face)
+    p(.022,.012,.024,dark,0,-.043,.118);     // burst-mode tab under the butt
+    // Left-face ejection port with its latch strip; the right face instead gets
+    // the clip-on cheek pad covering the unused port — FAMAS ejects on both
+    // sides and the shooter swaps the extractor to suit.
+    p(.004,.028,.076,black,-.030,-.006,-.015);
+    p(.004,.008,.030,mid,-.030,.012,-.015);
+    p(.010,.046,.140,dark,.0295,-.002,.010,true);
+    // Grip raked slightly back off the receiver with a flared palm shelf at its
+    // base; the trigger-hand anchor stays on this fist point.
+    p(.034,.100,.050,dark,0,-.082,-.200,true).rotation.x = -.16;
+    p(.036,.018,.044,dark,0,-.126,-.205,true);
+    // Straight 25-round mag right behind the grip: box body with side witness
+    // ribs following the reload, black floorplate lip overhanging at the bottom.
+    m(.041,.124,.078,mid,0,-.096,.058);
+    for (const side of [-1, 1]) for (const z of [.034,.058,.082])
+      m(.004,.100,.009,dark,side*.020,-.098,z);
+    m(.045,.012,.084,black,0,-.164,.057);
+    // Irons at the two sight stations on the handle: hooded front post in a
+    // tower cap over the muzzle end, rear aperture disc between its protective
+    // cheeks at the eye line by the butt. Irons go through `s` so an optic
+    // hides them; the bare gun keeps both visible.
+    s(.030,.014,.040,black,0,.073,-.470);
+    for (const side of [-1, 1])
+      s(.006,.026,.014,dark,side*.013,.080,-.470).rotation.z = side*.12;
+    s(.005,.020,.007,black,0,.074,-.470);    // front blade; tip at .084 = eye line
+    s(.034,.012,.046,black,0,.072,.098);     // rear tower base by the butt
+    for (const side of [-1, 1])
+      s(.007,.036,.014,dark,side*.019,.088,.098);
+    ring(.016,.011,black,0,.084,.098);       // round aperture at the eye line
+    return .72;
   },
   fal({ p, s, m, dark, mid, wood }) {
     p(0.05, 0.08, 0.5, dark, 0, 0, -0.25);           // long slim receiver
