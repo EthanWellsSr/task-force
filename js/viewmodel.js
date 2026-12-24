@@ -1289,7 +1289,7 @@ const VM_RECIPES = {
       p(.004,.006,.080,parker,.024,.004,-.125);
       p(.004,.008,.010,slot,.024,-.034,-.157);
       // Left side: charging-handle slot down the receiver edge with the folded
-      // arm and knob riding in it; goes through `k` for the cycle anim.
+      // rod and knob riding in it; goes through `k` for the cycle anim.
       p(.005,.010,.16,slot,-.024,.030,-.11);
       k(.014,.018,.05,parkHi,-.027,.022,-.090);
       k(.020,.024,.026,mid,-.027,.026,-.058);
@@ -1341,11 +1341,13 @@ const VM_RECIPES = {
       // mid swell and a heel-sinking flare — the sections share their z-ranges
       // so the stock reads continuous and ends by +0.24, never parking a wood
       // wall in screen center at full ADS. Thin comb on top, angled steel plate.
-      p(.044,.070,.13,wood,0,-.026,+0.04);
-      p(.048,.072,.13,wood,0,-.030,+0.10);
-      p(.052,.066,.12,wood,0,-.038,+0.165);
-      p(.040,.016,.09,wood,0,+.002,+0.07);     // cheek comb
-      p(.050,.066,.018,dark,0,-.036,+0.234).rotation.x = -.10;
+      p(.047,.072,.13,wood,0,-.028,+0.05);     // wrist behind the pack
+      p(.047,.070,.13,wood,0,-.032,+0.115);    // mid swell
+      p(.047,.064,.10,wood,0,-.040,+0.16);     // flare sinking to the heel, ending in front of the plate
+      p(.040,.016,.10,wood,0,+.000,+0.085);    // cheek comb
+      // Steel plate tall enough to hide the heel wood behind it from the ADS
+      // eye, or the bright beech shows through above the rake as a stuck-out block.
+      p(.052,.096,.018,dark,0,-.030,+0.224).rotation.x = -.08;
       return 1.04;
     },
   mp5k({ p, s, u, m, dark, mid }) {
