@@ -43,8 +43,7 @@ gun, continue from there.
 ## Weapons
 
 ### Assault rifles
-1. FAMAS (`famas`)
-2. FN FAL (`fal`)
+1. FN FAL (`fal`)
 3. FN F2000 (`f2000`)
 
 ### SMGs
