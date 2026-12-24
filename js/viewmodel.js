@@ -59,7 +59,7 @@ const VM_OPTIC = {
 // ×.8) already flow through resolveWeaponDef; this table is visual only.
 const VM_GRIP = {
   mac10: { y:-.04, z:-.211 }, m60: { y:-.06, z:-.51 },
-  f2000: { y: -0.07, z: -0.46 },
+  f2000: { y: -0.036, z: -0.44 },
   m4a1: { y: -0.039, z: -0.5 },
   scar: { y: -0.028, z: -0.44 },
   ak47: { y: -0.043, z: -0.52 },
@@ -91,7 +91,7 @@ const VM_GRIP = {
 const VM_HANDS = {
   mac10: { trig:[-.087,-.044] }, m60: { trig:[-.086,-.066] },
   m9: { trig:[-.067,-.008], sup:[-.095,.007,'grip'] },
-  f2000: { trig: [-0.088, -0.266] },
+  f2000: { trig: [-0.095, -0.062] },
   m4a1: { trig: [-0.09, -0.05] },
   scar: { trig: [-0.088, -0.02] },
   ak47: { trig: [-0.09, -0.035] },
@@ -703,56 +703,97 @@ const VM_RECIPES = {
     s(.004,.005,.002,0xffd88d,0,.079,-.2);
     return .24;
   },
+  // FN F2000: one-piece charcoal polymer bullpup. The shell steps up from a
+  // slim forend to the deep receiver/cheek section and ends in an angled heel
+  // with a small rubber pad, so full ADS never parks a wall in screen center.
+  // A full-length top rail rides on a spine bridge over the forend; the real
+  // backup sights are a hooded adjustable front blade and a fold-down rear
+  // aperture plate, both low enough to coexist with the optic housing. The
+  // chamber sits at the rear, so spent cases leave through a forward port on
+  // the right face, the charging handle folds flat along the left face, and
+  // the P90-derived selector disc hangs under the trigger ahead of the STANAG
+  // well that feeds from behind the grip.
   f2000({ shell, p, s, m, ring, cyl, dark, mid, black }) {
-    const polymer = 0x555849, inset = 0x34372f;
-    // Enclosed bullpup stock, separate cheekpiece and rubber butt pad.
+    const polymer = 0x2e3134, inset = 0x16181b, panel = 0x24272a;
     shell(polymer,[
-      [-.305,.061,.075,-.006],[-.276,.085,.098,-.014],
-      [-.226,.089,.108,-.018],[-.168,.092,.128,-.028],
-      [-.06,.094,.126,-.027],[.025,.094,.115,-.021],
-      [.095,.096,.13,-.029],[.108,.093,.126,-.029],
+      [-.575,.046,.056,-.016],   // forend nose: slim and low
+      [-.520,.054,.066,-.010],
+      [-.430,.058,.074,-.008],   // handguard rising to the receiver
+      [-.345,.060,.076,-.006],
     ]);
-    shell(black,[[.102,.094,.126,-.029],[.107,.098,.13,-.029],
-      [.123,.098,.13,-.029],[.134,.091,.123,-.029],[.137,.081,.112,-.029]]);
-    shell(inset,[[-.133,.049,.014,.031],[-.09,.078,.025,.03],
-      [.073,.085,.036,.027],[.101,.08,.032,.026],[.11,.07,.023,.024]]);
-    shell(polymer,[[-.572,.049,.046,.003],[-.56,.072,.071,-.002],
-      [-.48,.079,.079,-.004],[-.322,.082,.078,-.003],[-.245,.08,.074,-.002]]);
-    shell(inset,[[-.57,.05,.038,-.023],[-.547,.081,.055,-.032],
-      [-.452,.086,.074,-.037],[-.399,.079,.07,-.036],[-.355,.05,.045,-.027]]);
-    for(let i=-5;i<=5;i++)
-      p(.075-.0014*i*i,.004,.003,black,0,-.029+i*.009,.137,true);
-    p(.046,.095,.056,inset,0,-.078,-.266).rotation.x = -.18;
-    p(.035,.026,.145,polymer,0,-.112,-.325);
-    p(.036,.088,.037,polymer,0,-.079,-.386).rotation.x = .25;
-    m(.046,.118,.087,mid,0,-.115,-.112);
-    m(.052,.016,.092,black,0,-.171,-.112);
-    // Slotted rail, left charging handle, recessed panels and receiver pins.
-    p(.052,.017,.43,black,0,.041,-.295);
-    for (let i = 0; i < 19; i++) p(.048,.007,.012,mid,0,.052,-.094-i*.022);
-    p(.006,.018,.184,black,-.04,.009,-.396);
-    p(.042,.016,.028,mid,-.055,.01,-.336);
-    for (const side of [-1,1]) {
-      p(.004,.042,.16,inset,.046*side,-.022,-.045);
-      for (let i = 0; i < 6; i++) p(.006,.019,.009,black,.04*side,-.023,-.42-i*.021);
-      for (const z of [.067,-.156,-.238]) {
-        const pin = cyl(.006,.005,mid,.046*side,.008,z);
+    shell(polymer,[
+      [-.350,.060,.076,-.004],   // forward receiver (bolt housing)
+      [-.200,.064,.084,-.004],
+      [-.020,.066,.090,-.006],   // deep section over the magwell + cheek swell
+      [+.060,.064,.088,-.008],
+      [+.105,.054,.078,-.012],   // shoulder tapering to the heel
+      [+.122,.034,.054,-.018]]); // angled rear face
+    p(.030,.046,.012,black,0,-.016,.124).rotation.x = .28; // rubber heel pad
+    // Spine bridging the forend top up to the rail line forward of the receiver,
+    // plus the molded step where the removable handguard meets the receiver.
+    p(.034,.034,.20,polymer,0,.028,-.46);
+    p(.062,.010,.016,inset,0,-.030,-.347);        // forend/receiver parting step
+    for (const side of [-1, 1]) {                        // forend grooves + QD socket
+      p(.005,.014,.150,inset,side*.0285,-.012,-.455);
+      p(.005,.008,.150,panel,side*.0295,-.030,-.455);
+      const qd = cyl(.012,.009,mid,side*.030,-.020,-.372);
+      qd.rotation.y = Math.PI / 2;
+    }
+    // Right-face ejection-port cover with its thumb ridge: the chute runs above
+    // the barrel and dumps cases forward, so nothing opens on the left or rear.
+    p(.006,.036,.088,inset,.030,-.002,-.315);
+    p(.004,.012,.022,mid,.0325,.004,-.332);
+    // Receiver side panels, takedown pins and the stowed charging handle: a
+    // slim folded rod lying in a shallow channel on the left face above the
+    // handguard junction, with its release tab at the rear end.
+    for (const side of [-1, 1]) {
+      p(.004,.040,.150,inset,side*.0305,-.010,-.160);
+      for (const z of [-.120,-.260]) {
+        const pin = cyl(.005,.004,mid,side*.031,.006,z);
         pin.rotation.y = Math.PI / 2;
       }
     }
-    cyl(.019,.125,dark,0,.005,-.609);
-    cyl(.022,.058,black,0,.005,-.667);
-    for (let i = 0; i < 3; i++) cyl(.023,.005,mid,0,.005,-.648-i*.014);
-    s(.04,.018,.022,black,0,.061,-.111);
-    ring(.021,.015,black,0,.082,-.111);
-    for (const side of [-1,1]) {
-      s(.007,.017,.018,mid,side*.018,.066,-.111);
-      s(.002,.002,.001,0xe8ddb6,side*.018,.082,-.1078);
-    }
-    s(.003,.004,.001,0xe7b665,0,.0795,-.493);
-    s(.004,.029,.009,black,0,.0675,-.498);
-    for (const side of [-1,1]) s(.005,.04,.014,dark,.018*side,.071,-.498);
-    return .696;
+    p(.004,.016,.170,inset,-.031,.010,-.360);
+    p(.010,.015,.140,0x484c50,-.034,.012,-.350);   // folded rod catches the light
+    p(.016,.024,.020,0x484c50,-.036,.014,-.284);   // release tab at its rear end
+    // Full-length flat-top rail over the spine and receiver, slot teeth across it.
+    p(.042,.014,.64,dark,0,.049,-.27);
+    for (let i = 0; i < 27; i++) p(.046,.006,.012,mid,0,.058,-.04-i*.020);
+    // Fold-down backup irons: rear aperture ring between molded cheeks on a
+    // hinge block at the rail's rear end over the cheek rest; hooded front blade
+    // in leaning ears ahead. Irons go through `s` so an optic hides them.
+    s(.034,.012,.036,black,0,.062,.030);
+    for (const side of [-1, 1]) s(.007,.030,.010,black,side*.0205,.078,.030);
+    ring(.017,.012,black,0,.080,.030);
+    s(.028,.014,.034,black,0,.062,-.480);
+    for (const side of [-1, 1]) s(.006,.032,.014,dark,side*.013,.079,-.480).rotation.z = side*-.12;
+    s(.004,.026,.007,black,0,.069,-.480);
+    // Controls under the receiver: grip raked back inside its guard bow, the
+    // P90-style rotating selector disc below the trigger, and the oversized
+    // mag-release buttons both sides of the well in front of the magazine.
+    p(.034,.062,.050,polymer,0,-.082,-.062).rotation.x = -.16;
+    p(.024,.036,.012,polymer,0,-.062,-.098);   // guard bow front riser
+    p(.024,.008,.062,polymer,0,-.079,-.070);   // strap running back to the grip
+    p(.006,.030,.010,mid,0,-.058,-.082);       // trigger blade in the loop
+    const sel = cyl(.011,.014,mid,0,-.075,-.040);
+    sel.rotation.z = Math.PI / 2;
+    p(.006,.008,.006,dark,0,-.083,-.040);      // selector indicator nub
+    for (const side of [-1, 1]) p(.012,.026,.012,mid,side*.029,-.052,-.028);
+    // STANAG in the bullpup well behind the grip: polymer body with feed-rib
+    // bands following the reload and a black floorplate lip underhanging it.
+    m(.038,.126,.084,mid,0,-.098,.014).rotation.x = -.06;
+    for (const side of [-1, 1]) for (const z of [-.020,.014,.048])
+      m(.004,.096,.009,dark,side*.018,-.102,z);
+    m(.042,.012,.090,black,0,-.166,.016).rotation.x = -.06;
+    // Short barrel out of the forend to the upward-angled flash hider, gas
+    // regulator wheel on the right and the bayonet lug stub under the joint.
+    cyl(.013,.075,mid,0,-.008,-.600);
+    p(.012,.016,.020,mid,.024,-.014,-.560);
+    cyl(.017,.048,dark,0,-.008,-.658);
+    p(.007,.010,.034,black,0,.004,-.652).rotation.x = -.7;  // angled top cut
+    for (const side of [-1, 1]) p(.008,.006,.034,black,side*.016,-.008,-.656);
+    p(.010,.012,.022,black,0,-.028,-.632);
+    return .70;
   },
   // Crossbow: stock + grip + receiver toward the camera, a flight rail the bolt
   // rides forward on, and a bow (riser + two limbs + tip caps) at the front.
