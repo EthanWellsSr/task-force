@@ -42,15 +42,12 @@ gun, continue from there.
 
 ## Weapons
 
-### Sniper and marksman rifles
-1. M14 EBR (`m14`)
-
 ### Handguns
-2. HK USP45 (`usp`)
-3. Desert Eagle (`deagle`)
-4. Beretta M9 (`m9`)
-5. Glock 18 (`g18`)
+1. HK USP45 (`usp`)
+2. Desert Eagle (`deagle`)
+3. Beretta M9 (`m9`)
+4. Glock 18 (`g18`)
 
 ### Special
-6. Crossbow (`crossbow`)
-7. Tomahawk (`tomahawk`): no sights, optics or recipe. It is built by `buildAxeViewModel`.
+5. Crossbow (`crossbow`)
+6. Tomahawk (`tomahawk`): no sights, optics or recipe. It is built by `buildAxeViewModel`.
