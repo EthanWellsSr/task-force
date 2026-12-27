@@ -27,7 +27,7 @@ const VM_RETICLE = {
 const VM_OPTIC = {
   mac10: { y: .056, z: -.14 }, m60: { y: 0.070, z: -0.18 }, // top of the feed-cover rail teeth
   f2000: { y: 0.056, z: -0.18 },
-  crossbow: { y: 0.065, z: -0.16 },
+  crossbow: { y: 0.052, z: -0.18 }, // atop the aluminum scope rails flanking the flight groove
   m4a1: { y: 0.059, z: -0.18 },
   scar: { y: 0.063, z: -0.14 },
   ak47: { y: 0.069, z: -0.24 },
@@ -126,7 +126,7 @@ const VM_HANDS = {
   lmg: { trig: [-0.088, -0.05] }, marksman: { trig: [-0.08, -0.08], sup: [-0.055, -0.45] },
   sniper: { trig: [-0.08, -0.08], sup: [-0.055, -0.45] },
   shotgun: { trig: [-0.085, -0.03] }, pistol: { trig: [-0.068, 0], sup: [-0.096, 0.012, 'grip'] },
-  crossbow: { trig: [-0.078, -0.02], sup: [-0.02, -0.42] }, // grip hand rear, support cups the fore-rail
+  crossbow: { trig: [-0.082, 0.0], sup: [-0.070, -0.36] }, // fist on the raked grip, support cups the foregrip
 };
 
 // Mag pull (#10b): gun-local travel of the mag part + support hand when
@@ -981,32 +981,88 @@ const VM_RECIPES = {
     p(.010,.012,.022,black,0,-.028,-.632);
     return .70;
   },
-  // Crossbow: stock + grip + receiver toward the camera, a flight rail the bolt
-  // rides forward on, and a bow (riser + two limbs + tip caps) at the front.
-  // The bolt (a) and bowstring (str) go into their own groups so the reload
-  // animation can slide/hide them. Rest pose = string cocked (drawn back), bolt
-  // loaded on the rail.
-  crossbow({ p, s, o, a, str, dark, mid, wood, black }) {
-    const limb = 0x2a2c30, steel = 0x8a8f98, shaftC = 0x7a6a48, fletch = 0xbb3b2f;
-    p(0.05, 0.05, 0.17, wood, 0, -0.008, 0.055);       // shoulder stock
-    p(0.05, 0.055, 0.12, dark, 0, 0.006, -0.055);      // receiver / trigger housing
-    p(0.032, 0.08, 0.045, black, 0, -0.062, -0.02);    // pistol grip
-    p(0.016, 0.026, 0.02, mid, 0, -0.02, -0.078);      // trigger-guard nub
-    p(0.03, 0.03, 0.6, dark, 0, 0.03, -0.34);          // flight rail
-    o(0.013, 0.016, 0.6, mid, 0, 0.052, -0.34);        // top groove rib (clear under optics)
-    s(0.012, 0.03, 0.02, dark, 0, 0.067, -0.55);       // front iron sight
-    s(0.022, 0.025, 0.02, dark, 0, 0.0695, -0.11);     // rear iron sight
-    p(0.055, 0.062, 0.05, mid, 0, 0.03, -0.6);         // front riser (limb mount)
-    p(0.3, 0.024, 0.03, limb, -0.16, 0.032, -0.6);     // left limb
-    p(0.3, 0.024, 0.03, limb, 0.16, 0.032, -0.6);      // right limb
-    p(0.028, 0.032, 0.03, black, -0.305, 0.032, -0.6); // left tip cap
-    p(0.028, 0.032, 0.03, black, 0.305, 0.032, -0.6);  // right tip cap
-    str(0.64, 0.006, 0.006, black, 0, 0.052, -0.34);   // bowstring (cocked over the latch)
-    a(0.011, 0.011, 0.34, shaftC, 0, 0.052, -0.5);     // bolt shaft
-    a(0.03, 0.03, 0.055, steel, 0, 0.052, -0.69);      // broadhead tip
-    a(0.004, 0.032, 0.05, fletch, 0, 0.068, -0.35);    // top fletch
-    a(0.032, 0.004, 0.05, fletch, 0, 0.052, -0.35);    // side fletch
-    return 0.72;
+  // Crossbow: a modern compound hunting bow from the shooter's view — polymer
+  // receiver and stock over aluminum scope rails flanking a central flight
+  // groove, an aluminum riser at the front carrying two split limbs swept back
+  // to eccentric cam wheels, the string drawn to its latch over the bolt nock,
+  // a molded foregrip under the fore-end, raked pistol grip with guard and
+  // thumb safety. The bolt (a) and bowstring (str) go into their own groups so
+  // the reload animation can slide them. Rest pose = string cocked at the latch,
+  // bolt seated nock-back on the groove. Optics seat on the rail tops via
+  // VM_OPTIC.crossbow; the irons ride s and hide under any optic.
+  crossbow({ p, s, ring, a, str, cyl, dark, mid, black }) {
+    const limb = 0x33363b, alu = 0x5a5f66, steel = 0x9aa0a8;
+    const shaftC = 0x2e3134, vane = 0xd7d7cf;
+    // Receiver body with the belly for the foregrip, then the scope deck: two
+    // machined aluminum side rails (tops at .052, where VM_OPTIC seats optics)
+    // framing a recessed central flight groove the bolt rides in.
+    p(0.050, 0.058, 0.56, dark, 0, -0.002, -0.24);     // receiver slab
+    p(0.046, 0.016, 0.50, dark, 0, -0.034, -0.24);     // belly under the fore-end
+    for (const side of [-1, 1])                        // aluminum scope rails
+      p(0.011, 0.012, 0.58, alu, side * 0.023, 0.046, -0.23);
+    p(0.034, 0.010, 0.58, dark, 0, 0.036, -0.23);      // deck plate between rails
+    p(0.020, 0.004, 0.56, black, 0, 0.037, -0.23);     // recessed flight groove floor
+    // Riser at the front with limb pockets; split limbs sweep back and out to
+    // cam wheels at their tips (disc on a side axis + hub), the bow's tell.
+    p(0.054, 0.064, 0.08, alu, 0, 0.006, -0.53);       // riser block
+    for (const side of [-1, 1]) {
+      p(0.026, 0.048, 0.056, dark, side * 0.034, -0.006, -0.53); // limb pocket
+      const arm = p(0.045, 0.016, 0.26, limb, side * 0.15, 0.004, -0.48);
+      arm.rotation.y = side * 1.17;                    // flat blade swept back and out
+      const cam = cyl(0.024, 0.016, black, side * 0.26, 0.006, -0.42);
+      cyl(0.008, 0.028, mid, side * 0.26, 0.006, -0.42); // hub through the wheel
+    }
+    // Latch claw and roller on the deck behind the drawn string: what catches
+    // the loop after the shot and lets it go on the draw.
+    p(0.022, 0.018, 0.034, alu, 0, 0.044, -0.125);
+    cyl(0.008, 0.026, mid, 0, 0.040, -0.128).rotation.z = Math.PI / 2;
+    // Trigger group under the receiver rear: housing, guard bow with blade,
+    // thumb safety on the left flank above it.
+    p(0.042, 0.052, 0.10, dark, 0, -0.040, -0.010);    // trigger housing
+    p(0.016, 0.030, 0.012, dark, 0, -0.078, -0.052);   // guard bow front riser
+    p(0.016, 0.008, 0.058, dark, 0, -0.090, -0.048);   // guard bottom strap
+    p(0.006, 0.030, 0.010, mid, 0, -0.072, -0.050);    // trigger blade in the loop
+    p(0.008, 0.014, 0.026, mid, -0.026, -0.030, -0.030); // thumb safety lever
+    // Raked polymer grip with heel flare, then the shoulder stock: wrist,
+    // cheek step, butt column with side ribs and a rubber buttpad.
+    const grip = p(0.036, 0.098, 0.052, dark, 0, -0.078, 0.030);
+    grip.rotation.x = -0.26;
+    p(0.040, 0.026, 0.050, dark, 0, -0.124, 0.040);    // heel flare at the bottom
+    p(0.042, 0.050, 0.07, dark, 0, -0.020, 0.075);     // stock wrist
+    p(0.042, 0.014, 0.06, mid, 0, 0.014, 0.110);       // cheek step on the comb
+    p(0.048, 0.064, 0.06, dark, 0, -0.030, 0.125);     // butt column, top below the sight line
+    for (const side of [-1, 1])                        // molding ribs on the column
+      p(0.004, 0.050, 0.010, black, side * 0.024, -0.030, 0.125);
+    p(0.050, 0.070, 0.016, black, 0, -0.030, 0.162).rotation.x = -0.06; // buttpad
+    // Molded foregrip slung under the fore-end for the support hand.
+    p(0.040, 0.046, 0.17, dark, 0, -0.058, -0.37);
+    // Backup irons at house height: hooded-style rear aperture between ears on
+    // a pedestal over the rear deck, blade front sight on its own pedestal
+    // ahead of the limbs. All on s so any optic hides them.
+    s(0.026, 0.014, 0.030, dark, 0, 0.048, -0.045);    // rear sight base
+    for (const side of [-1, 1])                        // protective ears
+      s(0.006, 0.028, 0.012, dark, side * 0.015, 0.064, -0.045);
+    ring(0.016, 0.011, black, 0, 0.070, -0.045);       // peep aperture at the eye line
+    s(0.020, 0.014, 0.028, dark, 0, 0.048, -0.475);    // front sight base
+    s(0.005, 0.026, 0.008, mid, 0, 0.066, -0.475);     // blade; tip at .079 above the peep
+    // String drawn back to the latch, spanning cam to cam over the bolt nock.
+    str(0.56, 0.005, 0.005, steel, 0, 0.046, -0.155);
+    // Loaded bolt: charcoal shaft in the groove, nock at the string, three
+    // light vanes behind it, steel collar and broadhead blades proud of the
+    // riser face at the point.
+    a(0.012, 0.012, 0.42, shaftC, 0, 0.034, -0.35);    // bolt shaft
+    a(0.016, 0.016, 0.020, black, 0, 0.034, -0.158);   // nock block at the string
+    a(0.004, 0.030, 0.05, vane, 0, 0.050, -0.205);     // top vane
+    for (const side of [-1, 1])                        // horizontal side vanes
+      a(0.030, 0.004, 0.05, vane, 0, 0.034, -0.205);
+    a(0.018, 0.018, 0.030, steel, 0, 0.034, -0.565);   // broadhead collar
+    p(0.006, 0.044, 0.040, steel, 0, 0.052, -0.600);   // top cutting blade
+    for (const side of [-1, 1]) {                      // swept side blades
+      const bl = p(0.040, 0.006, 0.040, steel, side * 0.010, 0.034, -0.600);
+      bl.rotation.y = side * 1.05;
+    }
+    a(0.008, 0.008, 0.024, steel, 0, 0.034, -0.628);   // point stub past the blades
+    return 0.70;
   },
   m4a1({ p, s, m, shell, ring, cyl, dark, mid, black }) {
     // Upper and lower receiver split at the takedown pin line. The upper
