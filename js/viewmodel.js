@@ -2160,14 +2160,15 @@ const VM_RECIPES = {
     // Heavy barrel with shallow longitudinal flute grooves on top and flanks,
     // through the slim bipod sleeve below out to the brake root.
     cyl(0.016, 0.44, mid, 0, 0.014, -0.69);
+    cyl(0.019, 0.06, dark, 0, 0.014, -0.48);         // barrel-root collar at the receiver face
     p(0.007, 0.005, 0.42, black, 0, 0.028, -0.69);
     for (const sx of [-1, 1])
       p(0.005, 0.007, 0.42, black, sx * 0.015, 0.014, -0.69);
     cyl(0.013, 0.36, dark, 0, -0.026, -0.65);        // bipod sleeve
     p(0.030, 0.030, 0.046, dark, 0, -0.030, -0.76);  // bipod collar at its front
-    for (const sx of [-1, 1]) {                      // legs folded back under it
-      p(0.009, 0.009, 0.150, black, sx * 0.012, -0.048, -0.63);
-      p(0.013, 0.013, 0.016, dark, sx * 0.012, -0.048, -0.545);
+    for (const sx of [-1, 1]) {                      // legs folded back tight under it
+      p(0.009, 0.009, 0.150, black, sx * 0.010, -0.042, -0.63);
+      p(0.013, 0.013, 0.016, dark, sx * 0.010, -0.042, -0.545);
     }
     // Multi-slot muzzle brake: wide cylinder cut by three stations of radial
     // slots around its perimeter, capped by a crown ring and bore mouth.
@@ -2202,14 +2203,14 @@ const VM_RECIPES = {
       [0.035, 0.040, 0.056, -0.012],
       [0.085, 0.036, 0.062, -0.016],
       [0.140, 0.042, 0.082, -0.022],
-      [0.200, 0.048, 0.098, -0.028],
-      [0.250, 0.040, 0.086, -0.032]]);
+      [0.200, 0.048, 0.096, -0.030],
+      [0.250, 0.040, 0.082, -0.038]]);
     p(0.026, 0.022, 0.095, dark, 0, 0.030, 0.140);   // cheek riser
     for (const z of [0.07, 0.10])
       for (const sx of [-1, 1])
         p(0.004, 0.014, 0.026, black, sx * 0.018, -0.014, z); // adjustment slots
-    p(0.036, 0.102, 0.022, black, 0, -0.030, 0.268).rotation.x = -0.05; // rubber pad
-    p(0.012, 0.026, 0.020, dark, 0, -0.084, 0.235);  // monopod lug under the toe
+    p(0.036, 0.102, 0.022, black, 0, -0.036, 0.268).rotation.x = -0.05; // rubber pad
+    p(0.012, 0.026, 0.020, dark, 0, -0.090, 0.235);  // monopod lug under the toe
     return 1.05;
   },
   barrett({ p, m, dark, mid, black }) {
