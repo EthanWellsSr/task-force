@@ -2196,7 +2196,7 @@ const VM_RECIPES = {
       s(0.026, 0.026, 0.040, black, 0, 0.030, -0.95);        // front pedestal
       for (const sx of [-1, 1])
         s(0.006, 0.034, 0.014, black, sx * 0.013, 0.061, -0.95);
-      s(0.006, 0.035, 0.008, dark, 0, 0.0605, -0.952);       // blade, tip +.078
+      s(0.006, 0.042, 0.008, dark, 0, 0.064, -0.952);        // blade, tip +.085 above the eye line
       return 1.16;
     },
   // CheyTac M200 Intervention: bolt-action long-range rifle on an angular
