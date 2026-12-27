@@ -52,6 +52,7 @@ const VM_OPTIC = {
   barrett: { y: 0.061, z: -0.20 },     // atop the rail teeth over the receiver
   ar: { y: 0.0425, z: -0.14 }, smg: { y: 0.045, z: -0.12 },
   lmg: { y: 0.05, z: -0.15 }, shotgun: { y: 0.04, z: -0.12 },
+  usp: { y: 0.062, z: -0.09 }, // atop the slide top so optic bases seat on it
   pistol: { y: 0.07, z: -0.1 },
 };
 
@@ -2353,14 +2354,79 @@ const VM_RECIPES = {
     p(0.012, 0.026, 0.020, dark, 0, -0.095, 0.235);  // monopod lug under the toe
     return 1.22;
   },
-  usp({ p, k, s, dark, mid }) {
-    k(0.04, 0.052, 0.25, dark, 0, 0.036, -0.105);    // squared slide
-    p(0.038, 0.028, 0.2, mid, 0, 0, -0.1);           // frame w/ rail
-    p(0.036, 0.115, 0.06, mid, 0, -0.055, -0.01);    // grip
-    p(0.012, 0.01, 0.05, dark, 0, -0.022, -0.16);    // trigger guard
-    s(0.012, 0.026, 0.015, dark, 0, 0.075, -0.21);
-    s(0.016, 0.024, 0.015, dark, 0, 0.073, -0.01);
-    return 0.24;
+  // HK USP45: nitrided-steel slide over a glass-filled polymer frame. The
+  // slide is a plain angular block — square crown, flat flanks, diagonal
+  // cocking serrations only at the REAR (no front ones), a shallow ejection
+  // port and extractor claw on the right face; low three-dot Patridge irons
+  // sit at its ends. The frame carries an oversized gloved-hand trigger bow
+  // with the ambidextrous mag-release paddles tucked behind it, the long DA
+  // trigger blade, the left-side safety/decocker lever and the enlarged rear-
+  // extending slide-stop/takedown lever; the dust cover runs forward under the
+  // barrel with its universal accessory grooves. The raked grip wears the
+  // interchangeable-backstrap seam and swells to a heel where the single-stack
+  // 12-rd mag (through m) bottoms on its floorplate, and the external DA/SA
+  // hammer rests down as a low spur hugging the tang behind the slide.
+  usp({ p, k, s, m, dark, mid, black }) {
+    const steel = 0x2c2f33, poly = 0x24262a, inset = 0x17191c;
+    // Slide: angular steel block, z +.015..-.222, top at .0625. Serrations and
+    // port ride it through k so the recoil anim carries them.
+    k(0.044, 0.050, 0.237, steel, 0, 0.0375, -0.1035);
+    for (let i = 0; i < 7; i++) {                   // diagonal rear serrations
+      const z = 0.006 - i * 0.0135;
+      for (const side of [-1, 1])
+        k(0.006, 0.036, 0.0055, inset, side * 0.020, 0.0375, z).rotation.x = -0.42;
+      if (i < 3) k(0.036, 0.0045, 0.0055, inset, 0, 0.0622, z); // they wrap the crown
+    }
+    k(0.0045, 0.020, 0.056, inset, 0.0216, 0.043, -0.115);   // ejection port recess
+    k(0.004, 0.010, 0.026, 0x3f434a, 0.0218, 0.047, -0.146); // extractor claw + indicator
+    // Low three-dot Patridge irons at the slide ends, at house sight height
+    // (~.081 tops): slim front blade on a low base, twin rear ears framing
+    // the notch, light dots on the shooter-facing faces of both. Molded so the
+    // matte finish keeps grazing sun from flaring the edges white.
+    s(0.013, 0.008, 0.020, black, 0, 0.0645, -0.196, true);
+    s(0.006, 0.016, 0.011, black, 0, 0.073, -0.196, true);
+    s(0.004, 0.005, 0.002, 0xe8ebd5, 0, 0.0775, -0.1905);
+    s(0.030, 0.008, 0.024, black, 0, 0.0655, -0.004, true);
+    for (const side of [-1, 1]) {
+      s(0.009, 0.014, 0.020, black, side * 0.0125, 0.0735, -0.004, true);
+      s(0.002, 0.004, 0.003, 0xe8ebd5, side * 0.0125, 0.0765, 0.0075);
+    }
+    // Frame: polymer spine under the slide with the dust cover to the muzzle;
+    // shallow accessory grooves down its flanks.
+    p(0.041, 0.032, 0.196, poly, 0, -0.004, -0.118, true);
+    for (const side of [-1, 1])
+      p(0.0035, 0.008, 0.120, inset, side * 0.0214, -0.002, -0.150, true);
+    // Oversized trigger bow: front riser from the dust cover down to a deep
+    // bottom strap, then back into the grip; the long DA blade hangs in it.
+    p(0.016, 0.036, 0.016, poly, 0, -0.030, -0.152, true);
+    p(0.026, 0.010, 0.104, poly, 0, -0.048, -0.100, true);
+    p(0.007, 0.044, 0.014, 0x33363b, 0, -0.026, -0.104).rotation.x = -0.15;
+    // Ambidextrous mag-release paddles just behind the bow, shielded by it.
+    for (const side of [-1, 1])
+      p(0.008, 0.016, 0.024, inset, side * 0.0235, -0.012, -0.052, true);
+    // Left-side controls: safety/decocker lever above the trigger and the
+    // enlarged slide-stop/takedown lever extended rearward along the frame.
+    p(0.012, 0.016, 0.034, dark, -0.0255, 0.001, -0.062).rotation.x = 0.30;
+    p(0.010, 0.010, 0.078, dark, -0.0245, 0.007, -0.048);
+    p(0.010, 0.014, 0.022, dark, -0.0245, 0.009, 0.002);
+    // Beavertail tang behind the slide tail, flush with the slide underside so
+    // no slot opens between them; the DA/SA hammer rests down, its spur a low
+    // rear-leaning hook hugging the tang.
+    p(0.039, 0.028, 0.046, poly, 0, -0.001, 0.022, true);
+    p(0.015, 0.016, 0.010, 0x17191c, 0, 0.012, 0.034, true).rotation.x = -0.7;
+    // Raked polymer grip with the backstrap seam across its front strap and a
+    // palm swell bulge low on the back face.
+    const gc = Math.cos(-0.22), gs = Math.sin(-0.22);
+    p(0.036, 0.118, 0.060, poly, 0, -0.055, 0.006, true).rotation.x = -0.22;
+    p(0.030, 0.004, 0.004, inset,
+      0, -0.055 + 0.030 * gc - 0.031 * gs, 0.006 + 0.030 * gs + 0.031 * gc, true).rotation.x = -0.22;
+    p(0.034, 0.052, 0.010, poly,
+      0, -0.055 - 0.030 * gc + 0.036 * gs, 0.006 - 0.030 * gs + 0.036 * gc, true).rotation.x = -0.22;
+    // Single-stack mag inside the grip through m so a reload drops it whole:
+    // steel body up into the feed area, polymer floorplate lip at the heel.
+    m(0.028, 0.104, 0.044, mid, 0, -0.060, 0.012).rotation.x = -0.22;
+    m(0.033, 0.013, 0.056, black, 0, -0.117, 0.024).rotation.x = -0.22;
+    return 0.238;
   },
   deagle({ p, k, s, dark }) {
     const steel = 0x565b63;
