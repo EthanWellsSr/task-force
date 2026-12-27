@@ -54,6 +54,7 @@ const VM_OPTIC = {
   lmg: { y: 0.05, z: -0.15 }, shotgun: { y: 0.04, z: -0.12 },
   usp: { y: 0.062, z: -0.09 }, // atop the slide top so optic bases seat on it
   deagle: { y: 0.070, z: -0.12 }, // atop the huge slab slide top
+  m9: { y: 0.073, z: -0.11 },   // atop its bolt-on bridge (the open-top slide has no rail)
   pistol: { y: 0.07, z: -0.1 },
 };
 
@@ -801,22 +802,90 @@ const VM_RECIPES = {
       for (let i = 0; i < 5; i++) m(0.010, 0.012, 0.016, brass, -0.047, -0.010 + i * 0.015, -0.235);
       return 1.02;
     },
+  // Beretta 92FS / M9: the open-slide icon — a matte-black alloy slide whose
+  // top is cut away from mid-slide back to just ahead of the rear sight, so
+  // the barrel sits in an open channel and the whole window doubles as the
+  // ejection port. Solid deck up front carries the front blade; fine diagonal
+  // cocking serrations rake the rear flanks across it. The frame runs a short
+  // dust cover under the barrel into the squared-off trigger guard with its
+  // long DA blade, takedown lever and small magazine-release button on the
+  // left flank, wide ambidextrous safety wings on the tang and the little
+  // hammer spur hooked behind it. The near-upright grip wears wraparound dark
+  // panels pinned by two screws per side; the aluminum 15-rd mag hangs through
+  // m with its floorplate proud at the heel. No slide-stop lever — the empty
+  // mag holds the slide (nothing to model there).
   m9({ p, k, s, m, cyl, mid, dark, black }) {
-    // Open slide, grooved grip and contrasting sight dots.
-    p(.047,.035,.211,mid,0,.008,-.087);
-    k(.048,.038,.089,dark,0,.042,-.023);
-    cyl(.014,.173,0x636970,0,.042,-.154);
-    k(.047,.039,.027,dark,0,.041,-.209);
-    p(.042,.12,.066,black,0,-.052,-.008).rotation.x = -.19;
-    m(.041,.012,.061,mid,0,-.112,.004);
-    for (const side of [-1,1]) {
-      k(.009,.031,.15,dark,side*.019,.039,-.134);
-      for (let i=0; i<6; i++) k(.004,.027,.003,mid,side*.024,.041,-.005-i*.006);
-      s(.012,.024,.019,black,side*.014,.069,.002);
-      s(.005,.005,.002,0xe8ebd5,side*.014,.076,.012);
+    const steel = 0x2b2e33, inset = 0x16181b, glint = 0x3f434a;
+    // Slide: top at .061, bottom .024, full width .047. The window (-.154..-.050)
+    // is left open between two full-height side rails; everything slide-borne
+    // rides through k so the recoil anim carries it whole.
+    k(.047,.037,.078,steel,0,.0425,-.199,true);       // solid front deck to the muzzle ring
+    k(.047,.037,.066,steel,0,.0425,-.017,true);       // rear deck carrying the rear sight
+    for (const side of [-1, 1])                       // full-height rails across the window
+      k(.013,.037,.124,steel,side*.017,.0425,-.098,true);
+    // Channel interior: recessed dark floor below the deck tops, then the
+    // barrel nested inside with its chamber step and locking-block boss — all
+    // frame-held, so they stay put while the slide cycles around them.
+    p(.020,.028,.124,0x1a1c1f,0,.044,-.098,true);
+    cyl(.0088,.170,0x26292d,0,.043,-.146);
+    cyl(.0105,.034,glint,0,.045,-.084);
+    p(.018,.016,.028,0x2e3136,0,.033,-.075);
+    k(.0045,.010,.022,glint,.0222,.054,-.052);        // extractor claw at the window's rear edge
+    for (let i = 0; i < 9; i++) {                     // fine diagonal cocking serrations
+      const z = .002 - i * .010;
+      for (const side of [-1, 1])
+        k(.0035,.028,.004,0x202327,side*.0221,.0425,z,true).rotation.x = -.5;
     }
-    s(.007,.021,.014,black,0,.0715,-.208);
-    s(.004,.005,.002,0xffd88d,0,.079,-.2);
+    // Low three-dot irons at the house sight height: front blade on the solid
+    // deck near the muzzle ring, twin rear ears framing the notch ahead of the
+    // slide tail. Molded matte so grazing sun never flares them.
+    s(.013,.007,.020,black,0,.0645,-.216,true);
+    s(.006,.015,.010,black,0,.0725,-.216,true);
+    s(.004,.004,.002,0xe8ebd5,0,.0760,-.2105);
+    s(.030,.008,.024,black,0,.065,-.016,true);
+    for (const side of [-1, 1]) {
+      s(.009,.014,.020,black,side*.0125,.0735,-.016,true);
+      s(.002,.004,.003,0xe8ebd5,side*.0125,.0765,-.0055);
+    }
+    // Frame: matte slab tucked under the slide with its dust cover running to
+    // just short of the muzzle (the exposed barrel shows from below), then the
+    // squared-front trigger guard — a vertical riser down to a deep bottom strap
+    // that runs back into the grip. Long DA blade hangs in the loop.
+    p(.043,.033,.200,steel,0,.008,-.088,true);
+    p(.015,.040,.015,steel,0,-.018,-.148,true);
+    p(.026,.009,.088,steel,0,-.042,-.104,true);
+    p(.007,.042,.012,glint,0,-.018,-.100).rotation.x = -.15;
+    // Left-flank controls: takedown lever with its pivot nub and the small
+    // magazine-release button at the guard's rear-bottom, both only a sliver proud.
+    p(.005,.010,.030,glint,-.0245,.014,-.114,true);
+    const tk = cyl(.006,.006,dark,-.0245,.014,-.131);
+    tk.rotation.y = Math.PI / 2;
+    p(.006,.012,.010,inset,-.0245,.006,-.058,true);
+    // Tang behind the slide tail: the wide ambidextrous safety wings stand on
+    // its flanks and the little hammer spur hooks down over it at rest. All in
+    // near-black steel — only a shade lighter than the frame so they read as
+    // controls, not chrome.
+    p(.041,.030,.056,steel,0,.008,.036,true);
+    for (const side of [-1, 1])
+      p(.009,.016,.026,0x34373c,side*.0225,.030,.034,true);
+    p(.016,.014,.012,0x34373c,0,.026,.040,true).rotation.x = -.55;
+    p(.013,.012,.012,0x34373c,0,.037,.048,true).rotation.x = -.95;
+    // Near-upright grip with the wraparound panels: each side a dark matte slab
+    // pinned by two screws sitting only a hair proud of it, the frame web
+    // showing at the edges.
+    const gc = Math.cos(-0.20), gs = Math.sin(-0.20);
+    p(.036,.126,.060,steel,0,-.056,.004,true).rotation.x = -.20;
+    for (const side of [-1, 1]) {
+      p(.0035,.118,.056,0x1d1f22,side*.0195,-.056,.004,true).rotation.x = -.20;
+      for (const dy of [.024,-.030]) {
+        p(.003,.005,.005,0x2a2d31,side*.0208,-.056 + dy*gc + .006*gs,.004 + dy*gs - .006*gc,true)
+          .rotation.x = -.20;
+      }
+    }
+    // Aluminum mag inside the grip through m so a reload drops it whole: body
+    // up into the feed area, floorplate lip proud at the heel.
+    m(.030,.108,.044,mid,0,-.001,-.007).rotation.x = -.20;
+    m(.035,.014,.046,dark,0,-.117,.012).rotation.x = -.20;
     return .24;
   },
   // FN F2000: one-piece charcoal polymer bullpup. The shell steps up from a
@@ -3022,6 +3091,15 @@ function buildViewModel(w, switching = false) {
     // The original Type 3 has no permanent top rail. Any optic gets a
     // removable black bridge clamped over the receiver cover; bare irons keep
     // the historically correct unmodified silhouette.
+    if (w.key === 'm9') {
+      // The M9's open-top slide gives an optic nothing to sit on either, so it
+      // gets its own removable plate: a black bridge spanning the channel with
+      // clamping collars over the solid front and rear decks. Bare irons keep
+      // the historically correct open-slide silhouette untouched.
+      part(0.050, 0.012, 0.168, black, 0, mnt.y - 0.008, mnt.z);
+      for (const dz of [-0.070, 0.070])
+        part(0.051, 0.050, 0.026, black, 0, 0.038, mnt.z + dz);
+    }
     if (w.key === 'ak47') {
       part(0.064, 0.016, 0.42, black, 0, mnt.y - 0.004, -0.21);
       // Clamp legs bed into the receiver flats (faces at +-0.031) and tie
