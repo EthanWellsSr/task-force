@@ -46,7 +46,7 @@ const VM_OPTIC = {
   marksman: { y: 0.052, z: -0.22 },
   sniper: { y: 0.052, z: -0.22 },
   spas12: { y: 0.04, z: -0.1 },
-  r870: { y: 0.038, z: -0.1 },
+  r870: { y: 0.049, z: -0.12 }, // atop the rail teeth
   aa12: { y: 0.05, z: -0.14 },
   ar: { y: 0.0425, z: -0.14 }, smg: { y: 0.045, z: -0.12 },
   lmg: { y: 0.05, z: -0.15 }, shotgun: { y: 0.04, z: -0.12 },
@@ -76,7 +76,7 @@ const VM_GRIP = {
   mg4: { y: -0.037, z: -0.7 },   // handguard underside ahead of the bipod collar
   m14: { y: -0.045, z: -0.48 },
   spas12: { y: -0.054, z: -0.4 },
-  r870: { y: -0.054, z: -0.42 },
+  r870: { y: -0.056, z: -0.47 }, // under the pump sleeve
   aa12: { y: -0.04, z: -0.36 },
   ar: { y: -0.042, z: -0.45 }, smg: { y: -0.045, z: -0.32 },
   lmg: { y: -0.05, z: -0.5 }, marksman: { y: -0.045, z: -0.48 }, shotgun: { y: -0.07, z: -0.42 },
@@ -112,7 +112,7 @@ const VM_HANDS = {
   deagle: { trig: [-0.08, 0], sup: [-0.115, 0.015, 'grip'] },
   g18: { trig: [-0.068, 0], sup: [-0.1, 0.012, 'grip'] },
   spas12: { trig: [-0.085, -0.03] },
-  r870: { trig: [-0.085, -0.02] },
+  r870: { trig: [-0.060, 0.0] }, // fist on the stock wrist behind the bow
   aa12: { trig: [-0.09, 0.04] },
   ar: { trig: [-0.088, -0.06] }, smg: { trig: [-0.09, -0.02] },
   lmg: { trig: [-0.088, -0.05] }, marksman: { trig: [-0.08, -0.08], sup: [-0.055, -0.45] },
@@ -2203,19 +2203,63 @@ const VM_RECIPES = {
     s(0.016, 0.03, 0.02, dark, 0, 0.058, -0.04);
     return 0.68;
   },
-  r870({ p, s, k, dark, mid }) {
-    const poly = 0x2f3236;
-    p(0.048, 0.075, 0.36, dark, 0, 0, -0.1);         // steel receiver
-    p(0.026, 0.026, 0.48, mid, 0, 0.03, -0.5);       // barrel
-    p(0.024, 0.024, 0.42, dark, 0, -0.028, -0.47);   // mag tube below
-    k(0.05, 0.052, 0.16, poly, 0, -0.028, -0.42);    // pump sleeve
-    p(0.042, 0.068, 0.18, poly, 0, -0.002, 0.12);    // synthetic stock
-    p(0.04, 0.06, 0.03, dark, 0, 0.002, 0.22);       // butt pad
-    p(0.03, 0.065, 0.04, poly, 0, -0.068, -0.02);    // pistol grip
-    s(0.012, 0.034, 0.02, dark, 0, 0.06, -0.72);     // bead front post
-    s(0.016, 0.03, 0.02, dark, 0, 0.058, -0.03);     // rear notch
-    return 0.75;
-  },
+    r870({ p, s, k, ring, shell, cyl, dark, mid, black }) {
+      const poly = 0x2f3236;
+      // Parkerized steel receiver with the MCS top rail: plate over a full-length
+      // tooth row, hinged ejection-port cover on the right, floorplate and
+      // loading gate under the belly.
+      p(0.050, 0.060, 0.31, dark, 0, 0.002, -0.095);    // receiver y -.028..+.032
+      p(0.046, 0.010, 0.30, dark, 0, 0.037, -0.095);    // rail plate, top .042
+      for (let i = 0; i < 15; i++)                      // teeth to the optic seat
+        p(0.048, 0.007, 0.012, dark, 0, 0.0455, 0.036 - i * 0.020);
+      p(0.005, 0.030, 0.098, black, 0.0275, 0.008, -0.145);   // port recess line
+      p(0.006, 0.032, 0.096, dark, 0.029, 0.008, -0.145);      // hinged dust cover
+      p(0.008, 0.008, 0.012, dark, 0.030, 0.026, -0.175);     // hinge nubs
+      p(0.054, 0.009, 0.13, dark, 0, -0.031, -0.155);         // floorplate
+      p(0.020, 0.005, 0.032, mid, 0, -0.036, -0.205);         // loading-gate door
+      // Trigger group under the rear: bow with blade, and the cross-button
+      // safety seated on the tang behind it.
+      p(0.034, 0.009, 0.082, poly, 0, -0.056, 0.010, true);   // guard bow
+      p(0.030, 0.030, 0.010, poly, 0, -0.040, -0.028, true);  // bow front riser
+      p(0.006, 0.026, 0.009, mid, 0, -0.044, -0.018);         // trigger blade
+      p(0.016, 0.007, 0.030, mid, 0, -0.032, 0.030);          // safety button
+      // Cylinder-bore barrel out of the trunnion; the tube runs beneath it to a
+      // knurled magazine cap just short of the muzzle crown.
+      cyl(0.0125, 0.46, mid, 0, 0.028, -0.49);
+      cyl(0.0130, 0.016, dark, 0, 0.028, -0.712);             // muzzle crown
+      cyl(0.0115, 0.42, mid, 0, -0.032, -0.46);               // magazine tube
+      cyl(0.0155, 0.038, mid, 0, -0.032, -0.655);             // knurled mag cap
+      p(0.017, 0.004, 0.040, dark, 0, -0.049, -0.655);        // cap sling lip
+      // Ribbed polymer pump sleeve riding the tube on steel action bars — all
+      // tagged through k so the cycle anim pulls them as one unit.
+      for (const sx of [-1, 1])
+        k(0.007, 0.010, 0.105, mid, sx * 0.017, -0.026, -0.30); // action bars
+      cyl(0.026, 0.155, poly, 0, -0.030, -0.43);               // pump sleeve
+      for (const z of [-0.372, -0.398, -0.424, -0.450, -0.476])
+        cyl(0.0275, 0.008, poly, 0, -0.030, z);                // grip ribs
+      // One-piece black synthetic buttstock: raked wrist under the receiver,
+      // palm swell rising to a squared heel on its rubber pad.
+      shell(dark, [
+        [0.030, 0.034, 0.052, -0.010],
+        [0.070, 0.038, 0.078, -0.026],
+        [0.120, 0.042, 0.082, -0.022],
+        [0.180, 0.048, 0.094, -0.026],
+        [0.235, 0.044, 0.086, -0.028]]);
+      p(0.014, 0.084, 0.028, black, 0, -0.028, 0.249).rotation.x = -0.06; // heel pad
+      // Ghost-ring rifle sights at the eye line: adjustable peep with protective
+      // ears and slide nub on the rail's rear end, hooded front blade near the
+      // muzzle — both hidden under any optic.
+      s(0.032, 0.014, 0.036, black, 0, 0.056, 0.005);          // peep base on teeth
+      for (const sx of [-1, 1])
+        s(0.007, 0.032, 0.012, black, sx * 0.019, 0.078, 0.005); // protective ears
+      ring(0.0145, 0.010, black, 0, 0.082, 0.003);             // aperture ring
+      s(0.008, 0.008, 0.014, mid, 0, 0.066, -0.014);           // windage slide nub
+      s(0.024, 0.012, 0.030, black, 0, 0.046, -0.640);         // front base on barrel
+      for (const sx of [-1, 1])
+        s(0.005, 0.034, 0.012, black, sx * 0.011, 0.068, -0.640).rotation.z = sx * -0.10; // hood ears
+      s(0.005, 0.030, 0.007, dark, 0, 0.063, -0.642);          // hooded blade
+      return 0.75;
+    },
   aa12({ p, s, m, dark, mid }) {
     const poly = 0x33363a;
     p(0.056, 0.09, 0.6, poly, 0, 0.005, -0.16);      // slab receiver, integral stock line
