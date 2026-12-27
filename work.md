@@ -41,3 +41,71 @@ gun, continue from there.
 - Don't change damage, recoil, fire rate, zoom, or any other handling numbers.
 
 ## Weapons
+
+(Empty. The gun loop takes the first item here.)
+
+## CHINOOK'S REST — realism audit
+
+Ten items on making the downed-chopper town read as a real place instead of hand-drawn blocks. All
+are procedural: geometry, canvas textures, shaders. No external assets. Every item must keep
+`node checks/arenas.cjs` green (spawn clearance, graph connectivity, no boundary escapes, waypoints
+grounded, spawn-to-spawn LOS blocked), and `node checks/perf.cjs` stays in budget for anything that
+adds meshes or draw calls. New colliders must not block doorways or spawns; the minimap prints every
+collider of height 1.2+ (main.js `buildMinimapBg`), so keep new props low or accept the silhouette.
+
+1. **Furnish the enterable buildings.** Zero interior furniture today, verified by grep. Follow the
+   Dead Lease pattern (`p.desk(..., computer)`, cabinets and shelves in arenas.js around 838-846) to
+   furnish the main two-story building, the north shop, the corner store and the garage house using
+   `p.cabinet`, `p.desk` and shelf planks. Rooms exist for the light bake (`lightRooms`), so props
+   should sit inside them. Verify in Playwright that rooms still read as furnished and
+   `node checks/arenas.cjs` passes.
+
+2. **Replace the crash-site sprite fire with the volumetric Plume.** The forward wreck burns through
+   a puff-sprite plume (`plume()` in arenas.js near 960, called at about 393/222 and for each burning
+   tenement). js/plume.js already builds real shader volumetrics — it is currently only used by
+   nuke.js:272. Swap or supplement the fire plumes at the two wreck groups with Plume volumes so the
+   smoke rises, curls and thins instead of cycling eight sprite phases. Watch frame time via
+   `node checks/perf.cjs`.
+
+3. **Rebuild the rotor blades.** Both wrecks use plain thin boxes (5.6 x .07 x .42) for blades, which
+   is why they read as drawn-on lines. Give each blade a tapered root-to-tip chord, a slight pitch
+   twist along its length and a rounded tip; bend one of the forward-wreck blades down onto the sand
+   and scatter fragments near the torn tail at about (397.9, 245.5). Keep colliders where they are or
+   update them consistently.
+
+4. **Scatter a real debris field around the crash.** Between the forward fuselage (about
+   (389.4, 201.5)) and the torn tail there is almost nothing on the ground except soot decals. Add
+   scattered panels, strut pieces, seat fragments and cargo remnants using `p.container()` (with its
+   cargo markings option) and MapKit `trim` batching so draw calls stay low. Nothing may block the
+   graph waypoints or spawn LOS; run `node checks/arenas.cjs`.
+
+5. **Mark the airframe as a real aircraft.** The hull is bevel boxes with flat color. Add unit
+   markings, stencils and panel lines to the fuselage via canvas-textured placards on the trim pass —
+   tail number, faded squadron roundel or stripe, rivet seams along the belly. Keep it procedural
+   (canvas drawing), matching the house style of `placard` in scenery.js.
+
+6. **Charring and embers on the burning tenements.** Three blocks burn with orange glow panels. Add
+   charred facade banding under the windows, scorch streaks running down from each opening, and an
+   ember flicker driven by the existing `updateSmoke` hook (main.js:1674) so the fire breathes. No new
+   colliders above doorway or graph height.
+
+7. **Sand drifts against every wall.** Chinook's Rest is flat sand to the boundary while Derrick
+   Dunes has a real dune mesh beyond bounds. Pile low, wind-shaped drifts of sand against tenement
+   walls and along the boundary using the same approach as the Derrick Dunes horizon work, plus a
+   few deeper drifts inside the town where the wind would bank. Must not seal doorways or block spawn
+   LOS — `node checks/arenas.cjs` is the gate.
+
+8. **Dress out the market stalls and arcade.** Six stalls are canopies over plain produce boxes. Add
+   striped awnings (canvas texture), more varied goods under the tables, crates stacked behind them
+   (`p.container()`), and hand-painted stall signs on placards. Extend into the angled arcade with a
+   few wall-mounted notices so the walkways read as commerce, not geometry.
+
+9. **Sign the town.** Dead Lease returns `signs:` and `clock:` entries and scenery.js:495 renders them
+   via `officeSigns`. Give Chinook's Rest a gate sign naming CHINOOK'S REST (maps.js:738 holds the
+   display name), plus storefront placards on the shop row. Either generalize the scenery.js desert
+   branch or build the placards locally in arenas.js — check the consumer before changing shared code.
+
+10. **Enrich the palm court.** The palms and shrubs sit in bare sand. Give them planters, a low shade
+    structure, benches and scattered debris consistent with an abandoned town center; keep anything
+    walkable-adjacent below collider height or registered carefully so `node checks/arenas.cjs` still
+    finds clear lanes between waypoints. Verify the court reads lived-in-but-gone in Playwright.
