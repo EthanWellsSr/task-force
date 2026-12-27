@@ -1032,8 +1032,8 @@ const VM_RECIPES = {
     p(0.042, 0.014, 0.06, mid, 0, 0.014, 0.110);       // cheek step on the comb
     p(0.048, 0.064, 0.06, dark, 0, -0.030, 0.125);     // butt column, top below the sight line
     for (const side of [-1, 1])                        // molding ribs on the column
-      p(0.004, 0.050, 0.010, black, side * 0.024, -0.030, 0.125);
-    p(0.050, 0.070, 0.016, black, 0, -0.030, 0.162).rotation.x = -0.06; // buttpad
+      p(0.004, 0.050, 0.010, mid, side * 0.024, -0.030, 0.125);
+    p(0.046, 0.062, 0.016, black, 0, -0.030, 0.162).rotation.x = -0.06; // buttpad
     // Molded foregrip slung under the fore-end for the support hand.
     p(0.040, 0.046, 0.17, dark, 0, -0.058, -0.37);
     // Backup irons at house height: hooded-style rear aperture raised so the
