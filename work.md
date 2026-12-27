@@ -43,20 +43,19 @@ gun, continue from there.
 ## Weapons
 
 ### Shotguns
-1. Atchisson AA-12 (`aa12`)
-2. Franchi SPAS-12 (`spas12`)
+1. Franchi SPAS-12 (`spas12`)
 
 ### Sniper and marksman rifles
-3. CheyTac M200 Intervention (`intervention`)
-4. Barrett M82 (`barrett`)
-5. M14 EBR (`m14`)
+2. CheyTac M200 Intervention (`intervention`)
+3. Barrett M82 (`barrett`)
+4. M14 EBR (`m14`)
 
 ### Handguns
-6. HK USP45 (`usp`)
-7. Desert Eagle (`deagle`)
-8. Beretta M9 (`m9`)
-9. Glock 18 (`g18`)
+5. HK USP45 (`usp`)
+6. Desert Eagle (`deagle`)
+7. Beretta M9 (`m9`)
+8. Glock 18 (`g18`)
 
 ### Special
-10. Crossbow (`crossbow`)
-11. Tomahawk (`tomahawk`): no sights, optics or recipe. It is built by `buildAxeViewModel`.
+9. Crossbow (`crossbow`)
+10. Tomahawk (`tomahawk`): no sights, optics or recipe. It is built by `buildAxeViewModel`.
