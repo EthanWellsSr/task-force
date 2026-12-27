@@ -40,7 +40,7 @@ const VM_OPTIC = {
   vector: { y: 0.047, z: -0.16 },
   p90: { y: 0.064, z: 0.11 },   // rear bridge top behind the mag (the real reflex spot)
   rpd: { y: 0.045, z: -0.12 },
-  m240: { y: 0.05, z: -0.16 },
+  m240: { y: 0.064, z: -0.16 },   // atop the feed-tray cover plate
   mg4: { y: 0.046, z: -0.14 },
   m14: { y: 0.052, z: -0.22 },
   marksman: { y: 0.052, z: -0.22 },
@@ -72,7 +72,7 @@ const VM_GRIP = {
   vector: { y: -0.057, z: -0.33 },
   p90: { y: -0.098, z: -0.34 }, // molded underside of the forend (the trigger loop doubles as it)
   rpd: { y: -0.048, z: -0.47 },
-  m240: { y: -0.045, z: -0.5 },
+  m240: { y: -0.02, z: -0.5 },   // barrel underside just ahead of the trunnion
   mg4: { y: -0.05, z: -0.5 },
   m14: { y: -0.045, z: -0.48 },
   spas12: { y: -0.054, z: -0.4 },
@@ -1862,22 +1862,91 @@ const VM_RECIPES = {
   },
   // M240 — the heavy: all-steel black, long barrel, boxy hanging ammo box
   // (not the RPD's round drum), folding carry handle on a top rail.
-  m240({ p, s, o, m, dark, mid }) {
-    p(0.066, 0.1, 0.56, dark, 0, 0, -0.26);          // heavy receiver
-    p(0.034, 0.034, 0.5, mid, 0, 0.006, -0.76);      // long heavy barrel
-    p(0.03, 0.05, 0.14, dark, 0, 0.022, -0.56);      // gas tube / bipod collar
-    m(0.1, 0.13, 0.15, dark, 0, -0.115, -0.15);      // rectangular ammo box
-    p(0.055, 0.02, 0.05, mid, 0, -0.045, -0.15);     // belt feed lip
-    o(0.022, 0.05, 0.3, dark, 0, 0.056, -0.28);      // top carry-handle rail
-    o(0.03, 0.05, 0.055, dark, 0, 0.084, -0.4);      // folding carry handle
-    p(0.05, 0.085, 0.16, dark, 0, -0.005, 0.08);     // solid stock
-    p(0.04, 0.06, 0.03, dark, 0, -0.005, 0.18);      // butt pad
-    p(0.03, 0.065, 0.04, dark, 0, -0.072, -0.05);    // grip
-    p(0.012, 0.012, 0.26, dark, 0.03, -0.04, -0.82); // folded bipod legs
-    p(0.012, 0.012, 0.26, dark, -0.03, -0.04, -0.82);
-    s(0.014, 0.05, 0.02, dark, 0, 0.066, -0.86);     // tall front sight
-    s(0.016, 0.034, 0.02, dark, 0, 0.058, -0.08);    // rear
-    return 0.98;
+  // M240 / MAG 58: stamped-steel rectangular receiver under a hinged feed-tray
+  // cover (belt slot down its left edge), with the 50-rd belt can hanging off
+  // the left flank and cases leaving through a dust-covered port on the right.
+  // The quick-change barrel runs bare under a thin gas tube that carries the
+  // rotary regulator, the folding carry handle stowed flat along the left of
+  // the gas line, and a hooded front blade near the muzzle; the rear is the
+  // leaf-style aperture peep hinged between ears on the receiver's upper
+  // forging. Bipod legs fold back into hooks under the receiver, the charging
+  // handle stubs out of the left face, a raked grip with selector sits behind
+  // the trigger bow, and a fixed buttstock slots into the reinforced rear.
+  m240({ p, s, m, ring, shell, cyl, dark, mid, black }) {
+    const can = 0x454a3c, lid = 0x383d31;
+    p(0.068, 0.096, 0.50, dark, 0, -0.002, -0.24);   // receiver y -.050..+.046
+    p(0.074, 0.100, 0.10, mid, 0, -0.004, -0.53);    // front trunnion / gas-cylinder housing
+    for (let i = 0; i < 6; i++) {                    // rivet rows down the side plates
+      for (const sx of [-1, 1]) p(0.005, 0.007, 0.007, mid, sx * 0.0355, -0.028, -0.09 - i * 0.062);
+    }
+    // Hinged feed-tray cover: raised plate, central hinge strap, latch at its
+    // front edge and the dark belt slot inset along the left where the belt dives.
+    p(0.054, 0.018, 0.34, mid, 0, 0.052, -0.21);
+    p(0.012, 0.008, 0.32, dark, 0, 0.063, -0.21);
+    p(0.010, 0.006, 0.26, black, -0.024, 0.064, -0.20);
+    p(0.018, 0.012, 0.020, mid, 0, 0.052, -0.39);
+    // Ejection port on the right face with its spring-loaded dust cover.
+    p(0.007, 0.036, 0.110, black, 0.0355, -0.016, -0.28);
+    p(0.006, 0.044, 0.120, mid, 0.037, -0.014, -0.28);
+    p(0.008, 0.008, 0.120, dark, 0.036, 0.008, -0.28);
+    p(0.008, 0.010, 0.012, mid, 0.038, -0.032, -0.24);
+    // Charging handle stubbing out of the left face near the trunnion.
+    p(0.030, 0.010, 0.012, mid, -0.045, 0.018, -0.47);
+    p(0.012, 0.016, 0.016, dark, -0.062, 0.018, -0.47);
+    // Barrel under the gas tube, regulator knob at the tube's front end, and
+    // the slotted flash suppressor capping the muzzle.
+    cyl(0.016, 0.42, mid, 0, 0.006, -0.75);
+    cyl(0.013, 0.30, mid, 0, 0.026, -0.73);
+    p(0.020, 0.018, 0.024, dark, 0, 0.044, -0.855);
+    p(0.006, 0.008, 0.026, mid, 0, 0.056, -0.855);
+    cyl(0.020, 0.060, dark, 0, 0.006, -0.96);
+    for (const sx of [-1, 1]) p(0.010, 0.030, 0.044, black, sx * 0.0145, 0.006, -0.958);
+    // Folding carry handle stowed flat along the left of the gas line: bar plus
+    // two clamps bedding it onto the trunnion top and the barrel shoulder.
+    p(0.013, 0.012, 0.30, dark, -0.024, 0.058, -0.66);
+    p(0.013, 0.024, 0.016, dark, -0.024, 0.044, -0.545);
+    p(0.016, 0.030, 0.020, dark, -0.020, 0.038, -0.80);
+    // Folded bipod: collar under the barrel front, legs tucked back into hooks
+    // along the receiver underside.
+    p(0.030, 0.036, 0.055, dark, 0, -0.032, -0.545);
+    for (const sx of [-1, 1]) {
+      p(0.011, 0.011, 0.10, dark, sx * 0.016, -0.044, -0.50);
+      p(0.011, 0.011, 0.28, dark, sx * 0.016, -0.048, -0.30);
+      p(0.013, 0.016, 0.020, mid, sx * 0.016, -0.048, -0.15);
+    }
+    // Trigger group: housing sunk into the receiver underside, raked grip,
+    // guard bow with blade, and the selector knob on its left face.
+    p(0.042, 0.052, 0.130, dark, 0, -0.052, -0.060);
+    p(0.034, 0.085, 0.052, dark, 0, -0.100, -0.030).rotation.x = -0.18;
+    p(0.012, 0.048, 0.010, dark, 0, -0.086, -0.108);
+    p(0.034, 0.010, 0.062, dark, 0, -0.106, -0.078);
+    p(0.006, 0.026, 0.007, mid, 0, -0.088, -0.088);
+    p(0.010, 0.018, 0.018, mid, -0.025, -0.048, -0.085);
+    // Fixed buttstock swelled into the receiver's rear slot, rubber pad on the heel.
+    shell(dark, [
+      [0.010, 0.052, 0.088, -0.004],
+      [0.070, 0.056, 0.092, -0.006],
+      [0.150, 0.048, 0.086, -0.008],
+      [0.210, 0.036, 0.066, -0.010]]);
+    p(0.030, 0.075, 0.026, black, 0, -0.010, 0.222).rotation.x = -0.1;
+    // Belt can hanging off the left flank: strap from the receiver side down to
+    // the lidded box, with the belt stub climbing into the cover's left slot.
+    m(0.012, 0.060, 0.070, dark, -0.038, -0.028, -0.22);
+    m(0.072, 0.130, 0.160, can, -0.076, -0.078, -0.220);
+    m(0.078, 0.022, 0.166, lid, -0.076, -0.010, -0.220);
+    m(0.020, 0.070, 0.080, dark, -0.040, 0.017, -0.21);
+    // Folding-leaf rear peep: base on the upper forging, protective ears, and
+    // the aperture ring with its elevation slide nub forward of it.
+    s(0.040, 0.016, 0.050, black, 0, 0.052, -0.03);
+    for (const sx of [-1, 1]) s(0.008, 0.030, 0.014, black, sx * 0.021, 0.072, -0.03);
+    ring(0.016, 0.011, black, 0, 0.076, -0.032);
+    s(0.010, 0.008, 0.016, mid, 0, 0.063, -0.052);
+    // Hooded front blade on a pedestal above the gas tube near the muzzle.
+    p(0.016, 0.016, 0.030, mid, 0, 0.045, -0.78);
+    s(0.026, 0.016, 0.034, black, 0, 0.060, -0.78);
+    for (const sx of [-1, 1]) s(0.007, 0.030, 0.014, black, sx * 0.014, 0.080, -0.78).rotation.z = sx * -0.12;
+    s(0.005, 0.026, 0.008, black, 0, 0.074, -0.78);
+    return 0.99;
   },
   // MG4 — the fast light one: modern olive polymer, ventilated handguard,
   // smaller plastic ammo box, full-length top rail, skeletal folding stock.
