@@ -2128,7 +2128,7 @@ const VM_RECIPES = {
       const alu = 0x23262a;                    // anodized alloy chassis furniture
       // Receiver: phosphate-steel block y -.051..+.027, z +.02..-.44 with the
       // ejection port recessed into its right flank.
-      p(0.052, 0.078, 0.46, dark, 0, -0.012, -0.21);
+      p(0.052, 0.078, 0.46, dark, 0, -0.012, -0.21, true);    // matte phosphate, no gloss flare
       p(0.005, 0.030, 0.080, black, 0.027, 0.006, -0.30);   // ejection port recess
       // Full-length top rail plate over receiver and foreend, tooth row up to the
       // optic seat at y .047.
@@ -2179,16 +2179,16 @@ const VM_RECIPES = {
         [0.14, 0.042, 0.062, -0.022],
         [0.20, 0.046, 0.078, -0.030],
         [0.26, 0.042, 0.086, -0.038]]);
-      p(0.028, 0.020, 0.100, alu, 0, 0.012, 0.17);           // cheek riser
+      p(0.028, 0.020, 0.100, alu, 0, 0.012, 0.17, true);       // cheek riser, matte polymer
       for (const z of [0.10, 0.13])
         for (const sx of [-1, 1])
           p(0.004, 0.012, 0.024, black, sx * 0.020, -0.018, z); // adjustment slots
-      p(0.040, 0.098, 0.022, black, 0, -0.040, 0.276).rotation.x = -0.10;
+      p(0.040, 0.098, 0.022, black, 0, -0.040, 0.276, true).rotation.x = -0.10;   // rubber pad
       // Modified M14 irons on the rail line: folding aperture rear between
       // protective ears with its elevation slide, hooded front blade on the
       // gas-block tower near the muzzle — both hidden under any optic. The
       // aperture straddles the eye line so the hole frames the sight picture.
-      s(0.048, 0.014, 0.046, black, 0, 0.052, -0.12);
+      s(0.048, 0.014, 0.046, black, 0, 0.052, -0.12, true);   // matte rear sight base
       for (const sx of [-1, 1])
         s(0.008, 0.034, 0.016, black, sx * 0.020, 0.078, -0.12);
       ring(0.014, 0.0065, black, 0, 0.082, -0.123);
