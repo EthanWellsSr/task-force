@@ -53,6 +53,7 @@ const VM_OPTIC = {
   ar: { y: 0.0425, z: -0.14 }, smg: { y: 0.045, z: -0.12 },
   lmg: { y: 0.05, z: -0.15 }, shotgun: { y: 0.04, z: -0.12 },
   usp: { y: 0.062, z: -0.09 }, // atop the slide top so optic bases seat on it
+  deagle: { y: 0.070, z: -0.12 }, // atop the huge slab slide top
   pistol: { y: 0.07, z: -0.1 },
 };
 
@@ -2428,17 +2429,73 @@ const VM_RECIPES = {
     m(0.033, 0.013, 0.056, black, 0, -0.117, 0.024).rotation.x = -0.22;
     return 0.238;
   },
-  deagle({ p, k, s, dark }) {
-    const steel = 0x565b63;
-    k(0.05, 0.06, 0.31, steel, 0, 0.03, -0.135);     // huge slab slide
-    k(0.028, 0.018, 0.3, steel, 0, 0.066, -0.13);    // flat top rib
-    p(0.044, 0.03, 0.22, dark, 0, -0.005, -0.1);     // frame
-    p(0.04, 0.12, 0.065, dark, 0, -0.062, 0);        // big grip
-    p(0.014, 0.012, 0.05, dark, 0, -0.028, -0.17);   // trigger guard
-    s(0.012, 0.024, 0.015, dark, 0, 0.085, -0.26);   // sights on the rib
-    s(0.018, 0.022, 0.015, dark, 0, 0.083, -0.02);
-    return 0.29;
-  },
+    // IMI/Magnum Research Desert Eagle Mark VII: the oversized gas-operated
+    // magnum hand cannon — a huge rectangular slide with chunky diagonal cocking
+    // serrations on the rear flanks, a big right-side ejection port, low rounded
+    // irons and an external hammer hooked over the beavertail tang. The steel
+    // frame runs a long dust cover to just short of the muzzle (the shared barrel
+    // cap shows the exposed crown), carries ambidextrous thumb safeties and a
+    // left slide-stop lever, and drops the famously deep stippled grip with its
+    // flared magwell; the .50AE box hangs through m.
+    deagle({ p, k, s, m, dark, mid, black }) {
+      const steel = 0x31353b, frame = 0x2a2d31, inset = 0x16181b;
+      // Slide: one huge slab, z +.020..-.248, top at .070. The whole body is
+      // molded matte parkerized steel — the wide flat top flares pure white
+      // under grazing sun otherwise (the M14 lesson). Serrations, port and
+      // extractor ride it through k so the recoil anim carries them.
+      k(0.060, 0.062, 0.268, steel, 0, 0.039, -0.114, true);
+      for (let i = 0; i < 5; i++) {                   // coarse diagonal serrations — at the
+        const z = 0.004 - i * 0.024;                  // hip angle the flank views edge-on,
+        for (const side of [-1, 1])                   // so only wide proud bands survive it
+          k(0.014, 0.052, 0.005, inset, side * 0.026, 0.039, z, true).rotation.x = -0.45;
+      }
+      k(0.005, 0.030, 0.060, inset, 0.0298, 0.037, -0.116, true);   // ejection port recess
+      k(0.0045, 0.011, 0.030, 0x3f434a, 0.0300, 0.052, -0.148);     // extractor claw
+      // Low rounded irons at the house sight height: slim front blade raised so
+      // its tip clears the rear ears' eye line like the M14 pattern — aiming then
+      // puts a real post in the notch instead of an empty hole — twin rear ears
+      // framing it, white dots on the shooter-facing faces of both. Molded so
+      // grazing sun never flares them.
+      s(0.016, 0.010, 0.024, black, 0, 0.073, -0.230, true);
+      s(0.007, 0.018, 0.012, black, 0, 0.083, -0.230, true);
+      s(0.004, 0.005, 0.002, 0xe8ebd5, 0, 0.084, -0.2235);
+      s(0.034, 0.010, 0.026, black, 0, 0.0725, -0.008, true);
+      for (const side of [-1, 1]) {
+        s(0.010, 0.013, 0.022, black, side * 0.013, 0.0765, -0.008, true);
+        s(0.003, 0.004, 0.002, 0xe8ebd5, side * 0.013, 0.0775, 0.0045);
+      }
+      // Frame: matte steel dust cover to just short of the muzzle, the big
+      // rounded trigger bow with its long single-action blade, and hammer
+      // housing under the slide tail. Controls sit on the frame flank below the
+      // slide line, only a sliver proud like the real levers.
+      p(0.052, 0.022, 0.250, frame, 0, -0.003, -0.117, true);
+      p(0.018, 0.040, 0.018, frame, 0, -0.030, -0.156, true);
+      p(0.032, 0.013, 0.110, frame, 0, -0.052, -0.100, true);
+      p(0.009, 0.052, 0.016, 0x3a3e44, 0, -0.028, -0.104).rotation.x = -0.15;
+      // Ambidextrous thumb safeties just above the bow; the slide stop rides the
+      // left flank with its thumb pad behind it, both tucked under the slide edge.
+      for (const side of [-1, 1])
+        p(0.008, 0.013, 0.024, dark, side * 0.027, -0.003, -0.070, true);
+      p(0.006, 0.008, 0.075, dark, -0.026, -0.005, -0.052, true);
+      p(0.006, 0.011, 0.016, dark, -0.026, -0.004, -0.008, true);
+      // Beavertail tang behind the slide tail; the hammer rests down as a low
+      // rounded spur hooking back over it.
+      p(0.048, 0.030, 0.052, frame, 0, -0.001, 0.022, true);
+      p(0.018, 0.016, 0.018, 0x3a3e44, 0, 0.006, 0.030, true).rotation.x = -0.55;
+      p(0.014, 0.026, 0.012, 0x3a3e44, 0, 0.020, 0.041, true).rotation.x = -0.95;
+      // The huge deep grip: molded stipple down the whole panel, a palm swell
+      // bulge low on the back face and a flared magwell heel at the bottom.
+      const gc = Math.cos(-0.26), gs = Math.sin(-0.26);
+      p(0.044, 0.152, 0.080, frame, 0, -0.070, 0.002, true).rotation.x = -0.26;
+      p(0.040, 0.062, 0.012, inset,
+        0, -0.070 - 0.035 * gc + 0.045 * gs, 0.002 - 0.035 * gs + 0.045 * gc, true).rotation.x = -0.26;
+      p(0.050, 0.020, 0.088, frame, 0, -0.143, 0.0215, true).rotation.x = -0.26;
+      // The .50AE box inside the grip through m so a reload drops it whole:
+      // steel body up into the feed area, floorplate lip at the heel.
+      m(0.036, 0.140, 0.062, mid, 0, -0.078, 0.006).rotation.x = -0.26;
+      m(0.044, 0.018, 0.074, black, 0, -0.150, 0.024).rotation.x = -0.26;
+      return 0.273;
+    },
   g18({ p, k, s, m, dark, mid }) {
     const poly = 0x33363b;
     k(0.038, 0.048, 0.22, dark, 0, 0.032, -0.095);   // compact slide
@@ -3246,7 +3303,7 @@ function buildViewModel(w, switching = false) {
   g.userData.armSupport = arm(sup[0], sup[1], sup[2] || 'cup', -1, -0.58, 0.55);
   g.userData.armSupport.userData.rest = g.userData.armSupport.position.clone();
   // Match attachments, flash and tracer origin to the slide on each pistol.
-  const muzzleY = ({ m9:.042, usp:.036, deagle:.03, g18:.032 })[w.key] ?? .005;
+  const muzzleY = ({ m9:.042, usp:.036, deagle:.040, g18:.032 })[w.key] ?? .005;
   if (w.key === 'usp' || w.key === 'g18' || w.key === 'deagle') {
     cyl(.013,.074,0x31343a,0,muzzleY,-len+.036);
     cyl(.008,.003,0x090a0b,0,muzzleY,-len);
