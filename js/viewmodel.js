@@ -55,6 +55,7 @@ const VM_OPTIC = {
   usp: { y: 0.062, z: -0.09 }, // atop the slide top so optic bases seat on it
   deagle: { y: 0.070, z: -0.12 }, // atop the huge slab slide top
   m9: { y: 0.073, z: -0.11 },   // atop its bolt-on bridge (the open-top slide has no rail)
+  g18: { y: 0.062, z: -0.10 },  // atop the flat Glock slide top so optic bases seat on it
   pistol: { y: 0.07, z: -0.1 },
 };
 
@@ -2565,15 +2566,79 @@ const VM_RECIPES = {
       m(0.044, 0.018, 0.074, black, 0, -0.150, 0.024).rotation.x = -0.26;
       return 0.273;
     },
-  g18({ p, k, s, m, dark, mid }) {
-    const poly = 0x33363b;
-    k(0.038, 0.048, 0.22, dark, 0, 0.032, -0.095);   // compact slide
-    p(0.036, 0.026, 0.17, poly, 0, -0.002, -0.085);  // frame
-    p(0.034, 0.1, 0.055, poly, 0, -0.052, 0);        // grip
-    m(0.026, 0.1, 0.038, mid, 0, -0.15, 0.005);      // 33-rd extended mag
-    s(0.011, 0.024, 0.014, dark, 0, 0.068, -0.185);
-    s(0.014, 0.022, 0.014, dark, 0, 0.066, 0);
-    return 0.22;
+  // Glock 18 / G18C: the select-fire machine pistol on a slim polymer frame —
+  // striker-fired, so there is no hammer or beavertail anywhere and the steel
+  // slide rides over the frame with its tail nearly flush. Its tell from any angle
+  // is the fire-selector lever jutting from the left flank just above the trigger,
+  // plus the ambidextrous mag-release paddles behind the big rounded guard and a
+  // small slide-stop tab on the frame line under the slide. Coarse cocking
+  // serrations cluster only over the forward flanks of the slide — Glock style,
+  // never at the rear like a Beretta. Low three-dot white-dot irons at house
+  // height: slim front blade near the muzzle end, twin dovetail ears framing the
+  // notch off the slide tail. The upright grip is the polymer slab with its seam
+  // over the guard, a low palm swell and a flared heel lip; the extended 33-round
+  // stick mag hangs through m with its floorplate proud under the heel, as it sits
+  // on the real gun. Matte jet-black steel slide over matte-black molded polymer.
+  g18({ p, k, s, m, mid, black }) {
+    const steel = 0x24262b, poly = 0x212429, inset = 0x15171a, glint = 0x3c4046;
+    // Slide: slim flat-topped slab through k so the recoil anim carries it whole —
+    // top .062, bottom .024, z +.014..-.224. Six serration slivers per flank lean
+    // across the forward third like the real slide; shallow ejection-port recess
+    // with its extractor claw on the right face, hidden from our angle anyway.
+    k(0.040, 0.038, 0.238, steel, 0, 0.043, -0.105, true);
+    for (let i = 0; i < 6; i++) {
+      const z = -0.216 + i * 0.009;
+      for (const side of [-1, 1])
+        k(0.004, 0.030, 0.005, inset, side * 0.019, 0.043, z, true).rotation.x = -0.28;
+    }
+    k(0.004, 0.020, 0.054, inset, 0.0196, 0.050, -0.118, true);   // ejection port recess
+    k(0.0035, 0.009, 0.022, glint, 0.0197, 0.053, -0.094);        // extractor claw
+    // Low three-dot irons at house height (~.0805 tops): slim front blade on a low
+    // base near the muzzle end, twin ears framing the notch off the slide tail,
+    // white dots on the shooter-facing faces of both. Molded so grazing sun never
+    // flares them white.
+    s(0.013, 0.007, 0.020, black, 0, 0.0645, -0.206, true);
+    s(0.006, 0.015, 0.010, black, 0, 0.0725, -0.206, true);
+    s(0.004, 0.004, 0.002, 0xe8ebd5, 0, 0.0760, -0.2005);
+    s(0.031, 0.008, 0.025, black, 0, 0.066, -0.008, true);
+    for (const side of [-1, 1]) {
+      s(0.009, 0.014, 0.020, black, side * 0.0125, 0.0735, -0.008, true);
+      s(0.002, 0.004, 0.003, 0xe8ebd5, side * 0.0125, 0.0765, 0.003);
+    }
+    // Frame: matte polymer slab under the slide with its dust cover ending a hair
+    // short of the muzzle face and the backstrap rising just past the slide tail —
+    // no hammer housing anywhere. The big rounded trigger guard drops from a front
+    // riser to a deep bottom strap running back into the grip; the short curved
+    // trigger blade hangs in the loop with only its plunger face showing.
+    p(0.037, 0.030, 0.240, poly, 0, 0.009, -0.097, true);         // z +.023..-.217
+    p(0.016, 0.034, 0.016, poly, 0, -0.021, -0.146, true);
+    p(0.027, 0.010, 0.092, poly, 0, -0.042, -0.100, true);
+    p(0.006, 0.036, 0.012, 0x33363b, 0, -0.021, -0.098).rotation.x = -0.15;
+    // Left-flank controls: the G18 fire-selector lever above the trigger (its one
+    // visual difference from a plain Glock), the ambidextrous mag-release paddles
+    // behind the bow and the small slide-stop tab riding under the slide line. No
+    // manual safety — this gun has only its trigger blade.
+    p(0.003, 0.010, 0.024, glint, -0.0205, 0.006, -0.066, true).rotation.z = 0.18;
+    for (const side of [-1, 1])
+      p(0.006, 0.014, 0.022, inset, side * 0.0205, -0.002, -0.048, true);
+    p(0.003, 0.007, 0.028, glint, -0.0205, 0.016, -0.028, true);  // slide-stop tab
+    // Upright polymer grip: seam where the front and back straps meet over the
+    // guard, a palm swell low on the back face and the flared heel lip that beds
+    // the long mag's baseplate. Rake kept shallow — Glocks stand more upright than
+    // a 1911 or a Deagle.
+    const gc = Math.cos(-0.18), gs = Math.sin(-0.18);
+    p(0.035, 0.112, 0.056, poly, 0, -0.054, -0.004, true).rotation.x = -0.18;
+    p(0.030, 0.004, 0.004, inset,
+      0, -0.054 + 0.026 * gc + 0.030 * gs, -0.004 + 0.026 * gs - 0.030 * gc, true).rotation.x = -0.18;
+    p(0.033, 0.050, 0.010, poly,
+      0, -0.054 - 0.026 * gc + 0.030 * gs, -0.004 - 0.026 * gs + 0.030 * gc, true).rotation.x = -0.18;
+    p(0.040, 0.018, 0.060, poly, 0, -0.110, 0.008, true).rotation.x = -0.18; // heel flare lip
+    // Extended 33-round stick mag inside the grip through m so a reload drops it
+    // whole: polymer body up into the feed area and its floorplate + basepad
+    // hanging proud under the heel — the long-mag silhouette the G18 is known for.
+    m(0.028, 0.146, 0.042, mid, 0, -0.076, 0.002).rotation.x = -0.18;
+    m(0.033, 0.020, 0.056, black, 0, -0.156, 0.010).rotation.x = -0.18;
+    return 0.24;
   },
     // Franchi SPAS-12: all-black combat shotgun — stamped steel receiver with
     // a folded charging-handle slot along its left top and a stock hinge block
@@ -3381,7 +3446,7 @@ function buildViewModel(w, switching = false) {
   g.userData.armSupport = arm(sup[0], sup[1], sup[2] || 'cup', -1, -0.58, 0.55);
   g.userData.armSupport.userData.rest = g.userData.armSupport.position.clone();
   // Match attachments, flash and tracer origin to the slide on each pistol.
-  const muzzleY = ({ m9:.042, usp:.036, deagle:.040, g18:.032 })[w.key] ?? .005;
+  const muzzleY = ({ m9:.042, usp:.036, deagle:.040, g18:.043 })[w.key] ?? .005;
   if (w.key === 'usp' || w.key === 'g18' || w.key === 'deagle') {
     cyl(.013,.074,0x31343a,0,muzzleY,-len+.036);
     cyl(.008,.003,0x090a0b,0,muzzleY,-len);
