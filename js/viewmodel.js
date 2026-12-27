@@ -39,7 +39,7 @@ const VM_OPTIC = {
   ump45: { y: 0.045, z: -0.12 },
   vector: { y: 0.047, z: -0.16 },
   p90: { y: 0.064, z: 0.11 },   // rear bridge top behind the mag (the real reflex spot)
-  rpd: { y: 0.045, z: -0.15 },
+  rpd: { y: 0.045, z: -0.12 },
   m240: { y: 0.05, z: -0.16 },
   mg4: { y: 0.046, z: -0.14 },
   m14: { y: 0.052, z: -0.22 },
@@ -71,7 +71,7 @@ const VM_GRIP = {
   ump45: { y: -0.035, z: -0.47 },
   vector: { y: -0.057, z: -0.33 },
   p90: { y: -0.098, z: -0.34 }, // molded underside of the forend (the trigger loop doubles as it)
-  rpd: { y: -0.042, z: -0.47 },
+  rpd: { y: -0.048, z: -0.47 },
   m240: { y: -0.045, z: -0.5 },
   mg4: { y: -0.05, z: -0.5 },
   m14: { y: -0.045, z: -0.48 },
@@ -1781,18 +1781,84 @@ const VM_RECIPES = {
     for (const side of [-1, 1]) p(0.005, 0.018, 0.034, inset, side * 0.019, -0.020, -0.556);
     return 0.58;
   },
-  rpd({ p, s, m, dark, mid, wood }) {
-    p(0.06, 0.09, 0.5, dark, 0, 0, -0.25);           // receiver
-    p(0.028, 0.028, 0.42, mid, 0, 0.008, -0.68);     // long barrel
-    m(0.11, 0.11, 0.1, mid, 0, -0.09, -0.22);        // belt drum
-    p(0.048, 0.08, 0.16, wood, 0, -0.005, 0.06);     // wood stock
-    p(0.03, 0.065, 0.04, wood, 0, -0.07, -0.06);     // wood grip
-    p(0.054, 0.055, 0.14, wood, 0, -0.015, -0.47);   // wood handguard
-    p(0.012, 0.012, 0.22, dark, 0.02, -0.035, -0.76);  // folded bipod legs
-    p(0.012, 0.012, 0.22, dark, -0.02, -0.035, -0.76);
-    s(0.014, 0.05, 0.02, dark, 0, 0.065, -0.84);     // tall front sight
-    s(0.016, 0.034, 0.02, dark, 0, 0.058, -0.1);
-    return 0.9;
+  rpd({ p, s, m, cyl, magcyl, dark, mid, wood, black }) {
+    // RPD - Degtyarev's belt-fed workhorse: a cylindrical receiver sealed by an
+    // arched hinged feed cover, the 100-round drum container slung on a
+    // dovetail under the action just ahead of the trigger pack, and the wood
+    // furniture (fore-end sleeve, steep grip, squared DP-style clubbed butt).
+    // The long barrel carries its gas cylinder, stowed folding bipod and a
+    // semi-hooded post out front; the tangent rear sight is a sliding notch.
+    cyl(0.0175, 0.500, mid, 0, 0.006, -0.600);       // heavy barrel (-0.85..-0.35)
+    cyl(0.0290, 0.090, dark, 0, 0.006, -0.365);      // front trunnion collar
+    cyl(0.0205, 0.045, dark, 0, 0.006, -0.8275);     // thread protector at the plain muzzle
+    cyl(0.0120, 0.004, black, 0, 0.006, -0.848);     // dark bore face flush with the tip
+    cyl(0.0125, 0.250, dark, 0, -0.017, -0.675);     // gas cylinder under the bare stretch
+    p(0.017, 0.032, 0.034, dark, 0, -0.016, -0.585); // regulator block on the tube
+    p(0.009, 0.013, 0.015, mid, -0.021, -0.020, -0.585); // three-position knob, left face
+    p(0.026, 0.020, 0.042, dark, 0, -0.030, -0.610); // bipod hinge block
+    for (const side of [-1, 1]) {                    // legs folded along the underside
+      p(0.009, 0.009, 0.210, mid, side * 0.013, -0.040, -0.720);
+      p(0.013, 0.011, 0.015, dark, side * 0.013, -0.043, -0.818);
+    }
+    // Wood fore-end sleeve clamped between trunnion and gas lugs; its underside
+    // keeps the support-hand and foregrip anchors flush.
+    p(0.050, 0.046, 0.170, wood, 0, -0.025, -0.480);
+    p(0.054, 0.018, 0.026, dark, 0, -0.014, -0.556); // front claw band on the gas lugs
+    p(0.052, 0.020, 0.024, dark, 0, -0.012, -0.404); // rear claw at the trunnion
+    cyl(0.0240, 0.420, dark, 0, 0.006, -0.120);      // cylindrical receiver tube (-0.33..+0.09), rear tucked under the cover
+    p(0.056, 0.038, 0.420, dark, 0, 0.026, -0.110);  // arched hinged feed cover (crown +0.045)
+    p(0.044, 0.010, 0.030, mid, 0, 0.047, -0.290);   // front hinge strap across the crown
+    p(0.011, 0.015, 0.022, mid, 0.022, 0.046, 0.080);// rear latch tab at the cover's right edge
+    p(0.005, 0.006, 0.230, mid, -0.027, -0.004, -0.190); // cleaning rod stowed down the left flank
+    for (const z of [-0.110, -0.260])                // its two keeper clips
+      p(0.008, 0.011, 0.012, dark, -0.026, -0.004, z);
+    p(0.009, 0.011, 0.052, mid, 0.027, -0.013, -0.030); // folding charging handle stowed on the right
+    p(0.011, 0.016, 0.016, dark, 0.028, -0.014, 0.002); // folded lever knob at its rear end
+    // Trigger pack under the action's rear: blade, guard bow and right-side
+    // safety lever; full-auto has no selector.
+    p(0.046, 0.052, 0.120, dark, 0, -0.037, -0.020);
+    p(0.006, 0.034, 0.009, mid, 0, -0.064, -0.050);
+    p(0.028, 0.007, 0.056, dark, 0, -0.088, -0.048); // guard bow strap
+    p(0.026, 0.030, 0.007, dark, 0, -0.074, -0.075); // guard front riser
+    p(0.007, 0.013, 0.038, mid, 0.026, -0.052, -0.042); // safety lever
+    p(0.007, 0.015, 0.013, dark, 0.024, -0.050, -0.060); // safety pivot boss
+    const grip = p(0.034, 0.090, 0.050, wood, 0, -0.075, -0.010);
+    grip.rotation.x = -0.22;                          // steep rake, bottom into the butt
+    // The signature drum: one smooth can on a transverse axis, like the real
+    // cartridge-case container seen from the side, with a raised hub disc
+    // stepping out of each face; all of it rides `m`/`magcyl` so the reload
+    // anim pulls the whole unit out as one piece.
+    p(0.042, 0.034, 0.058, dark, 0, -0.026, -0.200);  // dovetail bracket off the tube bottom
+    const drum = (...a) => (magcyl || cyl)(...a);      // bot builds pass no tagging variant
+    const can = drum(0.046, 0.054, dark, 0, -0.086, -0.200);
+    can.rotation.z = Math.PI / 2;                     // axis across the gun like the real drum
+    const hub = drum(0.030, 0.064, mid, 0, -0.086, -0.200);
+    hub.rotation.z = Math.PI / 2;                     // stepped disc proud of both faces
+    m(0.012, 0.030, 0.028, mid, 0, -0.122, -0.234);   // latch tab hugging the can's front curve
+    p(0.020, 0.050, 0.044, black, 0, -0.030, -0.232); // belt chute from can top up into the feed
+    // Tangent rear sight riveted to the cover: open sliding notch between two
+    // uprights, windage knob under a protect position on the left, all `s`.
+    s(0.050, 0.011, 0.075, black, 0, 0.050, -0.045);
+    for (const side of [-1, 1])
+      s(0.009, 0.034, 0.016, black, side * 0.016, 0.063, -0.045); // tops at +0.080
+    s(0.011, 0.009, 0.016, mid, -0.021, 0.068, -0.045);            // sliding notch block
+    s(0.010, 0.015, 0.015, black, -0.024, 0.052, -0.045);          // windage knob on the left
+    // Semi-hooded front post on a pedestal near the muzzle end: ears and brow
+    // shield it like the real shroud, tip level with the rear notch top.
+    s(0.020, 0.026, 0.044, black, 0, 0.030, -0.700);
+    for (const side of [-1, 1])
+      s(0.005, 0.039, 0.012, black, side * 0.010, 0.0605, -0.700);
+    s(0.017, 0.005, 0.013, black, 0, 0.0825, -0.700); // hood brow bridging the ears
+    s(0.007, 0.037, 0.009, black, 0, 0.0615, -0.700); // post, tip +0.080
+    // Wood stock: squared DP-style clubbed butt carved as one continuous line -
+    // four overlapping sections share a common top edge and flare gradually
+    // into the heel, so no seam reads between them from any angle.
+    p(0.040, 0.062, 0.100, wood, 0, -0.021, 0.125);   // wrist at the receiver joint
+    p(0.043, 0.070, 0.090, wood, 0, -0.025, 0.185);
+    p(0.048, 0.084, 0.090, wood, 0, -0.032, 0.245);
+    p(0.052, 0.098, 0.100, wood, 0, -0.039, 0.305);   // butt block
+    p(0.030, 0.020, 0.050, dark, 0, -0.096, 0.305);   // buffer plug under the heel
+    return 0.85;
   },
   // M240 — the heavy: all-steel black, long barrel, boxy hanging ammo box
   // (not the RPD's round drum), folding carry handle on a top rail.
@@ -2098,6 +2164,9 @@ function buildViewModel(w, switching = false) {
   const ugrip = (...a) => { const m = part(...a); builtinGrips.push(m); return m; };
   const magParts = [];
   const magp = (...a) => { const m = part(...a); magParts.push(m); return m; };
+  // Round reload containers (the RPD drum) tag a cylinder instead of a bevel
+  // box; the reload pull moves whatever lands in magParts, shape or no shape.
+  const magcyl = (...a) => { const m = cyl(...a); magParts.push(m); return m; };
   const cycleParts = [];
   const cyclep = (...a) => { const m = part(...a); cycleParts.push(m); return m; };
   // crossbow: the loaded bolt + the bowstring re-parent into their own groups
@@ -2113,7 +2182,7 @@ function buildViewModel(w, switching = false) {
   const recipe = VM_RECIPES[w.key];
   if (recipe) {
     len = recipe({ shell, p: part, s: sight, ring: sightRing, o: opticClearance, u: ugrip,
-      m: magp, k: cyclep, a: arrowp, str: stringp, cyl, dark, mid, wood, black,
+      m: magp, k: cyclep, a: arrowp, str: stringp, cyl, magcyl, dark, mid, wood, black,
       weapon: w });
   } else if (type === 'ar') {
     part(0.055, 0.085, 0.62, dark, 0, 0, -0.31);
