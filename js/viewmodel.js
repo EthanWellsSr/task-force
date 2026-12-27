@@ -2242,17 +2242,17 @@ const VM_RECIPES = {
         k(0.061, 0.080, 0.011, poly, 0, -0.030, z);   // dense transverse grip grooves
       // Barrel out of the forend/shroud to a dark crown; mag tube beneath it
       // ending in its knurled cap at the tip.
-      cyl(0.0115, 0.47, mid, 0, 0.016, -0.485);         // barrel to z -.72
-      cyl(0.0130, 0.020, dark, 0, 0.016, -0.712);       // muzzle crown ring
-      cyl(0.0115, 0.45, mid, 0, -0.026, -0.475);        // mag tube
-      cyl(0.0165, 0.045, mid, 0, -0.026, -0.695);       // knurled mag cap
+      cyl(0.0115, 0.47, dark, 0, 0.016, -0.485);          // black barrel to z -.72
+      cyl(0.0130, 0.020, black, 0, 0.016, -0.712);        // muzzle crown ring
+      cyl(0.0115, 0.45, dark, 0, -0.026, -0.475);         // mag tube
+      cyl(0.0165, 0.045, dark, 0, -0.026, -0.695);        // knurled mag cap
       p(0.017, 0.004, 0.040, dark, 0, -0.043, -0.695);  // cap sling lip
       // Perforated sheet-metal heat shield: wide flat-topped box over barrel and
       // tube from just ahead of the forend to a collar band short of the muzzle,
       // with rows of vent-slot hints on its top and flanks.
       p(0.054, 0.086, 0.170, dark, 0, -0.012, -0.535);  // shroud body z -.62..-.45
       for (const z of [-0.492, -0.522, -0.552, -0.582]) {
-        p(0.034, 0.004, 0.012, black, 0, 0.032, z);     // top vent slots
+        p(0.034, 0.004, 0.012, black, 0, 0.0295, z);     // top vent slots, flush
         for (const sx of [-1, 1])
           p(0.004, 0.030, 0.012, black, sx * 0.0285, -0.006, z); // side slots
       }
@@ -2262,7 +2262,7 @@ const VM_RECIPES = {
       s(0.022, 0.012, 0.028, black, 0, 0.035, -0.600);  // front base on the collar
       for (const sx of [-1, 1])
         s(0.005, 0.034, 0.012, black, sx * 0.017, 0.058, -0.600).rotation.z = sx * -0.10; // hood ears, outside the peep window
-      s(0.005, 0.048, 0.007, dark, 0, 0.072, -0.602);   // hooded blade, tip well inside the aperture
+      s(0.005, 0.040, 0.007, dark, 0, 0.068, -0.602);   // hooded blade, tip inside the aperture
       s(0.034, 0.016, 0.040, black, 0, 0.048, -0.010);  // peep base on receiver top
       for (const sx of [-1, 1])
         s(0.007, 0.028, 0.012, black, sx * 0.021, 0.072, -0.010); // protective ears
