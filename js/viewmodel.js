@@ -42,7 +42,7 @@ const VM_OPTIC = {
   rpd: { y: 0.045, z: -0.12 },
   m240: { y: 0.064, z: -0.16 },   // atop the feed-tray cover plate
   mg4: { y: 0.065, z: -0.16 },   // atop the feed-cover rail plate
-  m14: { y: 0.052, z: -0.22 },
+  m14: { y: 0.047, z: -0.24 },   // atop the rail teeth over the receiver
   marksman: { y: 0.052, z: -0.22 },
   sniper: { y: 0.052, z: -0.22 },
   spas12: { y: 0.04, z: -0.1 },
@@ -76,7 +76,7 @@ const VM_GRIP = {
   rpd: { y: -0.048, z: -0.47 },
   m240: { y: -0.02, z: -0.5 },   // barrel underside just ahead of the trunnion
   mg4: { y: -0.037, z: -0.7 },   // handguard underside ahead of the bipod collar
-  m14: { y: -0.045, z: -0.48 },
+  m14: { y: -0.043, z: -0.66 }, // under the foreend frame's bottom rail
   spas12: { y: -0.073, z: -0.36 }, // support hand under the ribbed pump forend
   r870: { y: -0.056, z: -0.47 }, // under the pump sleeve
   aa12: { y: -0.048, z: -0.32 }, // receiver belly ahead of the magwell
@@ -109,6 +109,7 @@ const VM_HANDS = {
   rpd: { trig: [-0.088, -0.06] },
   m240: { trig: [-0.088, -0.05] },
   mg4: { trig: [-0.088, -0.05] },
+  m14: { trig: [-0.096, -0.008] },   // fist on the raked grip behind the group
   intervention: { trig: [-0.094, 0.01], sup: [-0.055, -0.60] }, // fist on the raked grip, support under the sleeve
   barrett: { trig: [-0.095, -0.015], sup: [-0.060, -0.55] }, // fist on the raked grip, support under the forend
   usp: { trig: [-0.075, -0.01], sup: [-0.105, 0.008, 'grip'] },
@@ -2113,30 +2114,91 @@ const VM_RECIPES = {
     m(0.018, 0.070, 0.060, dark, -0.028, 0.024, -0.25, true);
     return 0.99;
   },
-  // M14/M1A iron-sight silhouette: adjustable rear aperture with flanking
-  // windage/elevation knobs, then a narrow front blade protected by ears near
-  // the flash suppressor. The center rail clears whenever an optic mounts.
-  m14({ p, s, o, m, ring, dark, mid, wood, black }) {
-    p(0.052, 0.078, 0.52, dark, 0, 0, -0.25);          // receiver
-    p(0.055, 0.062, 0.34, wood, 0, -0.006, -0.62);     // fore stock
-    p(0.024, 0.024, 0.34, mid, 0, 0.008, -0.92);       // barrel
-    p(0.038, 0.038, 0.1, black, 0, 0.008, -1.13);      // flash suppressor
-    p(0.02, 0.018, 0.12, black, 0, 0.008, -1.19);      // suppressor cage
-    m(0.04, 0.135, 0.095, mid, 0, -0.105, -0.2);       // 15-round box mag
-    p(0.052, 0.082, 0.22, wood, 0, -0.008, 0.12);      // shoulder stock
-    p(0.032, 0.07, 0.045, dark, 0, -0.072, -0.02);     // grip
-    p(0.018, 0.022, 0.42, mid, 0.026, 0.024, -0.47);   // operating rod
-    o(0.046, 0.012, 0.38, black, 0, 0.052, -0.36);     // optic rail
-
-    s(0.054, 0.018, 0.035, black, 0, 0.052, -0.065);   // rear sight base
-    s(0.012, 0.028, 0.028, black, -0.027, 0.065, -0.065); // adjustment knobs
-    s(0.012, 0.028, 0.028, black, 0.027, 0.065, -0.065);
-    ring(0.015, 0.006, black, 0, 0.078, -0.066);        // rear aperture
-    s(0.01, 0.036, 0.014, black, 0, 0.071, -1.02);     // front blade
-    s(0.009, 0.043, 0.014, black, -0.019, 0.071, -1.02); // protective ears
-    s(0.009, 0.043, 0.014, black, 0.019, 0.071, -1.02);
-    return 1.2;
-  },
+      // Mk 14 Mod 0 EBR: the M14 action bedded in an aircraft-alloy chassis —
+    // phosphate-steel receiver under a full-length toothed top rail, an open
+    // four-rail foreend frame with rib rings leaving the heavy match barrel
+    // exposed between them out to a birdcage flash hider. The operating rod runs
+    // along the barrel's right flank through k so it strokes with the bolt;
+    // the 20-round steel box mag tags through m; an M4-style raked polymer grip
+    // and a telescoping chassis buttstock with cheek riser, adjustment slots and
+    // rubber pad take the wood out of the silhouette. Modified M14 irons — fold-
+    // down aperture rear between ears, hooded front blade on the gas-block tower
+    // — ride the rail line via s and hide under any optic.
+    m14({ p, s, m, k, shell, ring, cyl, dark, mid, black }) {
+      const alu = 0x23262a;                    // anodized alloy chassis furniture
+      // Receiver: phosphate-steel block y -.051..+.027, z +.02..-.44 with the
+      // ejection port recessed into its right flank.
+      p(0.052, 0.078, 0.46, dark, 0, -0.012, -0.21);
+      p(0.005, 0.030, 0.080, black, 0.027, 0.006, -0.30);   // ejection port recess
+      // Full-length top rail plate over receiver and foreend, tooth row up to the
+      // optic seat at y .047.
+      p(0.046, 0.012, 0.80, dark, 0, 0.033, -0.46);
+      for (let i = 0; i < 17; i++)
+        p(0.044, 0.008, 0.015, dark, 0, 0.043, -0.09 - i * 0.045);
+      // Open foreend frame around the barrel ahead of the receiver: solid chassis
+      // bands at both ends tied by a bottom rail — the four-rail chassis layout,
+      // with an open bay between the bands leaving the barrel visible.
+      p(0.050, 0.010, 0.36, alu, 0, -0.038, -0.66);
+      for (const z of [-0.50, -0.82])
+        p(0.064, 0.076, 0.016, alu, 0, -0.002, z);
+      // Heavy match barrel: root collar at the receiver face out to the flash
+      // hider — body with three slot rows, crown ring and bore tip.
+      cyl(0.020, 0.040, dark, 0, 0.006, -0.46);
+      cyl(0.017, 0.56, mid, 0, 0.006, -0.76);
+      cyl(0.021, 0.085, dark, 0, 0.006, -1.09);              // flash hider body
+      for (const z of [-1.065, -1.095, -1.125])
+        for (const sx of [-1, 1])
+          p(0.010, 0.034, 0.014, black, sx * 0.018, 0.006, z);
+      cyl(0.022, 0.014, dark, 0, 0.006, -1.140);             // crown ring
+      // Gas block under the barrel at the front-sight station; operating rod up
+      // its right flank, through k so the cycle anim strokes it rearward.
+      p(0.024, 0.028, 0.050, dark, 0, -0.016, -0.95);
+      k(0.013, 0.015, 0.66, mid, 0.027, 0.013, -0.60);       // rod along the flank
+      k(0.016, 0.018, 0.040, mid, 0.029, 0.020, -0.26);      // tail at the receiver
+      // 20-round steel box mag with floorplate lip and release paddle on the
+      // left of the well; tagged through m so reload pulls it as one.
+      m(0.046, 0.150, 0.105, mid, 0, -0.118, -0.27);
+      m(0.052, 0.013, 0.112, dark, 0, -0.198, -0.27);
+      p(0.008, 0.030, 0.016, mid, -0.029, -0.052, -0.19);    // mag release paddle
+      // Trigger group under the rear: housing sunk into the belly, bow with
+      // riser and blade, selector lever on the receiver's left flank.
+      p(0.044, 0.054, 0.140, dark, 0, -0.062, -0.06);
+      p(0.036, 0.010, 0.090, dark, 0, -0.098, -0.055, true);
+      p(0.030, 0.024, 0.010, dark, 0, -0.086, -0.092, true);
+      p(0.006, 0.028, 0.009, mid, 0, -0.088, -0.062);
+      p(0.010, 0.016, 0.022, mid, -0.028, -0.030, -0.05);    // fire selector lever
+      // M4-style raked polymer grip behind the trigger group.
+      const grip = p(0.034, 0.100, 0.054, dark, 0, -0.102, -0.012);
+      grip.rotation.x = -0.16;
+      // Telescoping chassis buttstock: exposed alloy tube off the receiver into a
+      // flared shell with cheek riser on top, adjustment slots down the sides
+      // and a rubber pad raked to the heel.
+      p(0.030, 0.034, 0.12, dark, 0, -0.020, 0.05);
+      shell(dark, [
+        [0.08, 0.038, 0.052, -0.016],
+        [0.14, 0.042, 0.062, -0.022],
+        [0.20, 0.046, 0.078, -0.030],
+        [0.26, 0.042, 0.086, -0.038]]);
+      p(0.028, 0.020, 0.100, alu, 0, 0.012, 0.17);           // cheek riser
+      for (const z of [0.10, 0.13])
+        for (const sx of [-1, 1])
+          p(0.004, 0.012, 0.024, black, sx * 0.020, -0.018, z); // adjustment slots
+      p(0.040, 0.098, 0.022, black, 0, -0.040, 0.276).rotation.x = -0.10;
+      // Modified M14 irons on the rail line: folding aperture rear between
+      // protective ears with its elevation slide, hooded front blade on the
+      // gas-block tower near the muzzle — both hidden under any optic. The
+      // aperture straddles the eye line so the hole frames the sight picture.
+      s(0.048, 0.014, 0.046, black, 0, 0.052, -0.12);
+      for (const sx of [-1, 1])
+        s(0.008, 0.034, 0.016, black, sx * 0.020, 0.078, -0.12);
+      ring(0.014, 0.0065, black, 0, 0.082, -0.123);
+      s(0.010, 0.010, 0.014, mid, 0, 0.064, -0.134);         // elevation slide nub
+      s(0.026, 0.026, 0.040, black, 0, 0.030, -0.95);        // front pedestal
+      for (const sx of [-1, 1])
+        s(0.006, 0.034, 0.014, black, sx * 0.013, 0.061, -0.95);
+      s(0.006, 0.035, 0.008, dark, 0, 0.0605, -0.952);       // blade, tip +.078
+      return 1.16;
+    },
   // CheyTac M200 Intervention: bolt-action long-range rifle on an angular
   // aluminum chassis with a full-length top rail of teeth; heavy fluted barrel
   // running through the slim bipod sleeve out to the wide multi-slot brake;
