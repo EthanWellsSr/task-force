@@ -112,7 +112,7 @@ const VM_HANDS = {
   deagle: { trig: [-0.08, 0], sup: [-0.115, 0.015, 'grip'] },
   g18: { trig: [-0.068, 0], sup: [-0.1, 0.012, 'grip'] },
   spas12: { trig: [-0.085, -0.03] },
-  r870: { trig: [-0.060, 0.0] }, // fist on the stock wrist behind the bow
+  r870: { trig: [-0.074, 0.035] }, // fist gripping the raked stock wrist
   aa12: { trig: [-0.09, 0.04] },
   ar: { trig: [-0.088, -0.06] }, smg: { trig: [-0.09, -0.02] },
   lmg: { trig: [-0.088, -0.05] }, marksman: { trig: [-0.08, -0.08], sup: [-0.055, -0.45] },
@@ -2256,8 +2256,8 @@ const VM_RECIPES = {
       s(0.008, 0.008, 0.014, mid, 0, 0.066, -0.014);           // windage slide nub
       s(0.024, 0.012, 0.030, black, 0, 0.046, -0.640);         // front base on barrel
       for (const sx of [-1, 1])
-        s(0.005, 0.034, 0.012, black, sx * 0.011, 0.068, -0.640).rotation.z = sx * -0.10; // hood ears
-      s(0.005, 0.030, 0.007, dark, 0, 0.063, -0.642);          // hooded blade
+        s(0.005, 0.034, 0.012, black, sx * 0.011, 0.070, -0.640).rotation.z = sx * -0.10; // hood ears
+      s(0.005, 0.030, 0.007, dark, 0, 0.070, -0.642);          // hooded blade
       return 0.75;
     },
   aa12({ p, s, m, dark, mid }) {
