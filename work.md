@@ -43,16 +43,15 @@ gun, continue from there.
 ## Weapons
 
 ### Sniper and marksman rifles
-1. CheyTac M200 Intervention (`intervention`)
-2. Barrett M82 (`barrett`)
-3. M14 EBR (`m14`)
+1. Barrett M82 (`barrett`)
+2. M14 EBR (`m14`)
 
 ### Handguns
-4. HK USP45 (`usp`)
-5. Desert Eagle (`deagle`)
-6. Beretta M9 (`m9`)
-7. Glock 18 (`g18`)
+3. HK USP45 (`usp`)
+4. Desert Eagle (`deagle`)
+5. Beretta M9 (`m9`)
+6. Glock 18 (`g18`)
 
 ### Special
-8. Crossbow (`crossbow`)
-9. Tomahawk (`tomahawk`): no sights, optics or recipe. It is built by `buildAxeViewModel`.
+7. Crossbow (`crossbow`)
+8. Tomahawk (`tomahawk`): no sights, optics or recipe. It is built by `buildAxeViewModel`.
