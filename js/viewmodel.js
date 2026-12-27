@@ -38,7 +38,7 @@ const VM_OPTIC = {
   mp5k: { y: 0.034, z: -0.1 },
   ump45: { y: 0.045, z: -0.12 },
   vector: { y: 0.047, z: -0.16 },
-  p90: { y: 0.052, z: -0.18 },
+  p90: { y: 0.064, z: 0.11 },   // rear bridge top behind the mag (the real reflex spot)
   rpd: { y: 0.045, z: -0.15 },
   m240: { y: 0.05, z: -0.16 },
   mg4: { y: 0.046, z: -0.14 },
@@ -70,7 +70,7 @@ const VM_GRIP = {
   mp5k: { y: -0.055, z: -0.23 },
   ump45: { y: -0.035, z: -0.47 },
   vector: { y: -0.057, z: -0.33 },
-  p90: { y: -0.07, z: -0.3 },
+  p90: { y: -0.098, z: -0.34 }, // molded underside of the forend (the trigger loop doubles as it)
   rpd: { y: -0.042, z: -0.47 },
   m240: { y: -0.045, z: -0.5 },
   mg4: { y: -0.05, z: -0.5 },
@@ -102,7 +102,7 @@ const VM_HANDS = {
   mp5k: { trig: [-0.125, 0.012], sup: [-0.115, -0.23, 'grip'] },
   ump45: { trig: [-0.088, -0.05] },
   vector: { trig: [-0.105, -0.005] },
-  p90: { trig: [-0.105, -0.2] },
+  p90: { trig: [-0.098, -0.16] }, // fist hangs under the loop/web, finger on the trigger
   rpd: { trig: [-0.088, -0.06] },
   m240: { trig: [-0.088, -0.05] },
   mg4: { trig: [-0.088, -0.05] },
@@ -1642,16 +1642,96 @@ const VM_RECIPES = {
     p(0.040, 0.104, 0.015, black, 0, -0.007, 0.298).rotation.x = -0.05;
     return 0.66;
   },
-  p90({ p, s, m, dark }) {
-    const shell = 0x3c4038, magc = 0x6a7562;
-    p(0.055, 0.09, 0.52, shell, 0, -0.025, -0.11);   // one-piece bullpup shell
-    m(0.045, 0.028, 0.36, magc, 0, 0.038, -0.14);    // top-mounted mag
-    p(0.05, 0.06, 0.06, shell, 0, 0.03, 0.12);       // humped butt
-    p(0.024, 0.024, 0.09, dark, 0, 0.02, -0.41);     // barrel stub
-    p(0.04, 0.06, 0.05, shell, 0, -0.095, -0.2);     // trigger-loop grip
-    s(0.026, 0.03, 0.05, dark, 0, 0.062, -0.2);      // reflex sight block
-    s(0.012, 0.024, 0.016, dark, 0, 0.06, -0.32);
-    return 0.46;
+  // FN P90: one-piece rounded polymer wedge — no stock, no separate grip. The
+  // deep front shell and rear butt shell are bridged by a top spine, bottom
+  // strap and web pillar with a recessed dark band between them standing in
+  // for the big openings (the trigger loop doubles as the support-hand
+  // foregrip, the palm swell behind it is the firing-hand mass). The
+  // translucent amber 50-rd mag lies on the top line with its round dividers
+  // showing, the ribbed charging handle sits forward of it under the
+  // folded-iron housing, and a short chunky stub pokes out to the
+  // diagonal-cut slotted compensator at the nose. The raised rear bridge
+  // behind the mag is where the standard reflex cluster / game optics mount;
+  // folded peep and hooded blade irons hide under any optic.
+  p90({ p, s, m, k, shell, ring, cyl, dark, mid, black }) {
+    const polymer = 0x33363a, inset = 0x1c1e21, panel = 0x2a2d31, shadow = 0x141619;
+    const amber = 0xb08948, amberD = 0x8a6a35;
+    // Front shell: deep wedge — the body is nearly as tall as it is long at
+    // this end, which is what makes the P90 read as a stubby one-piece.
+    shell(polymer, [
+      [-0.500, 0.020, 0.048, -0.018],
+      [-0.460, 0.030, 0.072, -0.020],
+      [-0.400, 0.036, 0.080, -0.022],
+      [-0.330, 0.037, 0.082, -0.024],
+      [-0.250, 0.036, 0.080, -0.026]]);   // ends at the trigger-loop opening
+    // Rear butt shell: deep rounded one-piece rear ending in a small heel.
+    shell(polymer, [
+      [+0.040, 0.036, 0.080, -0.020],
+      [+0.150, 0.038, 0.084, -0.016],
+      [+0.220, 0.036, 0.080, -0.018],
+      [+0.262, 0.027, 0.058, -0.024]]);
+    p(0.046, 0.098, 0.010, inset, 0, -0.014, 0.268).rotation.x = -0.06; // buttplate
+    // The waist: a recessed dark band between the two shells stands in for the
+    // big loop + thumbhole openings — the trigger hangs in the front one, the
+    // web pillar splits them, the palm swell bulges under the rear one.
+    p(0.052, 0.084, 0.286, shadow, 0, -0.013, -0.097);    // shadowed opening band
+    p(0.062, 0.094, 0.052, polymer, 0, -0.014, -0.118);   // web between the holes
+    p(0.062, 0.056, 0.110, polymer, 0, -0.076, 0.000);    // palm swell below thumbhole
+    p(0.058, 0.034, 0.300, polymer, 0, 0.046, -0.100);    // top spine over the waist
+    p(0.060, 0.040, 0.300, polymer, 0, -0.082, -0.100);   // bottom strap under it
+    // Mag channel: side rails on the spine flanking the amber tube. The tube
+    // top stays near the top ridge line like the real gun's flush magazine,
+    // not towering above it.
+    for (const side of [-1, 1]) p(0.007, 0.028, 0.340, panel, side * 0.021, 0.058, -0.108);
+    p(0.042, 0.030, 0.026, panel, 0, 0.054, -0.298);     // feed wall under the handle
+    p(0.042, 0.028, 0.030, panel, 0, 0.054, 0.032);      // rear follower block
+    // Translucent amber tube with round divider bands and a front cap; reload
+    // lifts it up and back off the rail (`m` + VM_MAG_PULL.p90). The tube top
+    // sits just above the ridge so the sight line passes clear over it.
+    m(0.041, 0.036, 0.320, amber, 0, 0.056, -0.128);
+    for (let i = 0; i < 6; i++) m(0.042, 0.005, 0.008, amberD, 0, 0.057, -0.262 + i * 0.055);
+    m(0.043, 0.032, 0.030, amberD, 0, 0.054, -0.304);    // mag front cap
+    // Ribbed charging handle forward of the mag (`k`), window slot just behind.
+    p(0.028, 0.020, 0.124, panel, 0, 0.052, -0.345);     // handle housing bridging the nose housing
+    k(0.023, 0.012, 0.094, inset, 0, 0.062, -0.345);
+    for (let i = 0; i < 6; i++) p(0.024, 0.004, 0.006, mid, 0, 0.069, -0.380 + i * 0.013);
+    p(0.024, 0.005, 0.024, black, 0, 0.070, -0.286);     // ejection window slot on the feed wall
+    // Low front sight tower carrying the folded hooded blade; both irons via
+    // `s`, at the same eye line as the rear peep so the dot sits in the ring.
+    p(0.034, 0.036, 0.130, panel, 0, 0.040, -0.408);
+    s(0.017, 0.010, 0.024, black, 0, 0.060, -0.412);
+    for (const side of [-1, 1])
+      s(0.005, 0.016, 0.009, black, side * 0.009, 0.068, -0.412).rotation.z = side * -0.1;
+    s(0.004, 0.010, 0.006, dark, 0, 0.069, -0.410);
+    s(0.003, 0.004, 0.002, 0xe8ebd5, 0, 0.073, -0.409);
+    // Rear bridge: the real gun's folded reflex cluster spot — optic mount
+    // here, widened so it reads as a mount block and not a fin. Peep aperture
+    // at the house eye line (~0.08) like every other gun in the armory.
+    p(0.050, 0.024, 0.130, polymer, 0, 0.054, 0.108);
+    s(0.022, 0.012, 0.026, black, 0, 0.070, 0.128);      // peep hinge block
+    ring(0.011, 0.007, black, 0, 0.080, 0.126);
+    for (const side of [-1, 1])                          // protect cheeks on the peep
+      s(0.006, 0.018, 0.009, black, side * 0.014, 0.076, 0.128);
+    // Controls in the loop: trigger blade hanging from the spine with the
+    // rotary selector disc and indicator nub at its foot.
+    p(0.006, 0.075, 0.010, mid, 0, -0.008, -0.200);      // trigger blade in the recess
+    const sel = cyl(0.011, 0.013, mid, 0, -0.056, -0.234);
+    sel.rotation.z = Math.PI / 2;
+    p(0.006, 0.009, 0.006, dark, 0, -0.064, -0.234);     // selector indicator nub
+    for (const side of [-1, 1])                          // ambi mag-release buttons
+      p(0.008, 0.020, 0.030, mid, side * 0.033, 0.020, -0.090);
+    for (const side of [-1, 1]) {                        // QD sling bosses on the flanks
+      const qd = cyl(0.009, 0.008, mid, side * 0.034, -0.020, 0.190);
+      qd.rotation.y = Math.PI / 2;
+      const qd2 = cyl(0.009, 0.008, mid, side * 0.030, -0.052, -0.330);
+      qd2.rotation.y = Math.PI / 2;
+    }
+    // Short chunky stub out of the nose to the diagonal-cut slotted comp.
+    cyl(0.016, 0.048, mid, 0, -0.020, -0.516);
+    cyl(0.021, 0.040, black, 0, -0.020, -0.556);
+    p(0.016, 0.010, 0.034, inset, 0, -0.007, -0.556).rotation.x = 0.5;  // diagonal top cut
+    for (const side of [-1, 1]) p(0.005, 0.018, 0.034, inset, side * 0.019, -0.020, -0.556);
+    return 0.58;
   },
   rpd({ p, s, m, dark, mid, wood }) {
     p(0.06, 0.09, 0.5, dark, 0, 0, -0.25);           // receiver
