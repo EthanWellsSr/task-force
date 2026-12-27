@@ -75,7 +75,7 @@ const VM_GRIP = {
   m240: { y: -0.02, z: -0.5 },   // barrel underside just ahead of the trunnion
   mg4: { y: -0.037, z: -0.7 },   // handguard underside ahead of the bipod collar
   m14: { y: -0.045, z: -0.48 },
-  spas12: { y: -0.054, z: -0.4 },
+  spas12: { y: -0.073, z: -0.36 }, // support hand under the ribbed pump forend
   r870: { y: -0.056, z: -0.47 }, // under the pump sleeve
   aa12: { y: -0.048, z: -0.32 }, // receiver belly ahead of the magwell
   ar: { y: -0.042, z: -0.45 }, smg: { y: -0.045, z: -0.32 },
@@ -2190,19 +2190,85 @@ const VM_RECIPES = {
     s(0.014, 0.022, 0.014, dark, 0, 0.066, 0);
     return 0.22;
   },
-  spas12({ p, s, k, dark, mid }) {
-    const poly = 0x2c2f34;
-    p(0.05, 0.08, 0.34, dark, 0, 0, -0.11);          // receiver
-    p(0.038, 0.042, 0.42, mid, 0, 0.03, -0.44);      // barrel + heat shield
-    p(0.028, 0.028, 0.4, dark, 0, -0.028, -0.43);    // mag tube below
-    k(0.05, 0.052, 0.15, poly, 0, -0.028, -0.4);     // pump sleeve
-    p(0.026, 0.02, 0.16, mid, 0, 0.035, 0.1);        // folding-stock top bar
-    p(0.04, 0.062, 0.03, dark, 0, 0.01, 0.19);       // butt pad
-    p(0.03, 0.065, 0.04, dark, 0, -0.068, -0.03);    // grip
-    s(0.014, 0.036, 0.02, dark, 0, 0.062, -0.62);
-    s(0.016, 0.03, 0.02, dark, 0, 0.058, -0.04);
-    return 0.68;
-  },
+    // Franchi SPAS-12: all-black combat shotgun — stamped steel receiver with
+    // a folded charging-handle slot along its left top and a stock hinge block
+    // at the rear, a huge ribbed polymer pump forend wrapping the mag tube just
+    // ahead of it (through k so the cycle anim pulls them as one), and the
+    // iconic perforated sheet-metal heat shield shroud over the barrel running
+    // to a collar band short of the muzzle. Skeletonized folding steel stock
+    // extended behind the hinge with rubber pad and its trademark J-hook;
+    // exposed knurled magazine-tube cap and crown at the tip; hooded front
+    // blade near the shroud collar and ear-shielded aperture peep on the
+    // receiver top, both hidden under any optic.
+    spas12({ p, s, k, ring, shell, cyl, dark, mid, black }) {
+      const poly = 0x2c2f34;
+      // Receiver: flat-topped steel box, y -.032..+.032, z +.06..-.26.
+      p(0.054, 0.064, 0.32, dark, 0, 0, -0.10);
+      // Folded non-reciprocating charging handle riding a slot down the left top.
+      p(0.018, 0.005, 0.14, black, -0.013, 0.0325, -0.15);
+      p(0.013, 0.010, 0.040, mid, -0.013, 0.036, -0.095);
+      // Stock hinge block at the rear; deployed skeleton arm behind it.
+      p(0.042, 0.048, 0.046, dark, 0, -0.004, 0.078);
+      shell(dark, [
+        [0.096, 0.030, 0.026, -0.014],
+        [0.150, 0.028, 0.024, -0.014],
+        [0.205, 0.032, 0.042, -0.012],
+        [0.240, 0.034, 0.058, -0.010]]);
+      for (const sx of [-1, 1])                       // lightening-slot hints on the arm
+        for (const z of [0.125, 0.175])
+          p(0.006, 0.016, 0.028, black, sx * 0.014, -0.014, z);
+      p(0.030, 0.066, 0.022, black, 0, -0.014, 0.253).rotation.x = 0.05; // rubber pad
+      p(0.016, 0.046, 0.018, dark, 0, -0.060, 0.236); // J-hook stub under the toe
+      p(0.016, 0.014, 0.052, dark, 0, -0.082, 0.214); // hook bar curving forward
+      // Trigger group under the rear: housing, bow with blade, cross-bolt safety.
+      p(0.044, 0.050, 0.115, dark, 0, -0.056, -0.035);
+      p(0.036, 0.009, 0.084, poly, 0, -0.092, -0.028, true);
+      p(0.030, 0.028, 0.010, poly, 0, -0.076, -0.058, true);
+      p(0.006, 0.028, 0.009, mid, 0, -0.074, -0.018);
+      p(0.010, 0.013, 0.030, mid, -0.027, -0.064, -0.048);
+      // Raked molded grip with finger grooves on its front strap.
+      const grip = p(0.032, 0.096, 0.050, poly, 0, -0.104, 0.028);
+      grip.rotation.x = -0.24;
+      const gc = Math.cos(-0.24), gs = Math.sin(-0.24);
+      for (const yl of [0.012, -0.008, -0.028]) {
+        const ridge = p(0.026, 0.007, 0.010, poly,
+          0, -0.104 + yl * gc - 0.031 * gs, 0.028 + yl * gs + 0.031 * gc);
+        ridge.rotation.x = -0.24;
+      }
+      // Huge ribbed polymer pump forend wrapping the mag tube right ahead of the
+      // receiver — all tagged through k so the cycle anim pulls it back as one.
+      k(0.058, 0.074, 0.19, poly, 0, -0.030, -0.35);
+      for (const z of [-0.286, -0.310, -0.334, -0.358, -0.382, -0.406, -0.430])
+        k(0.061, 0.080, 0.011, poly, 0, -0.030, z);   // dense transverse grip grooves
+      // Barrel out of the forend/shroud to a dark crown; mag tube beneath it
+      // ending in its knurled cap at the tip.
+      cyl(0.0115, 0.47, mid, 0, 0.016, -0.485);         // barrel to z -.72
+      cyl(0.0130, 0.020, dark, 0, 0.016, -0.712);       // muzzle crown ring
+      cyl(0.0115, 0.45, mid, 0, -0.026, -0.475);        // mag tube
+      cyl(0.0165, 0.045, mid, 0, -0.026, -0.695);       // knurled mag cap
+      p(0.017, 0.004, 0.040, dark, 0, -0.043, -0.695);  // cap sling lip
+      // Perforated sheet-metal heat shield: wide flat-topped box over barrel and
+      // tube from just ahead of the forend to a collar band short of the muzzle,
+      // with rows of vent-slot hints on its top and flanks.
+      p(0.054, 0.086, 0.170, dark, 0, -0.012, -0.535);  // shroud body z -.62..-.45
+      for (const z of [-0.492, -0.522, -0.552, -0.582]) {
+        p(0.034, 0.004, 0.012, black, 0, 0.032, z);     // top vent slots
+        for (const sx of [-1, 1])
+          p(0.004, 0.030, 0.012, black, sx * 0.0285, -0.006, z); // side slots
+      }
+      p(0.052, 0.070, 0.018, mid, 0, -0.004, -0.630);   // collar band at its front
+      // Irons at the eye line, all hidden under any optic: hooded front blade on
+      // the collar and an ear-shielded aperture peep on the receiver top.
+      s(0.022, 0.012, 0.028, black, 0, 0.035, -0.600);  // front base on the collar
+      for (const sx of [-1, 1])
+        s(0.005, 0.034, 0.012, black, sx * 0.017, 0.058, -0.600).rotation.z = sx * -0.10; // hood ears, outside the peep window
+      s(0.005, 0.048, 0.007, dark, 0, 0.072, -0.602);   // hooded blade, tip well inside the aperture
+      s(0.034, 0.016, 0.040, black, 0, 0.048, -0.010);  // peep base on receiver top
+      for (const sx of [-1, 1])
+        s(0.007, 0.028, 0.012, black, sx * 0.021, 0.072, -0.010); // protective ears
+      ring(0.0145, 0.010, black, 0, 0.082, -0.013);     // aperture ring
+      return 0.72;
+    },
     r870({ p, s, k, ring, shell, cyl, dark, mid, black }) {
       const poly = 0x2f3236;
       // Parkerized steel receiver with the MCS top rail: plate over a full-length
