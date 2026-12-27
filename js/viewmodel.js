@@ -25,7 +25,7 @@ const VM_RETICLE = {
 // 0.039 above y; buildViewModel shifts userData.adsPos so it lands on
 // screen center at full ADS.
 const VM_OPTIC = {
-  mac10: { y:.064, z:-.118 }, m60: { y:.063, z:-.176 },
+  mac10: { y: .056, z: -.14 }, m60: { y:.063, z:-.176 },
   f2000: { y: 0.056, z: -0.18 },
   crossbow: { y: 0.065, z: -0.16 },
   m4a1: { y: 0.059, z: -0.18 },
@@ -58,7 +58,7 @@ const VM_OPTIC = {
 // (model-type keys cover the generic fallback bodies). Stats (recoil/bloom
 // ×.8) already flow through resolveWeaponDef; this table is visual only.
 const VM_GRIP = {
-  mac10: { y:-.04, z:-.211 }, m60: { y:-.06, z:-.51 },
+  mac10: { y: -.014, z: -.225 }, m60: { y:-.06, z:-.51 },
   f2000: { y: -0.036, z: -0.44 },
   m4a1: { y: -0.039, z: -0.5 },
   scar: { y: -0.028, z: -0.44 },
@@ -89,7 +89,7 @@ const VM_GRIP = {
 // snipers: fore stock) or where the derivation sits wrong (MP5K wraps
 // its built-in vertical grip).
 const VM_HANDS = {
-  mac10: { trig:[-.087,-.044] }, m60: { trig:[-.086,-.066] },
+  mac10: { trig: [-.098, .004] }, m60: { trig:[-.086,-.066] },
   m9: { trig:[-.067,-.008], sup:[-.095,.007,'grip'] },
   f2000: { trig: [-0.095, -0.062] },
   m4a1: { trig: [-0.09, -0.05] },
@@ -630,29 +630,77 @@ function camoShade(orig, shades) {
 // cycle anim (#10c) can slide them.
 // Weapons without a recipe fall back to the generic per-class body below.
 const VM_RECIPES = {
-  mac10({ p, m, s, ring, cyl, black, mid, dark }) {
-    // Compact stamped body with a wire stock and exposed charging knob.
-    p(.073,.085,.293,dark,0,.004,-.106);
-    p(.069,.035,.2,mid,0,-.044,-.078);
-    p(.05,.112,.074,black,0,-.083,-.044);
-    m(.036,.089,.057,mid,0,-.167,-.044);
-    m(.04,.009,.063,black,0,-.211,-.044);
-    cyl(.018,.078,mid,0,.006,-.285);
-    for (let i=0; i<5; i++) cyl(.019,.004,black,0,.006,-.293-i*.007);
-    for (const side of [-1,1]) {
-      cyl(.005,.24,mid,.03*side,-.029,.057);
-      p(.006,.049,.013,black,.03*side,-.052,.174);
-      p(.006,.044,.026,mid,.026*side,.054,.018);
-      s(.005,.042,.026,black,.024*side,.063,-.233);
-    }
-    p(.068,.012,.014,dark,0,-.076,.174);
-    p(.016,.004,.143,black,0,.047,-.127);
-    p(.033,.016,.024,mid,0,.055,-.078);
-    s(.047,.011,.021,black,0,.054,.018);
-    ring(.021,.013,black,0,.082,.018);
-    s(.004,.035,.007,mid,0,.0645,-.233);
-    return .324;
-  },
+    // MAC-10 / Ingram M10: nearly the whole gun is one stamped square-section
+    // steel box with controls stuck onto its faces. The tall slotted charging
+    // knob rides the top face (its 90-degree turn locks the bolt and doubles as
+    // the safety); sights are fixed — a protected post at the muzzle end of the
+    // receiver, an ear-shielded aperture peep at the very rear; the short barrel
+    // exits bare from the front trunnion under a thread protector; the long
+    // straight steel .45 box hangs in its own well just forward of the trigger
+    // pack; the stubby raked grip drops from that pack; and the folding wire
+    // stock lies stowed down the right flank. Parkerized dark throughout, with
+    // slightly brighter steel on the barrel, knob lugs and stock wires.
+    mac10({ p, s, m, shell, ring, cyl, dark, mid, black }) {
+      const steel = 0x2c2e31, inset = 0x17191c;
+      // Receiver: one stamped box, corners softly chamfered like a tube.
+      shell(steel, [
+        [-0.240, 0.046, 0.058, 0.018],   // front trunnion face
+        [-0.224, 0.052, 0.064, 0.020],
+        [+0.024, 0.052, 0.064, 0.020],   // main box over the magwell + grip
+        [+0.040, 0.042, 0.054, 0.017],   // rear rounding into the end cap
+      ]);
+      // Bare short barrel out of the trunnion: thread protector ring and dark
+      // bore face at the tip (no brake — M10s carry none by default).
+      cyl(0.0135, 0.082, mid, 0, 0.014, -0.279);
+      cyl(0.0155, 0.016, steel, 0, 0.014, -0.313);
+      cyl(0.0085, 0.004, black, 0, 0.014, -0.321);
+      // Tall slotted charging knob: two lugs stand in for the drum and its
+      // lengthwise slot, on a recessed base plate sunk into the top face.
+      p(0.026, 0.010, 0.052, inset, 0, 0.052, -0.085);
+      for (const x of [-0.0065, 0.0065]) p(0.010, 0.030, 0.013, steel, x, 0.070, -0.085);
+      // Fixed front sight: base pad at the muzzle end of the top face, ears
+      // leaning in over a fat blade whose tip sits at the eye line.
+      s(0.030, 0.012, 0.052, dark, 0, 0.056, -0.204);
+      for (const side of [-1, 1])
+        s(0.006, 0.028, 0.013, dark, side * 0.012, 0.069, -0.204).rotation.z = side * -0.10;
+      s(0.008, 0.030, 0.009, black, 0, 0.068, -0.204);
+      // Fixed rear peep at the very end of the receiver: pedestal, stem, clear
+      // aperture and protect ears on either side.
+      s(0.030, 0.014, 0.056, dark, 0, 0.056, 0.004);
+      s(0.012, 0.020, 0.012, black, 0, 0.070, 0.006);
+      ring(0.011, 0.007, black, 0, 0.080, 0.002);
+      for (const side of [-1, 1])
+        s(0.006, 0.030, 0.012, dark, side * 0.017, 0.072, 0.006);
+      // Magwell under the box with the long straight steel .45 body hanging from
+      // it — side witness ribs, black floorplate lip and the release lever on the
+      // well's left face (mag through `m` so reloads pull it as a unit).
+      p(0.042, 0.020, 0.076, dark, 0, -0.018, -0.128);
+      m(0.036, 0.094, 0.060, mid, 0, -0.076, -0.128);
+      for (const side of [-1, 1])
+        m(0.004, 0.082, 0.010, inset, side * 0.0165, -0.074, -0.128);
+      m(0.040, 0.013, 0.064, black, 0, -0.129, -0.126);
+      p(0.009, 0.016, 0.026, mid, -0.029, -0.024, -0.146);
+      // Steel trigger pack under the rear of the box: guard bow with front riser
+      // and bottom strap, raked stubby grip, palm shelf. No selector levers —
+      // turning the top knob is the safety/lock on this gun.
+      p(0.044, 0.052, 0.100, dark, 0, -0.038, -0.010);
+      p(0.016, 0.020, 0.014, dark, 0, -0.070, -0.050);
+      p(0.030, 0.008, 0.090, dark, 0, -0.080, -0.012);
+      p(0.005, 0.024, 0.009, mid, 0, -0.064, -0.038);
+      const grip = p(0.034, 0.082, 0.048, dark, 0, -0.100, 0.016);
+      grip.rotation.x = -0.20;
+      p(0.036, 0.015, 0.046, dark, 0, -0.140, 0.030);
+      // Folding wire stock stowed flat down the right flank: slim spring-steel
+      // straps on a hinge block at the rear corner, hugging the side wall so they
+      // read as thin wires instead of a cage, capped by the butt bar.
+      p(0.012, 0.050, 0.026, dark, 0.029, -0.002, 0.030);
+      for (const y of [0.012, -0.028]) {
+        p(0.005, 0.005, 0.178, mid, 0.031, y, -0.060);
+        p(0.006, 0.006, 0.024, dark, 0.0295, y, -0.040);
+      }
+      p(0.009, 0.052, 0.013, black, 0.031, -0.008, -0.144);
+      return 0.32;
+    },
   m60({ p, m, s, ring, cyl, dark, mid, black }) {
     const canvas = 0x5e6345;
     p(.093,.088,.399,dark,0,-.008,-.186);
