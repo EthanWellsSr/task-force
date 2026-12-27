@@ -47,7 +47,7 @@ const VM_OPTIC = {
   sniper: { y: 0.052, z: -0.22 },
   spas12: { y: 0.04, z: -0.1 },
   r870: { y: 0.049, z: -0.12 }, // atop the rail teeth
-  aa12: { y: 0.05, z: -0.14 },
+  aa12: { y: 0.045, z: -0.14 }, // atop the receiver's flat top
   ar: { y: 0.0425, z: -0.14 }, smg: { y: 0.045, z: -0.12 },
   lmg: { y: 0.05, z: -0.15 }, shotgun: { y: 0.04, z: -0.12 },
   pistol: { y: 0.07, z: -0.1 },
@@ -77,7 +77,7 @@ const VM_GRIP = {
   m14: { y: -0.045, z: -0.48 },
   spas12: { y: -0.054, z: -0.4 },
   r870: { y: -0.056, z: -0.47 }, // under the pump sleeve
-  aa12: { y: -0.04, z: -0.36 },
+  aa12: { y: -0.048, z: -0.32 }, // receiver belly ahead of the magwell
   ar: { y: -0.042, z: -0.45 }, smg: { y: -0.045, z: -0.32 },
   lmg: { y: -0.05, z: -0.5 }, marksman: { y: -0.045, z: -0.48 }, shotgun: { y: -0.07, z: -0.42 },
 };
@@ -113,7 +113,7 @@ const VM_HANDS = {
   g18: { trig: [-0.068, 0], sup: [-0.1, 0.012, 'grip'] },
   spas12: { trig: [-0.085, -0.03] },
   r870: { trig: [-0.074, 0.035] }, // fist gripping the raked stock wrist
-  aa12: { trig: [-0.09, 0.04] },
+  aa12: { trig: [-0.088, 0.02] }, // fist on the raked grip
   ar: { trig: [-0.088, -0.06] }, smg: { trig: [-0.09, -0.02] },
   lmg: { trig: [-0.088, -0.05] }, marksman: { trig: [-0.08, -0.08], sup: [-0.055, -0.45] },
   sniper: { trig: [-0.08, -0.08], sup: [-0.055, -0.45] },
@@ -2260,16 +2260,66 @@ const VM_RECIPES = {
       s(0.005, 0.030, 0.007, dark, 0, 0.070, -0.642);          // hooded blade
       return 0.75;
     },
-  aa12({ p, s, m, dark, mid }) {
-    const poly = 0x33363a;
-    p(0.056, 0.09, 0.6, poly, 0, 0.005, -0.16);      // slab receiver, integral stock line
-    p(0.05, 0.075, 0.16, poly, 0, -0.002, 0.2);      // thick butt
-    p(0.032, 0.032, 0.2, mid, 0, 0.022, -0.55);      // fat barrel
-    m(0.07, 0.1, 0.1, mid, 0, -0.092, -0.16);        // 8-rd drum mag
-    p(0.03, 0.065, 0.04, dark, 0, -0.072, 0.04);     // grip behind the drum
-    s(0.014, 0.034, 0.02, dark, 0, 0.065, -0.52);    // front sight tower
-    s(0.016, 0.03, 0.02, dark, 0, 0.06, -0.04);      // rear tower
-    return 0.66;
+  // Atchisson Assault Shotgun / AA-12: the original full-auto 12 gauge —
+  // one long boxy blued receiver with a recessed side plate and a
+  // non-reciprocating top charging knob, its integral fixed buttstock
+  // flowing straight off the rear without a separate wrist; thin stainless
+  // barrel out of a root collar to a plain crown; the 8-round stick mag
+  // dropping from the belly just forward of the trigger group with its own
+  // floorplate; raked grip with checkered wood side panels; hooded front
+  // post near the barrel root and an aperture peep at the rear third.
+  aa12({ p, s, m, ring, shell, cyl, dark, mid, wood, black }) {
+    const steel = 0x8d9298;
+    // Long boxy receiver: flat top for the sights, recessed panel down its
+    // left flank. y -.044..+.044, z -.46..+.12.
+    p(0.056, 0.088, 0.58, dark, 0, 0, -0.17);
+    p(0.005, 0.030, 0.29, black, -0.028, 0.012, -0.17);
+    // Non-reciprocating charging knob on the top centerline, mid-receiver.
+    p(0.018, 0.018, 0.036, black, 0, 0.053, -0.27);
+    // Barrel: root collar stepping down to a thin stainless tube with a dark
+    // crown ring flush at the muzzle tip.
+    cyl(0.020, 0.060, steel, 0, 0.008, -0.47);
+    cyl(0.012, 0.24, steel, 0, 0.008, -0.61);
+    cyl(0.0125, 0.020, dark, 0, 0.008, -0.718);
+    // 8-round stick mag hanging from the belly with a floorplate lip at its
+    // base; release button on the right flank behind the well.
+    m(0.048, 0.170, 0.082, mid, 0, -0.129, -0.20);
+    m(0.054, 0.014, 0.090, dark, 0, -0.207, -0.20);
+    p(0.008, 0.020, 0.016, mid, 0.031, -0.052, -0.14);
+    // Trigger group under the rear half: bow with blade and a safety button
+    // on the housing's left flank.
+    p(0.040, 0.050, 0.130, dark, 0, -0.060, -0.02);
+    p(0.034, 0.009, 0.082, black, 0, -0.096, 0.008, true);
+    p(0.030, 0.026, 0.010, black, 0, -0.084, -0.026, true);
+    p(0.006, 0.026, 0.009, mid, 0, -0.086, -0.016);
+    p(0.008, 0.012, 0.020, mid, -0.025, -0.052, 0.02);
+    // Raked grip with the checkered wood side panels of the real furniture.
+    const grip = p(0.036, 0.105, 0.055, dark, 0, -0.105, 0.045);
+    grip.rotation.x = -0.20;
+    p(0.005, 0.062, 0.034, wood, -0.019, -0.100, 0.042);
+    p(0.005, 0.062, 0.034, wood, 0.019, -0.100, 0.042);
+    // Integral buttstock: the receiver section width carrying on and away to
+    // a squared heel pad, belly rising toward it like the prototype's solid
+    // one-piece butt.
+    shell(dark, [
+      [0.12, 0.056, 0.088, 0.000],
+      [0.17, 0.054, 0.084, -0.003],
+      [0.23, 0.050, 0.080, -0.006],
+      [0.30, 0.046, 0.084, -0.012]]);
+    p(0.030, 0.082, 0.024, black, 0, -0.016, 0.315).rotation.x = -0.06;
+    // Irons at the eye line: hooded front post on a pedestal near the barrel
+    // root, aperture peep with protective ears and windage nub at the rear
+    // third of the top — both hidden under any optic.
+    s(0.026, 0.014, 0.034, black, 0, 0.051, -0.35);
+    for (const sx of [-1, 1])
+      s(0.006, 0.034, 0.012, black, sx * 0.013, 0.072, -0.35).rotation.z = sx * -0.10;
+    s(0.005, 0.026, 0.008, dark, 0, 0.069, -0.352);
+    s(0.032, 0.014, 0.036, black, 0, 0.051, -0.05);
+    for (const sx of [-1, 1])
+      s(0.007, 0.032, 0.012, black, sx * 0.019, 0.073, -0.05);
+    ring(0.0145, 0.010, black, 0, 0.080, -0.053);
+    s(0.008, 0.008, 0.014, mid, 0, 0.062, -0.074);
+    return 0.72;
   },
 };
 
