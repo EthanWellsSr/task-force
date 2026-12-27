@@ -693,7 +693,7 @@ const VM_RECIPES = {
       // Folding wire stock stowed flat down the right flank: slim spring-steel
       // straps on a hinge block at the rear corner, hugging the side wall so they
       // read as thin wires instead of a cage, capped by the butt bar.
-      p(0.012, 0.050, 0.026, dark, 0.029, -0.002, 0.030);
+      p(0.012, 0.050, 0.026, dark, 0.0285, -0.002, 0.026);
       for (const y of [0.012, -0.028]) {
         p(0.005, 0.005, 0.178, mid, 0.031, y, -0.060);
         p(0.006, 0.006, 0.024, dark, 0.0295, y, -0.040);
