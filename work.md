@@ -13,8 +13,8 @@ gun, continue from there.
 1. **Research the real gun first.** Find what makes it recognizable from the shooter's view: overall
    shape and proportions, sights, handguard, receiver, magazine, stock, barrel and muzzle, controls,
    materials and colors. Use reference pictures as well as text.
-1. **Take "before" screenshots** and list what is wrong compared with the real gun.
-2. **Rebuild what is wrong:**
+2. **Take "before" screenshots** and list what is wrong compared with the real gun.
+3. **Rebuild what is wrong:**
    - **Iron sights:** the right type of front and rear sight for this gun (post, blade, hood, ears,
      notch, aperture), lined up so that aiming gives a clear, usable sight picture. The gun's body
      must not block the view.
@@ -24,7 +24,7 @@ gun, continue from there.
    - **Optics:** red dot, holo, ACOG and variable scope each sit properly on this gun's mount, with
      nothing floating, sinking in or blocking the reticle.
    - **Camos:** they cover the right parts of this gun and don't stretch or smear.
-3. **Take "after" screenshots** from the hip and aiming, with irons, with each optic it accepts and
+4. **Take "after" screenshots** from the hip and aiming, with irons, with each optic it accepts and
    with at least two camos. Compare them with the real gun and fix what still looks wrong.
    Repeat until you can't find anything left to fix.
 
@@ -43,31 +43,30 @@ gun, continue from there.
 ## Weapons
 
 ### SMGs
-1. FN P90 (`p90`)
-2. MAC-10 (`mac10`)
+1. MAC-10 (`mac10`)
 
 ### LMGs
-3. RPD (`rpd`)
-4. M240 (`m240`)
-5. HK MG4 (`mg4`)
-6. M60E4 (`m60`)
+2. RPD (`rpd`)
+3. M240 (`m240`)
+4. HK MG4 (`mg4`)
+5. M60E4 (`m60`)
 
 ### Shotguns
-7. Remington 870 MCS (`r870`)
-8. Atchisson AA-12 (`aa12`)
-9. Franchi SPAS-12 (`spas12`)
+6. Remington 870 MCS (`r870`)
+7. Atchisson AA-12 (`aa12`)
+8. Franchi SPAS-12 (`spas12`)
 
 ### Sniper and marksman rifles
-10. CheyTac M200 Intervention (`intervention`)
-11. Barrett M82 (`barrett`)
-12. M14 EBR (`m14`)
+9. CheyTac M200 Intervention (`intervention`)
+10. Barrett M82 (`barrett`)
+11. M14 EBR (`m14`)
 
 ### Handguns
-13. HK USP45 (`usp`)
-14. Desert Eagle (`deagle`)
-15. Beretta M9 (`m9`)
-16. Glock 18 (`g18`)
+12. HK USP45 (`usp`)
+13. Desert Eagle (`deagle`)
+14. Beretta M9 (`m9`)
+15. Glock 18 (`g18`)
 
 ### Special
-17. Crossbow (`crossbow`)
-18. Tomahawk (`tomahawk`): no sights, optics or recipe. It is built by `buildAxeViewModel`.
+16. Crossbow (`crossbow`)
+17. Tomahawk (`tomahawk`): no sights, optics or recipe. It is built by `buildAxeViewModel`.
