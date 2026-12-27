@@ -43,9 +43,8 @@ gun, continue from there.
 ## Weapons
 
 ### Handguns
-1. Beretta M9 (`m9`)
-2. Glock 18 (`g18`)
+1. Glock 18 (`g18`)
 
 ### Special
-3. Crossbow (`crossbow`)
-4. Tomahawk (`tomahawk`): no sights, optics or recipe. It is built by `buildAxeViewModel`.
+2. Crossbow (`crossbow`)
+3. Tomahawk (`tomahawk`): no sights, optics or recipe. It is built by `buildAxeViewModel`.
