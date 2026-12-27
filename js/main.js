@@ -1348,7 +1348,7 @@ function updateCameraAndViewmodel(dt) {
       else ct = 1; // idle & ready
       ct = THREE.MathUtils.clamp(ct, 0, 1);
       const bstr = vmGun.userData.bowString;
-      if (bstr) bstr.position.z = THREE.MathUtils.lerp(-0.26, 0, _ss(ct / 0.55)); // forward(released) → back(cocked)
+      if (bstr) bstr.position.z = THREE.MathUtils.lerp(-0.37, 0, _ss(ct / 0.55)); // forward(released at the riser) → back(cocked at the latch)
       const arrow = vmGun.userData.arrow;
       if (arrow) {
         if (crossbowReloadT >= 0) {

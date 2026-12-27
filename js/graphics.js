@@ -469,21 +469,34 @@ const Graphics = (() => {
   }
 
   // Local origin at the grip. The same sections serve the held, thrown,
-  // dropped and third-person versions of the hatchet.
+  // dropped and third-person versions of the hatchet. A forged tomahawk head:
+  // eye block over the shaft, bit sweeping up one side with a polished edge
+  // band at the tip only, and a hammer poll opposite the eye on the other.
+  // `opts` tells material callbacks which finish a part wants ({wood} matte,
+  // {edge} polished steel).
   function hatchet(add) {
-    add(shell([[-.36,.029,.032,0],[-.303,.032,.036,0],[-.22,.024,.031,.002],
-      [-.08,.029,.035,.006],[.045,.03,.035,0],[.068,.038,.042,-.003],
-      [.077,.033,.039,-.002]]),0x865333);
-    add(bevel(.043,.064,.062),0x40454a,0,0,-.332);
-    add(bevel(.034,.045,.049),0x777c7f,0,-.047,-.332);
-    // Blade widens towards the bit while both cheeks taper in thickness.
-    add(shell([[.018,.036,.051,0,.4],[.058,.022,.062,-.004,.35],
-      [.088,.011,.097,-.017,.32],[.106,.007,.105,-.018,.33]])
-      .rotateX(-Math.PI/2),0x656e76,0,0,-.333);
-    add(shell([[.105,.007,.105,-.018,.33],[.117,.001,.105,-.018,.45]])
-      .rotateX(-Math.PI/2),0xbec8ce,0,0,-.333);
-    for(let i=0;i<10;i++) add(new THREE.CylinderGeometry(.019,.019,.011,14)
-      .rotateX(Math.PI/2),i%2?0x393835:0x302e2a,0,.002,.043-i*.012);
+    const WOOD=0x6d4a2b, CORD=0x3f3527, STEEL=0x3f454b, EDGE=0xa9b2bb;
+    // shaft: slim at the head, swelling into the grip where a cord wrap sits.
+    add(shell([[-.35,.026,.030,0],[-.24,.027,.031,0],[-.10,.030,.034,0],
+      [.02,.034,.037,0],[.075,.036,.039,0]]),WOOD,0,0,0,{wood:1});
+    add(shell([[-.085,.038,.041,0],[-.02,.040,.043,0],[.015,.039,.042,0],
+      [.030,.036,.039,0]]),CORD,0,0,0,{wood:1});
+    for(let i=0;i<4;i++) add(new THREE.CylinderGeometry(.0208,.0208,.014,14)
+      .rotateX(Math.PI/2),CORD,0,.001,-.078+i*.013);
+    // head: eye block the shaft dives into, poll fused below it, bit above.
+    add(bevel(.046,.062,.060),STEEL,0,0,-.335);
+    add(bevel(.048,.046,.056),STEEL,0,-.045,-.335);
+    // Bit tapers to the edge in both width and thickness like a forged wedge;
+    // section centers drift slightly for a shallow cutting belly.
+    add(shell([[.014,.056,.058,0,.5],[.055,.044,.050,-.002,.45],
+      [.095,.030,.040,-.006,.4],[.130,.014,.026,-.010,.45]])
+      .rotateX(-Math.PI/2),STEEL,0,0,-.334);
+    // Polished edge: an oversized cap over the last stretch of the bit curve,
+    // started tangent to the taper so no crease shows, so its sheen wraps the
+    // cheeks and tip instead of hiding inside the steel.
+    add(shell([[.104,.028,.040,-.005,.5],[.126,.012,.026,-.010,.6],
+      [.142,.001,.012,-.012,.7]])
+      .rotateX(-Math.PI/2),EDGE,0,0,-.334,{edge:1});
   }
 
   return { shadeFootings, hatchet, shell, addSky, streetGlass, lightRooms, contactShadows, bevel, groundShadows, batchScenery, flash:makeFlash() };

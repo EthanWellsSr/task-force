@@ -866,9 +866,10 @@ const _axeStep = new THREE.Vector3();
 
 function buildTomahawkMesh(offset=.14) {
   const g=new THREE.Group();
-  Graphics.hatchet((geo,color,x=0,y=0,z=0)=>{
+  Graphics.hatchet((geo,color,x=0,y=0,z=0,opts={})=>{
     const material=new THREE.MeshPhongMaterial({color,map:finishGrain(false),
-      specular:color===0xbec8ce?0x81888b:0x202122,shininess:35});
+      specular:opts.wood?0x121314:(opts.edge?0x81888b:0x202122),
+      shininess:opts.wood?8:35});
     const part=new THREE.Mesh(geo,material);
     part.position.set(x,y,z+offset);
     part.castShadow=offset!==0;
