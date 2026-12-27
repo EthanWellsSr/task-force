@@ -41,6 +41,3 @@ gun, continue from there.
 - Don't change damage, recoil, fire rate, zoom, or any other handling numbers.
 
 ## Weapons
-
-### Special
-1. Tomahawk (`tomahawk`): no sights, optics or recipe. It is built by `buildAxeViewModel`.
