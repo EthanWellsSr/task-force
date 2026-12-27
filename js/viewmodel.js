@@ -826,8 +826,8 @@ const VM_RECIPES = {
     // Channel interior: recessed dark floor below the deck tops, then the
     // barrel nested inside with its chamber step and locking-block boss — all
     // frame-held, so they stay put while the slide cycles around them.
-    p(.020,.028,.124,0x1a1c1f,0,.044,-.098,true);
-    cyl(.0088,.170,0x26292d,0,.043,-.146);
+    p(.020,.028,.124,0x212429,0,.044,-.098,true);
+    cyl(.0088,.170,0x31353a,0,.043,-.146);
     cyl(.0105,.034,glint,0,.045,-.084);
     p(.018,.016,.028,0x2e3136,0,.033,-.075);
     k(.0045,.010,.022,glint,.0222,.054,-.052);        // extractor claw at the window's rear edge
