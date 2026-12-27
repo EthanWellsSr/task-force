@@ -43,5 +43,4 @@ gun, continue from there.
 ## Weapons
 
 ### Special
-1. Crossbow (`crossbow`)
-2. Tomahawk (`tomahawk`): no sights, optics or recipe. It is built by `buildAxeViewModel`.
+1. Tomahawk (`tomahawk`): no sights, optics or recipe. It is built by `buildAxeViewModel`.
