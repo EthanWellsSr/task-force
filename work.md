@@ -43,11 +43,10 @@ gun, continue from there.
 ## Weapons
 
 ### Handguns
-1. HK USP45 (`usp`)
-2. Desert Eagle (`deagle`)
-3. Beretta M9 (`m9`)
-4. Glock 18 (`g18`)
+1. Desert Eagle (`deagle`)
+2. Beretta M9 (`m9`)
+3. Glock 18 (`g18`)
 
 ### Special
-5. Crossbow (`crossbow`)
-6. Tomahawk (`tomahawk`): no sights, optics or recipe. It is built by `buildAxeViewModel`.
+4. Crossbow (`crossbow`)
+5. Tomahawk (`tomahawk`): no sights, optics or recipe. It is built by `buildAxeViewModel`.
