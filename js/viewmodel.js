@@ -49,6 +49,7 @@ const VM_OPTIC = {
   r870: { y: 0.049, z: -0.12 }, // atop the rail teeth
   aa12: { y: 0.045, z: -0.14 }, // atop the receiver's flat top
   intervention: { y: 0.059, z: -0.24 }, // atop the rail teeth
+  barrett: { y: 0.061, z: -0.20 },     // atop the rail teeth over the receiver
   ar: { y: 0.0425, z: -0.14 }, smg: { y: 0.045, z: -0.12 },
   lmg: { y: 0.05, z: -0.15 }, shotgun: { y: 0.04, z: -0.12 },
   pistol: { y: 0.07, z: -0.1 },
@@ -109,7 +110,7 @@ const VM_HANDS = {
   m240: { trig: [-0.088, -0.05] },
   mg4: { trig: [-0.088, -0.05] },
   intervention: { trig: [-0.094, 0.01], sup: [-0.055, -0.60] }, // fist on the raked grip, support under the sleeve
-  barrett: { trig: [-0.092, -0.04], sup: [-0.062, -0.5] },
+  barrett: { trig: [-0.095, -0.015], sup: [-0.060, -0.55] }, // fist on the raked grip, support under the forend
   usp: { trig: [-0.075, -0.01], sup: [-0.105, 0.008, 'grip'] },
   deagle: { trig: [-0.08, 0], sup: [-0.115, 0.015, 'grip'] },
   g18: { trig: [-0.068, 0], sup: [-0.1, 0.012, 'grip'] },
@@ -2213,16 +2214,82 @@ const VM_RECIPES = {
     p(0.012, 0.026, 0.020, dark, 0, -0.090, 0.235);  // monopod lug under the toe
     return 1.05;
   },
-  barrett({ p, m, dark, mid, black }) {
-    p(0.058, 0.09, 0.72, dark, 0, 0, -0.28);         // thick receiver
-    p(0.03, 0.03, 0.3, mid, 0, 0.008, -0.78);        // barrel
-    p(0.062, 0.055, 0.14, dark, 0, 0.008, -0.99);    // huge arrow muzzle brake
-    p(0.095, 0.035, 0.07, mid, 0, 0.008, -0.97);     // brake side fins
-    m(0.042, 0.1, 0.15, mid, 0, -0.095, -0.3);       // long box mag
-    p(0.05, 0.09, 0.045, dark, 0, -0.005, 0.1);      // butt pad
-    p(0.03, 0.07, 0.04, dark, 0, -0.075, -0.04);     // grip
-    p(0.02, 0.05, 0.3, mid, 0, -0.062, -0.55);       // lower spring housing
-    return 1.06;
+    // Barrett M82A1/M107: recoil-operated .50 BMG on a deep pressed-steel
+  // receiver with a full-length toothed top rail running over the vented
+  // forend; heavy smooth barrel out of the forend to the huge box brake —
+  // two big rounded-square ports per side, crown ring and a protruding bore
+  // tube at its front face. Bipod collar under the forend with legs folded
+  // back along it; AK-style rock-in 10-round box mag ahead of the trigger
+  // group (through m); FIRE/SAFE boss on the housing's left, raked grip;
+  // bolt-carrier charging handle rides the right receiver flank through k.
+  // Solid tapered buttstock with rubber pad and monopod lug under the toe.
+  // Optics-only like the M200 — the built-in fixed scope owns the aim.
+  barrett({ p, m, k, shell, cyl, dark, mid, black }) {
+    // Receiver: deep steel block y -.063..+.043, z +.09..-.41; magwell boss
+    // sunk into its belly where the box mag rocks in behind the release.
+    p(0.062, 0.106, 0.50, dark, 0, -0.010, -0.16);
+    p(0.054, 0.040, 0.20, dark, 0, -0.062, -0.27);   // magwell housing
+    // Full-length rail plate over receiver and forend, tooth row up to the
+    // optic seat at y .061.
+    p(0.056, 0.013, 0.89, dark, 0, 0.0475, -0.345);
+    for (let i = 0; i < 27; i++)
+      p(0.052, 0.009, 0.015, dark, 0, 0.0565, 0.08 - i * 0.030);
+    // Vented forend ahead of the receiver: staggered rows of oblong cooling
+    // slots down each flank, bipod collar under its front with the legs
+    // folded back tight along the bottom.
+    p(0.056, 0.076, 0.48, dark, 0, 0.002, -0.55);
+    for (const sx of [-1, 1]) {
+      for (let i = 0; i < 6; i++)
+        p(0.008, 0.011, 0.036, black, sx * 0.0285, 0.024, -0.375 - i * 0.062);
+      for (let i = 0; i < 5; i++)
+        p(0.008, 0.011, 0.036, black, sx * 0.0285, 0.004, -0.406 - i * 0.062);
+      p(0.013, 0.014, 0.018, mid, sx * 0.012, -0.055, -0.459); // folded foot caps
+    }
+    p(0.032, 0.034, 0.050, dark, 0, -0.048, -0.62);  // bipod collar
+    for (const sx of [-1, 1]) {                      // legs folded back rearward
+      p(0.009, 0.009, 0.170, black, sx * 0.012, -0.054, -0.545);
+    }
+    // Heavy barrel through a root collar at the forend face, out to the
+    // muzzle brake: wide flat-sided block with two big port boxes per side,
+    // then the crown ring and protruding bore tube on its front face.
+    cyl(0.026, 0.040, dark, 0, 0.008, -0.795);
+    cyl(0.021, 0.23, mid, 0, 0.008, -0.93);
+    p(0.074, 0.084, 0.160, dark, 0, 0.008, -1.105); // brake body
+    for (const z of [-1.065, -1.148])
+      for (const sx of [-1, 1])
+        p(0.010, 0.050, 0.046, black, sx * 0.034, 0.008, z); // side ports
+    cyl(0.027, 0.018, dark, 0, 0.008, -1.195);      // crown ring
+    cyl(0.013, 0.026, black, 0, 0.008, -1.217);     // protruding bore tube
+    // Rock-in box mag with floorplate lip and a rear release lever on its
+    // left; tagged through m so the reload pulls it as one.
+    m(0.048, 0.140, 0.155, mid, 0, -0.126, -0.27);
+    m(0.054, 0.014, 0.163, dark, 0, -0.201, -0.27);
+    p(0.010, 0.030, 0.016, mid, -0.028, -0.090, -0.33);
+    // Trigger group under the rear: housing sunk into the belly, guard bow
+    // with riser and blade, FIRE/SAFE selector boss on its left flank.
+    p(0.044, 0.052, 0.135, dark, 0, -0.075, -0.05);
+    p(0.036, 0.010, 0.090, dark, 0, -0.104, -0.060, true);
+    p(0.028, 0.026, 0.010, dark, 0, -0.096, -0.100, true);
+    p(0.006, 0.030, 0.010, mid, 0, -0.088, -0.070);
+    p(0.014, 0.016, 0.020, mid, -0.026, -0.062, -0.035); // FIRE/SAFE boss
+    // Raked grip behind the trigger group.
+    const grip = p(0.036, 0.108, 0.058, dark, 0, -0.104, 0.018);
+    grip.rotation.x = -0.26;
+    // Bolt-carrier charging handle: rod along the right receiver flank with
+    // its knob aft, through k so the cycle anim slides it rearward per shot.
+    k(0.010, 0.012, 0.20, mid, 0.0345, 0.026, -0.16);
+    k(0.018, 0.020, 0.034, dark, 0.0345, 0.026, -0.052);
+    // Solid tapered buttstock dropping to a squared heel: rubber pad on the
+    // rear face and an adjustable-monopod lug under the toe.
+    shell(dark, [
+      [0.085, 0.052, 0.066, -0.014],
+      [0.140, 0.056, 0.074, -0.018],
+      [0.200, 0.050, 0.092, -0.026],
+      [0.260, 0.044, 0.096, -0.034]]);
+    p(0.034, 0.018, 0.100, dark, 0, 0.024, 0.175);   // cheek riser
+    p(0.046, 0.100, 0.024, black, 0, -0.038, 0.276).rotation.x = -0.08; // rubber pad
+    p(0.012, 0.026, 0.020, dark, 0, -0.095, 0.235);  // monopod lug under the toe
+    return 1.22;
   },
   usp({ p, k, s, dark, mid }) {
     k(0.04, 0.052, 0.25, dark, 0, 0.036, -0.105);    // squared slide
