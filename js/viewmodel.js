@@ -991,8 +991,8 @@ const VM_RECIPES = {
   // bolt seated nock-back on the groove. Optics seat on the rail tops via
   // VM_OPTIC.crossbow; the irons ride s and hide under any optic.
   crossbow({ p, s, ring, a, str, cyl, dark, mid, black }) {
-    const limb = 0x33363b, alu = 0x5a5f66, steel = 0x9aa0a8;
-    const shaftC = 0x2e3134, vane = 0xd7d7cf;
+    const limb = 0x33363b, alu = 0x666c74, steel = 0x9aa0a8;
+    const shaftC = 0x2e3134, vane = 0xd7d7cf, serv = 0x1e2023;
     // Receiver body with the belly for the foregrip, then the scope deck: two
     // machined aluminum side rails (tops at .052, where VM_OPTIC seats optics)
     // framing a recessed central flight groove the bolt rides in.
@@ -1000,7 +1000,7 @@ const VM_RECIPES = {
     p(0.046, 0.016, 0.50, dark, 0, -0.034, -0.24);     // belly under the fore-end
     for (const side of [-1, 1])                        // aluminum scope rails
       p(0.011, 0.012, 0.58, alu, side * 0.023, 0.046, -0.23);
-    p(0.034, 0.010, 0.58, dark, 0, 0.036, -0.23);      // deck plate between rails
+    p(0.034, 0.010, 0.58, mid, 0, 0.036, -0.23);       // machined deck plate between rails
     p(0.020, 0.004, 0.56, black, 0, 0.037, -0.23);     // recessed flight groove floor
     // Riser at the front with limb pockets; split limbs sweep back and out to
     // cam wheels at their tips (disc on a side axis + hub), the bow's tell.
@@ -1009,7 +1009,7 @@ const VM_RECIPES = {
       p(0.026, 0.048, 0.056, dark, side * 0.034, -0.006, -0.53); // limb pocket
       const arm = p(0.045, 0.016, 0.26, limb, side * 0.15, 0.004, -0.48);
       arm.rotation.y = side * 1.17;                    // flat blade swept back and out
-      const cam = cyl(0.024, 0.016, black, side * 0.26, 0.006, -0.42);
+      const cam = cyl(0.028, 0.016, black, side * 0.26, 0.006, -0.42);
       cyl(0.008, 0.028, mid, side * 0.26, 0.006, -0.42); // hub through the wheel
     }
     // Latch claw and roller on the deck behind the drawn string: what catches
@@ -1036,17 +1036,18 @@ const VM_RECIPES = {
     p(0.050, 0.070, 0.016, black, 0, -0.030, 0.162).rotation.x = -0.06; // buttpad
     // Molded foregrip slung under the fore-end for the support hand.
     p(0.040, 0.046, 0.17, dark, 0, -0.058, -0.37);
-    // Backup irons at house height: hooded-style rear aperture between ears on
-    // a pedestal over the rear deck, blade front sight on its own pedestal
-    // ahead of the limbs. All on s so any optic hides them.
-    s(0.026, 0.014, 0.030, dark, 0, 0.048, -0.045);    // rear sight base
+    // Backup irons at house height: hooded-style rear aperture raised so the
+    // eye line runs through the middle of the hole, blade front sight with a
+    // white dot on its back face. All on s so any optic hides them.
+    s(0.026, 0.020, 0.030, dark, 0, 0.050, -0.045);    // rear sight base
     for (const side of [-1, 1])                        // protective ears
-      s(0.006, 0.028, 0.012, dark, side * 0.015, 0.064, -0.045);
-    ring(0.016, 0.011, black, 0, 0.070, -0.045);       // peep aperture at the eye line
+      s(0.006, 0.030, 0.012, dark, side * 0.015, 0.073, -0.045);
+    ring(0.014, 0.010, black, 0, 0.0745, -0.045);      // peep aperture at the eye line
     s(0.020, 0.014, 0.028, dark, 0, 0.048, -0.475);    // front sight base
-    s(0.005, 0.026, 0.008, mid, 0, 0.066, -0.475);     // blade; tip at .079 above the peep
+    s(0.005, 0.030, 0.008, mid, 0, 0.066, -0.475);     // blade; tip at .081 below the eye line
+    s(0.0035, 0.004, 0.002, 0xe8ebd5, 0, 0.077, -0.470); // white aiming dot on the blade back
     // String drawn back to the latch, spanning cam to cam over the bolt nock.
-    str(0.56, 0.005, 0.005, steel, 0, 0.046, -0.155);
+    str(0.53, 0.004, 0.004, serv, 0, 0.046, -0.155);
     // Loaded bolt: charcoal shaft in the groove, nock at the string, three
     // light vanes behind it, steel collar and broadhead blades proud of the
     // riser face at the point.
