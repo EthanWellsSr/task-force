@@ -1418,10 +1418,22 @@ function buildChinooksRest(scene, colliders) {
     for (const side of [-1,1]) hullMark(g, 3.6, .9, 1.05, 1.175, side, paintTail);
     p.turned(p.x(397.9), p.z(245.5), 4.8, 2.3, -1.234, 2.1); p.turned(p.x(398.7), p.z(248.5), 2.6, 1, -1.234, 1.5, 2);
   }
+  // Pooled aviation fuel still burns where the tail sheared off: a low site at
+  // ground level licks at the broken end instead of standing in a column, and
+  // its scorch splashed outward in a ring that rides the soot batch below.
+  const poolUV = [395.6, 239.8];
+  plume(p.x(poolUV[0]), .3, p.z(poolUV[1]), 1);
   // Blend soot into the sand with the same grain as the airborne smoke.
   // A single batch follows the wreck, with narrower streaks between impacts.
   const burns = [[386,190,4.2,5,.2], [392,208,4.8,5.8,-.35], [391,224,3.4,4.7,.45],
     [398,245,4.4,5.3,.3], [404,258,2.8,3.9,-.15], [389,218,.7,5,.12], [397,230,.5,6,.26]];
+  // The pooled fuel spattered scorch in a ring around its pool: same grain, same
+  // batch, so the splash costs no extra draw call.
+  for (let i = 0; i < 10; i++) {
+    const a = i / 10 * Math.PI * 2 + (hash(i * 31 + 7) - .5) * .6, r = 11 + hash(i * 17 + 3) * 9;
+    burns.push([poolUV[0] + Math.cos(a) * r, poolUV[1] + Math.sin(a) * r,
+      1.8 + hash(i * 13 + 5) * 1.2, 1.8 + hash(i * 29 + 11) * 1.2, a + Math.PI / 2]);
+  }
   const soot = new THREE.InstancedMesh(new THREE.PlaneGeometry(),
     new THREE.MeshLambertMaterial({ map: smokeMap, color: 0x796b60, transparent: true, depthWrite: false }),
     burns.length);
