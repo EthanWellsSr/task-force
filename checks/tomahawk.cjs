@@ -132,7 +132,11 @@ async function run() {
     });
     assert.ok(p5);
     await page.mouse.click(480, 270); // button 0 -> firing + trigger edge
-    await page.waitForTimeout(300);    // let a few live frames consume it
+    // The dry click only lands on a live frame that consumes the trigger
+    // edge, and this software-GL box can stretch frames past a fixed sleep
+    // once the suite has warmed up — wait on the count instead, with the
+    // assertion below still owning the verdict if it never arrives.
+    await page.waitForFunction(() => window.__dryCount >= 1, null, { timeout: 5000 }).catch(() => {});
     const p5b = await page.evaluate(() => ({
       dry: window.__dryCount,
       chipUp: !document.getElementById('thrownTag').classList.contains('hidden'),
