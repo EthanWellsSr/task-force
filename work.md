@@ -53,11 +53,6 @@ grounded, spawn-to-spawn LOS blocked), and `node checks/perf.cjs` stays in budge
 adds meshes or draw calls. New colliders must not block doorways or spawns; the minimap prints every
 collider of height 1.2+ (main.js `buildMinimapBg`), so keep new props low or accept the silhouette.
 
-9. **Sign the town.** Dead Lease returns `signs:` and `clock:` entries and scenery.js:495 renders them
-   via `officeSigns`. Give Chinook's Rest a gate sign naming CHINOOK'S REST (maps.js:738 holds the
-   display name), plus storefront placards on the shop row. Either generalize the scenery.js desert
-   branch or build the placards locally in arenas.js — check the consumer before changing shared code.
-
 10. **Enrich the palm court.** The palms and shrubs sit in bare sand. Give them planters, a low shade
     structure, benches and scattered debris consistent with an abandoned town center; keep anything
     walkable-adjacent below collider height or registered carefully so `node checks/arenas.cjs` still
