@@ -1956,6 +1956,124 @@ function buildChinooksRest(scene, colliders) {
   notice(water, -2.6, 1.6, -5.47, Math.PI, .38, .5);
   notice(water, 5.2, 1.55, -5.47, Math.PI, .38, .5);
   notice(sheet, 8.27, 1.6, -.4, Math.PI / 2, .6, .45);
+    // ---- town signs: a timber gate straddling the west end of the main street and
+    // hand-painted placards over the shop doors, so the town names itself where
+    // people walk in. Posts, boards and cleats ride one trim batch; the only meshes
+    // are the painted faces, and nothing here carries a collider.
+    {
+      const signBits = [];
+      const add = (x, y, z, w, h, d, c) => signBits.push([x, y, z, w, h, d, c]);
+      // Gate at the junction of the main street and the north-south lane: posts just
+      // outside the road edges, plank and cap rail between them, board bottom kept
+      // above head height so nobody walks into it.
+      const gx = p.x(334), gzN = 14.9, gzS = 20.7;
+      for (const gz of [gzN, gzS]) add(gx, 1.5, gz, .2, 3, .2, 0x6b4a30);
+      add(gx, 2.55, (gzN + gzS) / 2, .14, .9, gzS - gzN + .2, 0x7a5c3a);
+      add(gx, 3.12, (gzN + gzS) / 2, .2, .14, gzS - gzN + .5, 0x6b4a30);
+      // Painted faces: weathered planks with the town name in hand lettering, one
+      // quad per side of the plank so both ends of the street read it correctly.
+      const gateTex = () => {
+        if (!hasDoc) return null;
+        const canvas = document.createElement('canvas');
+        canvas.width = 1024; canvas.height = 168;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#8a6742';
+        ctx.fillRect(0, 0, 1024, 168);
+        // Plank grain along the board and two dark seams where it was jointed.
+        for (let i = 0; i < 90; i++) {
+          ctx.strokeStyle = `rgba(74,52,32,${(.06 + srnd() * .1).toFixed(3)})`;
+          ctx.lineWidth = 1 + srnd() * 2;
+          const y = srnd() * 168;
+          ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(1024, y + (srnd() - .5) * 6); ctx.stroke();
+        }
+        for (const x of [340, 684]) { ctx.fillStyle = 'rgba(58,40,24,.55)'; ctx.fillRect(x, 0, 3, 168); }
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.translate(512, 78);
+        ctx.rotate(-.012);
+        ctx.fillStyle = '#42291a';
+        ctx.font = 'bold 84px Georgia';
+        ctx.fillText("CHINOOK'S REST", 0, 0, 880);
+        ctx.strokeStyle = 'rgba(66,41,26,.5)';
+        ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(-392, 46); ctx.lineTo(392, 46); ctx.stroke();
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        for (let i = 0; i < 120; i++) {
+          ctx.fillStyle = `rgba(70,50,32,${(.06 + srnd() * .1).toFixed(3)})`;
+          ctx.fillRect(srnd() * 1024, srnd() * 168, 4, 2);
+        }
+        for (const x of [26, 998]) {
+          ctx.fillStyle = 'rgba(40,28,18,.6)';
+          ctx.fillRect(x - 5, 73, 10, 10);
+        }
+        return new THREE.CanvasTexture(canvas);
+      };
+      const gtex = gateTex();
+      if (gtex) {
+        for (const [nx, rot] of [[1, Math.PI / 2], [-1, -Math.PI / 2]]) {
+          const face = new THREE.Mesh(new THREE.PlaneGeometry(gzS - gzN + .1, .86),
+            new THREE.MeshLambertMaterial({ map: gtex }));
+          face.position.set(gx + nx * .075, 2.55, (gzN + gzS) / 2);
+          face.rotation.y = rot;
+          scene.add(face);
+        }
+      }
+      // Shop placards over five doors along the lanes that actually get walked:
+      // the corner store by the west spawns, two shops down the east street and
+      // three facing the main street or its side lanes. Board on the trim, face a
+      // quad only; wall faces sit .12 off the plan line, so board centre .155 out
+      // and the painted face a hair proud of it. Width runs along whichever axis
+      // the wall is tangent to.
+      const shops = [
+        { name: 'GENERAL STORES', sub: 'PROVISIONS OF ALL KINDS', x: p.x(245), z: p.z(276), nx: 1 },
+        { name: 'BAKERY', sub: 'DATE LOAVES · FLAT BREAD', x: p.x(499.4), z: p.z(262), nx: -1 },
+        { name: 'DRY GOODS & TIN', sub: 'HARDWARE AND CLOTH', x: p.x(380), z: p.z(323.7), nz: 1 },
+        { name: 'FUEL & OIL', sub: 'LAMP FUEL · GREASE', x: p.x(551), z: p.z(210.8), nz: 1 },
+        { name: 'MILL & SALT', sub: 'FLOUR STONE-GROUND', x: p.x(503.1), z: p.z(238), nx: -1 },
+      ];
+      const placardTex = (name, sub) => {
+        if (!hasDoc) return null;
+        const canvas = document.createElement('canvas');
+        canvas.width = 640; canvas.height = 288;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#e8ddc0';
+        ctx.fillRect(0, 0, 640, 288);
+        ctx.strokeStyle = '#7a4a2c';
+        ctx.lineWidth = 10;
+        ctx.strokeRect(16, 16, 608, 256);
+        ctx.translate(320, 132);
+        ctx.rotate(-.02);
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = '#8c3a24';
+        ctx.font = 'italic bold 64px Georgia';
+        ctx.fillText(name, 0, -44, 540);
+        ctx.fillStyle = '#3f4a36';
+        ctx.font = 'bold 36px Georgia';
+        ctx.fillText(sub, 0, 48, 520);
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        for (let i = 0; i < 130; i++) {
+          ctx.fillStyle = `rgba(110,86,58,${(.05 + srnd() * .09).toFixed(3)})`;
+          ctx.fillRect(srnd() * 640, srnd() * 288, 3, 2);
+        }
+        for (const [x, y] of [[24, 24], [616, 24], [24, 264], [616, 264]]) {
+          ctx.fillStyle = 'rgba(60,44,30,.5)';
+          ctx.fillRect(x - 4, y - 4, 10, 10);
+        }
+        return new THREE.CanvasTexture(canvas);
+      };
+      for (const s of shops) {
+        const nx = s.nx || 0, nz = s.nz || 0;
+        add(s.x + nx * .155, 2.6, s.z + nz * .155, nx ? .07 : 1.8, .8, nz ? .07 : 1.8, 0x7a5c3a);
+        if (!hasDoc) continue;
+        const face = new THREE.Mesh(new THREE.PlaneGeometry(1.72, .74),
+          new THREE.MeshLambertMaterial({ map: placardTex(s.name, s.sub) }));
+        face.position.set(s.x + nx * .2, 2.6, s.z + nz * .2);
+        face.rotation.y = Math.atan2(nx, nz);
+        scene.add(face);
+      }
+      k.trim(scene, add => { for (const b of signBits) add(b[0], b[1], b[2], b[3], b[4], b[5], b[6]); });
+    }
   for (const [u, v, s] of [[338, 153, 1], [309, 178, 1.2], [315, 181, .9], [425, 133, 1.2], [431, 131, 1], [465, 114, 1.1], [573, 131, 1.3], [579, 141, 1.1],
     [640, 164, 1.3], [646, 170, 1], [263, 256, 1.2], [291, 252, 1], [312, 375, 1.2], [320, 383, 1], [401, 360, 1.2], [396, 352, .9], [538, 218, 1.1],
     [562, 240, 1.1], [540, 258, 1.2], [574, 250, 1], [523, 195, 1.1], [306, 222, .9], [444, 170, 1], [466, 212, 1], [507, 230, .9],
