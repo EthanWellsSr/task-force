@@ -1633,6 +1633,82 @@ function buildChinooksRest(scene, colliders) {
     k.paintCargo();
   }
 
+  // ---- cargo spilled from the ramp: the forward fuselage tore its stern open
+  // on impact, so pallets and crates tumbled out across the sand behind it. One
+  // container landed half-open in the spill path with both end doors hanging,
+  // strapped crates of varied sizes scattered along the fan toward the open
+  // ground east of the wreck, and deck boards, stringers and slat fans fanned
+  // from the mouth with the density thickest at the ramp and thinning out as
+  // the cargo ran away. Every crate stays under the minimap silhouette height;
+  // all colliders sit in open sand clear of doorways, spawns and graph lanes,
+  // and one trim batch carries every pallet fragment in a single draw call.
+  {
+    const mx = p.x(389.4), mz = p.z(201.5);              // forward fuselage plan origin
+    const ax = Math.cos(-1.349), az = -Math.sin(-1.349); // its aft (ramp) axis
+    let seed = 97;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    // Torn-open container: set down across the spill southeast of the mouth so
+    // cargo runs out past both ends into the sand.
+    p.container(mx + 5.79, mz + 3.48, 1.45, 0x7d6c4e, { hollow: true, len: 4.0 });
+    const tints = [0x7a6a4a, 0x6f5f3f, 0x8a7a52, 0x75663f, 0x5c6248];
+    // Strapped crates: a cluster hard by the mouth where the load fell first,
+    // then a scatter wrapping around the container's west and south flanks;
+    // varied sizes, none over the 1.2m minimap silhouette line.
+    const crates = [
+      [-9.1, -5.4, .9], [-8.5, -6.4, 1.05], [-8.9, -4.4, .8], [-8.1, -5.9, .6],
+      [-9.6, -4.4, .7], [-7.9, -6.9, .85], [-7.6, -8.1, .8], [-8.6, -8.4, .95],
+      [-4.6, -9.4, .8], [-4.0, -9.3, .7],
+    ];
+    crates.forEach(([x, z, s], i) => k.crate(x, z, s, tints[i % tints.length]));
+    // Pallet debris: boards and stringers fan out of the mouth and bend east
+    // into the sand; a couple lean against the hull end while slat clusters
+    // mark pallets that collapsed under their own load.
+    k.trim(scene, add => {
+      const wood = [0x9c8a64, 0x8a7a52, 0x7a6a4a, 0x6b5c3e, 0xa4855e];
+      // The container's own footprint and every existing wreck collider are kept
+      // clear so no board ends up standing inside a wall or the sheared hold.
+      const inCont = (x, z) => {
+        const dx = x - (mx + 5.79), dz = z - (mz + 3.48);
+        const c = Math.cos(1.45), s = Math.sin(1.45);
+        return Math.abs(dx * c - dz * s) < 1.5 && Math.abs(dx * s + dz * c) < 2.35;
+      };
+      const held = (x, z) => colliders.some(cd => {
+        const min = cd.min || cd, max = cd.max || cd;
+        if (!min || (max.y ?? 0) < .5) return false;
+        return x > min.x - .3 && x < max.x + .3 && z > min.z - .3 && z < max.z + .3;
+      });
+      for (let i = 0; i < 44; i++) {
+        // Fan starts just past the ramp mouth and curves east into the court,
+        // bending around the sheared hold instead of through it.
+        const s = .8 + (i / 42) * 5.6, bend = Math.pow(s / 6.4, 1.5) * 4.2;
+        const cx = mx + ax * (4 + s) + bend, cz = mz + az * (4 + s);
+        const jx = (rnd() - .5) * (.6 + bend * 1.7), jz = (rnd() - .5) * (.6 + bend * 1.2);
+        if (inCont(cx + jx, cz + jz) || held(cx + jx, cz + jz)) continue;
+        const kind = rnd();
+        if (kind < .6) {                                  // deck boards lying flat
+          const len = 1.3 + rnd() * 1.7, yaw = rnd() * Math.PI;
+          add(cx + jx, .045, cz + jz, len, .06, .13 + rnd() * .08, wood[i % wood.length],
+            [0, yaw + (rnd() - .5) * .5, (rnd() - .5) * .12]);
+        } else if (kind < .85) {                          // stringer blocks
+          add(cx + jx, .09, cz + jz, .15 + rnd() * .06, .17, .45 + rnd() * .3,
+            wood[i % wood.length], [rnd() * .3 - .15, rnd() * Math.PI, 0]);
+        } else {                                          // collapsed slat fans
+          const fx = cx + jx, fz = cz + jz, yaw = rnd() * Math.PI;
+          for (let s = -2; s <= 2; s++)
+            add(fx + Math.cos(yaw) * s * .17, .04, fz + Math.sin(yaw) * s * .17,
+              1.15 + rnd() * .5, .05, .11, wood[(i + s + 5) % wood.length],
+              [0, yaw + (rnd() - .5) * .25, 0]);
+        }
+      }
+      // Boards propped off the hull cap and the container's west cap and south
+      // wall: azimuth orients them in plan, tilt lifts one end, and each centre
+      // sits half a board-length above its ground end.
+      add(-9.8, .6, -5.8, 2.15, .06, .14, wood[2], [0, 2.03, .59]);
+      add(-7.9, .7, -6.9, 1.62, .06, .13, wood[0], [0, -.245, 1.05]);
+      add(-5.6, .6, -8.9, 1.5, .07, .15, wood[3], [0, -1.57, .93]);
+    });
+  }
+
   // ---- separation trail: the tail sheared off and tumbled away, dragging a
   // path of small wreckage out behind it — peeled skin shards, wire harnesses
   // spooling loose from torn conduit runs, rivet strips popping out of skin
