@@ -1309,9 +1309,9 @@ function buildChinooksRest(scene, colliders) {
       g.add(m); return m;
     };
     add(7.6, 2.42, 2.8, .2, 1.27, 0, OLIVE);
-    add(1.67, 1.91, 2.32, -3.68, 1.04, 0, OLIVE2);
-    add(1.59, 1.01, 2.38, -3.73, 1.59, 0, 0x222e34);
-    add(.1, 1.12, 2.39, -3.94, 1.56, 0, OLIVE2).rotation.z = -.22;
+    // Cockpit tub: a short solid lower band; the canopy cage above it is built
+    // from sharp trim so nothing floats around the bevelled rounding below.
+    add(1.67, .95, 2.32, -3.68, .56, 0, OLIVE2);
     add(4.6,.68,1.6,.4,2.45,0,0x4a523c);
     add(1.5,1.3,1.3,3.32,2.5,0,OLIVE2);
     add(.9,.65,.9,-2.6,2.62,0,0x3a4034);
@@ -1348,7 +1348,47 @@ function buildChinooksRest(scene, colliders) {
         for (const x of [-2.85,-1.75,-.65,.45,1.55,2.65]) panel(x,1.27,side*1.432,.034,.84,.022,0x2c3327);
         for (let i=0; i<12; i++) panel(-2.9+i*.53,.3,side*1.19,.032,.032,.042,0x2c3327);
       }
+      // Cockpit cage: corner posts and rails carry the glazing above a solid
+      // lower fuselage band, so the interior reads through clear panes from
+      // every side while staying inside the old block footprint.
+      const FABRIC = 0x83936e, FRAME = 0x252921;
+      panel(-3.72,1.08,0,1.60,.07,2.30,0x3a4038);           // cabin floor
+      for (const px of [-4.44,-3.02]) for (const side of [-1,1])
+        panel(px,1.53,side*1.10,.09,1.06,.09,FRAME);        // corner posts
+      for (const side of [-1,1]) {
+        panel(-3.72,1.30,side*1.14,1.50,.24,.07,OLIVE2);    // opaque sill band under the glass
+        panel(-3.72,2.06,side*1.11,1.50,.05,.06,FRAME);     // torn-roof rim rail
+        panel(-3.90,1.17,side*.55,.62,.12,.48,FABRIC);      // seat cushion
+        panel(-3.60,1.45,side*.55,.07,.55,.44,FABRIC,[0,0,.18]); // reclined back
+        for (const pz of [.41,.69]) panel(-4.10,1.15,side*pz,.10,.07,.11,0x333931); // rudder pedals
+      }
+      panel(-4.47,1.19,0,.08,.62,2.30,OLIVE2);              // solid nose skin below the windscreen
+      panel(-3.00,1.45,0,.07,.90,2.24,0x2e342c);            // bulkhead at the hull face
+      panel(-4.42,1.50,0,.08,.09,2.30,FRAME);               // windscreen sill
+      for (const side of [-1,1]) panel(-4.40,1.80,side*1.10,.05,.60,.05,FRAME,[0,0,-.22]); // mullions
+      panel(-4.30,2.09,0,.06,.05,2.30,FRAME,[0,0,-.22]);    // windscreen top rail
+      panel(-3.02,2.06,0,.09,.05,2.28,FRAME);               // rear rim rail
+      // Instrument panel leaning back off the floor; gauges protrude both ways
+      // so they read as a cluster through the glazing from any side.
+      panel(-3.94,1.45,0,.06,.60,1.86,0x49504a,[0,0,-.30]);
+      panel(-3.86,1.72,0,.06,.06,1.90,0x2f352e,[0,0,-.30]); // glare shield
+      for (const z of [-.66,-.36,-.06,.24,.54]) panel(-3.92,1.50,z,.12,.08,.08,0x232823,[0,0,-.30]);
+      for (const z of [-.51,.39]) panel(-3.91,1.50,z,.12,.13,.16,0x79c096,[0,0,-.30]); // lit screens
+      // Control column between the seats with its grip bar.
+      panel(-4.02,1.30,0,.05,.40,.05,0x4a5148);
+      panel(-4.02,1.52,0,.05,.05,.34,0x4a5148);
     });
+    // Transparent glazing: raked windscreen plus side panes. Own material so
+    // the opaque trim cache stays clean; glass must not cast shadows.
+    const glazing = new THREE.MeshLambertMaterial({ color: 0xbfd4da, transparent: true, opacity: .22, depthWrite: false });
+    {
+      const ws = new THREE.Mesh(new THREE.BoxGeometry(.03,.60,2.28), glazing);
+      ws.position.set(-4.40,1.80,0); ws.rotation.z = -.22; g.add(ws);
+      for (const side of [-1,1]) {
+        const pane = new THREE.Mesh(new THREE.BoxGeometry(1.44,.60,.02), glazing);
+        pane.position.set(-3.72,1.74,side*1.155); g.add(pane);
+      }
+    }
     for (const side of [-1,1]) hullMark(g, 5.9, .84, 1.27, 1.425, side, paintNose);
     // The aft rotor is still attached to the torn-off tail.
     tube(.16,.52,-2.6,2.91,0,0x313832);
