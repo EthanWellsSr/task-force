@@ -53,11 +53,6 @@ grounded, spawn-to-spawn LOS blocked), and `node checks/perf.cjs` stays in budge
 adds meshes or draw calls. New colliders must not block doorways or spawns; the minimap prints every
 collider of height 1.2+ (main.js `buildMinimapBg`), so keep new props low or accept the silhouette.
 
-5. **Charring and embers on the burning tenements.** Three blocks burn with orange glow panels. Add
-   charred facade banding under the windows, scorch streaks running down from each opening, and an
-   ember flicker driven by the existing `updateSmoke` hook (main.js:1674) so the fire breathes. No new
-   colliders above doorway or graph height.
-
 7. **Sand drifts against every wall.** Chinook's Rest is flat sand to the boundary while Derrick
    Dunes has a real dune mesh beyond bounds. Pile low, wind-shaped drifts of sand against tenement
    walls and along the boundary using the same approach as the Derrick Dunes horizon work, plus a
