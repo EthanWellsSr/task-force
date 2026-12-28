@@ -53,12 +53,6 @@ grounded, spawn-to-spawn LOS blocked), and `node checks/perf.cjs` stays in budge
 adds meshes or draw calls. New colliders must not block doorways or spawns; the minimap prints every
 collider of height 1.2+ (main.js `buildMinimapBg`), so keep new props low or accept the silhouette.
 
-4. **Scatter a real debris field around the crash.** Between the forward fuselage (about
-   (389.4, 201.5)) and the torn tail there is almost nothing on the ground except soot decals. Add
-   scattered panels, strut pieces, seat fragments and cargo remnants using `p.container()` (with its
-   cargo markings option) and MapKit `trim` batching so draw calls stay low. Nothing may block the
-   graph waypoints or spawn LOS; run `node checks/arenas.cjs`.
-
 5. **Mark the airframe as a real aircraft.** The hull is bevel boxes with flat color. Add unit
    markings, stencils and panel lines to the fuselage via canvas-textured placards on the trim pass —
    tail number, faded squadron roundel or stripe, rivet seams along the belly. Keep it procedural
