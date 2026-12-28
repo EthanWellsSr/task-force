@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const THREE = require('../js/three.min.js');
-const source = ['graphics', 'maps', 'arenas', 'bots'].map(file =>
+const source = ['graphics', 'maps', 'plume', 'arenas', 'bots'].map(file =>
   fs.readFileSync(path.join(__dirname, '../js', file + '.js'), 'utf8')).join('\n');
 const { MAPS, losClear, rayWorld, Bot } = new Function('THREE',
   source + '\nreturn { MAPS, losClear, rayWorld, Bot };')(THREE);

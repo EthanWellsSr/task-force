@@ -37,6 +37,9 @@ const Plume = (() => {
   function build(height,water) {
     const uniforms = { field:{value:noiseTile()}, age:{value:0} };
     uniforms.spray = { value:water ? 1 : 0 };
+    // fade scales the whole cloud's opacity; callers looping a single blast
+    // (e.g. persistent fire sites) drive it to crossfade, everything else leaves it at 1.
+    uniforms.fade = { value:1 };
     const material = new THREE.ShaderMaterial({
       uniforms, transparent:true, depthWrite:false,
       vertexShader:`
@@ -49,6 +52,7 @@ const Plume = (() => {
         }`,
       fragmentShader:noise+`
         uniform float spray;
+        uniform float fade;
         varying vec3 entry, ray;
         void main() {
           vec3 dir=normalize(ray);
@@ -115,7 +119,7 @@ const Plume = (() => {
             if(accum.a>.986) break;
           }
           if(accum.a<.005) discard;
-          gl_FragColor=vec4(accum.rgb/accum.a,accum.a);
+          gl_FragColor=vec4(accum.rgb/accum.a,accum.a*fade);
         }`,
     });
     const volume = new THREE.Mesh(new THREE.BoxGeometry(1.44,1.42,1.44).translate(0,.71,0),material);

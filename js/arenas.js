@@ -943,7 +943,7 @@ function buildChinooksRest(scene, colliders) {
   floor(326, 150, 348, 344, ROAD, .016); floor(472, 108, 497, 298, ROAD, .016); floor(497, 154, 608, 186, ROAD, .02);
   floor(214, 312, 600, 334, ROAD, .02); floor(579, 186, 608, 334, ROAD, .016);
 
-  const plumes = [];
+  const fires = [];
   const smokePixels = new Uint8Array(128 * 128 * 4);
   const grain = surfaceGrain.image.data;
   for (let i = 0; i < 128*128; i++) {
@@ -957,23 +957,27 @@ function buildChinooksRest(scene, colliders) {
   const smokeMap = new THREE.DataTexture(smokePixels,128,128,THREE.RGBAFormat);
   smokeMap.magFilter = THREE.LinearFilter;
   smokeMap.needsUpdate = true;
+  // A burning site is two staggered Plume volumes sharing one burn cycle: while
+  // the older column cools and fades out, the younger one ignites and rises, so
+  // smoke curls upward and thins instead of cycling eight sprite phases.
   function plume(x,y,z,scale) {
-    for (let i = 0; i < 8; i++) {
-      const puff = new THREE.Sprite(new THREE.SpriteMaterial({
-        map:smokeMap, transparent:true, depthWrite:false,
-      }));
-      scene.add(puff);
-      plumes.push({ puff, x, y, z, scale, phase:i/8 });
+    for (let i = 0; i < 2; i++) {
+      const volume = Plume.build(scale*4.5, false);
+      volume.position.set(x, y, z);
+      scene.add(volume);
+      fires.push({ volume, phase: i/2 });
     }
   }
   function updateSmoke(time) {
-    for (const { puff, x, y, z, scale, phase } of plumes) {
-      const age = (time*.13 + phase) % 1;
-      const size = scale * (1.6 + age*4);
-      puff.position.set(x + scale*age*age*4, y + age*scale*7, z + age*scale*.8);
-      puff.scale.set(size,size,1);
-      puff.material.rotation = phase*13 + age;
-      puff.material.opacity = .65 * Math.min(1,age*10) * (1-age);
+    for (const { volume, phase } of fires) {
+      const age = (time + phase*13) % 13;
+      // Stay dark through the pale steam ignition, fade up once the column is
+      // glowing, then ease out before the reset; the staggered sibling keeps
+      // the site covered across every crossfade.
+      const rise = Math.min(1, Math.max(0, (age - 1) / 1.6));
+      const fall = Math.min(1, Math.max(0, (13 - age) / 3));
+      volume.material.uniforms.age.value = age;
+      volume.material.uniforms.fade.value = rise * fall;
     }
   }
   k.trim(scene, add => {
