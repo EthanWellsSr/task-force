@@ -53,10 +53,6 @@ grounded, spawn-to-spawn LOS blocked), and `node checks/perf.cjs` stays in budge
 adds meshes or draw calls. New colliders must not block doorways or spawns; the minimap prints every
 collider of height 1.2+ (main.js `buildMinimapBg`), so keep new props low or accept the silhouette.
 
-22. **A beacon still blinking.** Put a small red emissive strobe on the forward wreck's nose pylon or
-    the tail stub, pulsing on `updateSmoke`'s clock — an emergency beacon that outlived its crew. Emissive
-    only, no collider, verify it reads from both spawn clusters in Playwright.
-
 23. **Water tower landmark.** `p.waterTower()` (arenas.js:249) exists and Dead Lease uses it twice;
     Chinook's Rest has no vertical landmark besides tenements. Site one on the high east side where its
     silhouette reads from both spawn clusters, legs clear of graph lanes. Expect a taller minimap
