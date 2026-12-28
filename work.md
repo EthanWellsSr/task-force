@@ -53,10 +53,6 @@ grounded, spawn-to-spawn LOS blocked), and `node checks/perf.cjs` stays in budge
 adds meshes or draw calls. New colliders must not block doorways or spawns; the minimap prints every
 collider of height 1.2+ (main.js `buildMinimapBg`), so keep new props low or accept the silhouette.
 
-24. **Fuel depot by the garage house.** Group `p.tank()` drums (arenas.js:260) with rust-streaked
-    `k.barrel` rows and drip stains into a small depot story near the south shops, one tank on its side
-    with a stain field beneath. Colliders only where the tanks stand; barrels can stay decorative.
-
 25. **An abandoned flatbed.** `p.truck()` (arenas.js:285) is unused here. Park one tilted against a wall
     by the south shops, cargo pallets tumbled off the bed onto the sand, bed half-empty. Its collider
     must not pinch any doorway or lane — run `node checks/arenas.cjs`.
