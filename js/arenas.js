@@ -977,6 +977,12 @@ function buildChinooksRest(scene, colliders) {
   // frame; declared here so the smoke clock can reach it.
   const cloths = [];
   let clothMesh = null;
+  // The wreck's emergency strobe: unlit red lens that updateSmoke flashes on a
+  // hard cycle, dark between. Emissive only — no light source, no collider.
+  let beaconLens = null, beaconGlowMat = null;
+  const beaconCards = [];
+  const _beaconWp = new THREE.Vector3();
+  const beaconDim = new THREE.Color(0x3d0f07), beaconHot = new THREE.Color(0xff4526);
   const hash = n => {
     n = (n << 13) ^ n;
     return ((n * (n * n * 15731 + 789221) + 1376312589) & 0x7fffffff) / 0x7fffffff;
@@ -1064,6 +1070,24 @@ function buildChinooksRest(scene, colliders) {
         clothMesh.setMatrixAt(i, _cM);
       }
       clothMesh.instanceMatrix.needsUpdate = true;
+    }
+    // Emergency strobe: a narrow bright flash about every 1.4 s, then dark for
+    // the rest of the cycle — an aircraft beacon that outlived its crew.
+    if (beaconLens) {
+      const c = time % 1.4;
+      const b = c < .26 ? Math.pow(Math.sin(Math.PI * c / .26), 2.5) : 0;
+      beaconLens.material.color.lerpColors(beaconDim, beaconHot, b);
+      if (beaconGlowMat) {
+        beaconGlowMat.opacity = b;
+        // Stretch the halo with camera range: from the spawn clusters the base
+        // card is only a few pixels against the stucco, so grow it until the
+        // pulse reads, capped so walking up to the wreck never washes the view.
+        if (typeof G !== 'undefined' && G.camera) {
+          const d = G.camera.position.distanceTo(beaconLens.getWorldPosition(_beaconWp));
+          const s = Math.max(1, Math.min(2.6, d / 28));
+          for (const card of beaconCards) card.scale.setScalar(s);
+        }
+      }
     }
   }
   const TENS = [[-22, -40, 14, 9, 6], [2, -41, 12, 11, 7, true], [22, -46, 16, 14, 8], [44, -40, 14, 9, 8],
@@ -1651,6 +1675,43 @@ function buildChinooksRest(scene, colliders) {
       });
     }
     for (const side of [-1,1]) hullMark(g, 3.6, .9, 1.05, 1.175, side, paintTail);
+    // An emergency strobe outlived its crew: a bent whip antenna staked into the
+    // sheared tail carries a dark housing and an unlit red lens that updateSmoke
+    // flashes, dark between. The cap alone sat too low — every sp spawn looks
+    // through tenement rows at ground level — so the mast lifts the lens to about
+    // 6 m, where several spawns in both clusters have clear sight lines. Emissive
+    // only: no light source, no collider, and no trim per part beyond a base plate.
+    k.trim(g, add => add(.95, 3.6, 0, .34, .2, .34, 0x2a2e27));
+    const mast = new THREE.Mesh(new THREE.CylinderGeometry(.042, .058, 2.35, 8), k.mat(0x31352d));
+    mast.position.set(.95, 4.68, 0); mast.rotation.z = -.1; g.add(mast);
+    beaconLens = new THREE.Mesh(new THREE.SphereGeometry(.08, 10, 8),
+      new THREE.MeshBasicMaterial({ color: 0x3d0f07 }));
+    beaconLens.position.set(1.07, 6.02, 0);
+    g.add(beaconLens);
+    if (typeof document !== 'undefined') {
+      const cv = document.createElement('canvas'); cv.width = cv.height = 64;
+      const cx = cv.getContext('2d'), grad = cx.createRadialGradient(32, 32, 0, 32, 32, 32);
+      grad.addColorStop(0, 'rgba(255,64,30,1)');
+      grad.addColorStop(.34, 'rgba(255,48,20,1)');
+      grad.addColorStop(.7, 'rgba(255,40,16,.4)');
+      grad.addColorStop(1, 'rgba(255,36,14,0)');
+      cx.fillStyle = grad; cx.fillRect(0, 0, 64, 64);
+      // Solid core with a soft edge so the pulse paints red over stucco and smoke
+      // instead of blending into salmon against warm walls. Double-sided because
+      // a front-side card vanishes to an edge-on sliver from some halves of the
+      // map, which is exactly how the far spawns first saw the beacon.
+      beaconGlowMat = new THREE.MeshBasicMaterial({
+        map: new THREE.CanvasTexture(cv), transparent: true, depthWrite: false, opacity: 0,
+        side: THREE.DoubleSide });
+      // Two crossed cards so one face always shows the gradient; updateSmoke
+      // stretches them with camera range so the pulse still reads from the far
+      // spawn clusters without flaring up close.
+      for (const yaw of [0, Math.PI / 2]) {
+        const m = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 1.8), beaconGlowMat);
+        m.rotation.y = yaw; m.position.copy(beaconLens.position); g.add(m);
+        beaconCards.push(m);
+      }
+    }
     p.turned(p.x(397.9), p.z(245.5), 4.8, 2.3, -1.234, 2.1); p.turned(p.x(398.7), p.z(248.5), 2.6, 1, -1.234, 1.5, 2);
   }
   // Pooled aviation fuel still burns where the tail sheared off: a low site at
