@@ -53,11 +53,6 @@ grounded, spawn-to-spawn LOS blocked), and `node checks/perf.cjs` stays in budge
 adds meshes or draw calls. New colliders must not block doorways or spawns; the minimap prints every
 collider of height 1.2+ (main.js `buildMinimapBg`), so keep new props low or accept the silhouette.
 
-14. **Debris trail between fuselage and tail.** The two wreck groups sit about 45 m apart with
-    nothing between them but soot. Lay a separation-path trail of small fragments — panel shards,
-    wire runs, rivet strips, one detached skid — thinning as distance grows. Keep every fragment
-    low or spaced so the graph still routes; `node checks/arenas.cjs`.
-
 15. **Cockpit interior through the glass.** The forward cockpit block at arenas.js:1032 (0x222e34) is
     a solid dark box, so you see nothing through it. Add an instrument panel silhouette, seat frame
     and control column visible behind transparent glazing, matching the existing cabin-tube detail at
