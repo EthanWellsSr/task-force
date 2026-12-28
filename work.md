@@ -53,11 +53,6 @@ grounded, spawn-to-spawn LOS blocked), and `node checks/perf.cjs` stays in budge
 adds meshes or draw calls. New colliders must not block doorways or spawns; the minimap prints every
 collider of height 1.2+ (main.js `buildMinimapBg`), so keep new props low or accept the silhouette.
 
-27. **Rebar and rubble in the shelled house.** The half-roofless west house (storey call at
-    arenas.js:1189-1191) has clean slab edges where the shell took the roof. Add rebar prongs curling
-    out of the broken edges, a rubble pile under the missing half, and dust drifts against the remaining
-    walls. Keep the three door gaps (312, 329, 226) passable in `node checks/arenas.cjs`.
-
 28. **Sand blown indoors.** Wind that banks drifts outside should also creep in: low piles against
     interior door thresholds, window sills and stair bases inside the enterable buildings. Keep every
     pile below walkable clearance so waypoints still ground — verify with `node checks/arenas.cjs`.
