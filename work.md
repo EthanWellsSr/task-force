@@ -53,11 +53,6 @@ grounded, spawn-to-spawn LOS blocked), and `node checks/perf.cjs` stays in budge
 adds meshes or draw calls. New colliders must not block doorways or spawns; the minimap prints every
 collider of height 1.2+ (main.js `buildMinimapBg`), so keep new props low or accept the silhouette.
 
-21. **Street lighting.** Lamps exist only indoors (`lamp()` at arenas.js:1148-1152). Add exterior lamp
-    posts along the square, the main street and the arcade front, pushing positions into `p.lamps` so
-    the existing interior-lighting pass picks them up. Check that the extra lamps stay inside budget
-    (`node checks/perf.cjs`) and do not create bright pockets that break the even desert look.
-
 22. **A beacon still blinking.** Put a small red emissive strobe on the forward wreck's nose pylon or
     the tail stub, pulsing on `updateSmoke`'s clock — an emergency beacon that outlived its crew. Emissive
     only, no collider, verify it reads from both spawn clusters in Playwright.
