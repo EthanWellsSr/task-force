@@ -2874,6 +2874,88 @@ function buildChinooksRest(scene, colliders) {
     shaded(WOOD); shaded(STONE); shaded(pebs);
   }
 
+  // ---- street lighting: weathered iron lamp posts along the crash-side square,
+  // the main street's open shoulder, the arcade front and three corners of
+  // the crash-side square. Every post merges
+  // into one vertex-coloured mesh and every lens into a single emissive one, so
+  // the whole streetscape costs two draw calls like the utility poles below.
+  // Pure dressing with no colliders — nothing can pinch a doorway, spawn or
+  // graph lane — and each post's head is pushed into p.lamps so the interior
+  // lighting pass bakes their warm bleed beside every opening without putting
+  // light on open sand.
+  {
+    let seedL = 776103;
+    const rnd = () => ((seedL = (seedL * 16807) % 2147483647) / 2147483647);
+    const col = new THREE.Color();
+    const ironTone = () => { col.setHex(0x4a4438); return col.clone().multiplyScalar(.85 + rnd() * .3).getHex(); };
+    // [x, z, arm direction x, arm direction z] per post; the hood hangs 1.2 m out
+    // of the shaft in that direction. Street arms reach back over the road from
+    // the north shoulder, arcade posts face the plaza and square corners point
+    // into the crash site.
+    // The west shoulder stays clear: the TF spawn yard owns it from the gate out,
+    // so the line starts east of the gate posts and runs to the far end of town.
+    const LAMPS = [
+      [-9, 13.6, 0, 1], [0, 13.6, 0, 1], [10, 13.6, 0, 1], [24, 13.6, 0, 1],
+      [-9.87, 1.71, .27, -.96], [-4.61, 3.16, .27, -.96], [.68, 4.62, .27, -.96],
+      [-5.5, -1, -.75, -.67], [-4.5, -9, -.53, -.92], [-23.5, -6, .99, .15],
+    ];
+    const parts = [];   // iron: collar, tapered shaft, arm, brace and hood
+    const lens = [];    // warm glass under each hood
+    for (const [x, z, dx, dz] of LAMPS) {
+      const yaw = Math.atan2(-dz, dx);            // arm runs along +X before the turn
+      const put = (g, lx, ly, lz, c, rz) => {
+        if (rz) g.applyMatrix4(new THREE.Matrix4().makeRotationZ(rz));
+        g.translate(lx, ly, lz);
+        g.applyMatrix4(new THREE.Matrix4().makeRotationY(yaw));
+        g.translate(x, 0, z);
+        parts.push({ g, c });
+      };
+      put(new THREE.BoxGeometry(.34, .24, .34), 0, .12, 0, ironTone());
+      put(new THREE.CylinderGeometry(.058, .085, 4.3, 7), 0, 2.39, 0, ironTone());
+      put(new THREE.BoxGeometry(1.15, .085, .085), .62, 4.62, 0, ironTone());
+      put(new THREE.BoxGeometry(.62, .06, .06), .31, 4.3, 0, ironTone(), -.78);
+      put(new THREE.CylinderGeometry(.09, .3, .32, 8), 1.05, 4.42, 0, ironTone());
+      const glass = new THREE.BoxGeometry(.2, .14, .2);
+      glass.translate(1.05, 4.3, 0);
+      glass.applyMatrix4(new THREE.Matrix4().makeRotationY(yaw));
+      glass.translate(x, 0, z);
+      lens.push({ g: glass });
+      p.lamps.push([x, 4.1, z]);
+    }
+    // ---- merge the iron batch and the lenses separately: two meshes for every
+    // lamp on three streets. The lens mesh carries a flat warm emissive so the
+    // heads read as lit even at midday sun, like the indoor lamps above.
+    const merge = (list, hex) => {
+      const pos = [], nrm = [], vcol = [], idx = [];
+      let vc = 0;
+      for (const { g, c } of list) {
+        col.setHex(c ?? hex);
+        const pa = g.attributes.position.array, na = g.attributes.normal.array, ga = g.index.array;
+        for (let i = 0; i < pa.length; i += 3) {
+          pos.push(pa[i], pa[i + 1], pa[i + 2]); nrm.push(na[i], na[i + 1], na[i + 2]);
+          vcol.push(col.r, col.g, col.b);
+        }
+        for (let i = 0; i < ga.length; i++) idx.push(ga[i] + vc);
+        vc += pa.length / 3;
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      geo.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
+      geo.setAttribute('color', new THREE.Float32BufferAttribute(vcol, 3));
+      geo.setIndex(idx);
+      return geo;
+    };
+    const ironMesh = new THREE.Mesh(merge(parts), new THREE.MeshLambertMaterial({ vertexColors: true }));
+    ironMesh.name = 'street-iron';
+    ironMesh.castShadow = ironMesh.receiveShadow = true;
+    scene.add(ironMesh);
+    const lampMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+    lampMat.emissive.setHex(0x8a5a2c);
+    const lensMesh = new THREE.Mesh(merge(lens, 0xffe0a0), lampMat);
+    lensMesh.name = 'street-lamps';
+    scene.add(lensMesh);
+  }
+
   // ---- utility poles along the two main streets: weathered wooden posts on
   // the open shoulder of each lane, crossarms carrying three sagging
   // conductors per span. Pure dressing like the drifts below — no colliders
