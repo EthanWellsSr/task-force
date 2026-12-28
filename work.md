@@ -53,10 +53,6 @@ grounded, spawn-to-spawn LOS blocked), and `node checks/perf.cjs` stays in budge
 adds meshes or draw calls. New colliders must not block doorways or spawns; the minimap prints every
 collider of height 1.2+ (main.js `buildMinimapBg`), so keep new props low or accept the silhouette.
 
-17. **Boarded windows.** Every tenement window is intact glass or hot panel. Board a third of them
-    with diagonal plywood planks using the registered `plywood` finish kind — one plank per opening,
-    varied angles, some freshly nailed, some pried loose. Batch through trim so no new mesh per panel.
-
 18. **Doors that have seen better days.** Wall gaps are clean voids. Add door frames and hinges to a
     sample of them; hang one door off its lower hinge, wedge another open with a crate, plank one
     doorway shut entirely — but never seal a passage the graph needs. Verify lanes in
