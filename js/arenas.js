@@ -1855,6 +1855,107 @@ function buildChinooksRest(scene, colliders) {
   crateStack(3.6, -5.7, [.58, .5]); crateStack(5.9, -5.5, [.62]);
   crateStack(-31, 14.85, [.58, .5]); crateStack(-28.2, 15.3, [.62]);
   crateStack(23.6, -15.6, [.58, .5]); crateStack(31.5, -15.7, [.58, .5]);
+  // ---- arcade notices: weathered paper posted along the colonnade — market
+  // days and prices on the shopfront shutters, water rations taped to two
+  // column faces and one end of the block, so the walkways read as commerce.
+  // Quads parented to the arcade group: no collider and no trim entries.
+  const border = (ctx, w, h) => { ctx.strokeStyle = '#6a4a30'; ctx.lineWidth = 8; ctx.strokeRect(14, 14, w - 28, h - 28); };
+  const marketSheet = (ctx, w, h) => {
+    border(ctx, w, h);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#8c3a24';
+    ctx.font = 'italic bold 64px Georgia';
+    ctx.fillText('MARKET DAYS', w / 2, h * .24, w - 70);
+    ctx.fillStyle = '#3f4a36';
+    ctx.font = 'bold 38px Georgia';
+    ctx.fillText('THURSDAY & SUNDAY', w / 2, h * .46, w - 90);
+    ctx.font = 'italic 32px Georgia';
+    ctx.fillText('all stalls open till dusk', w / 2, h * .68, w - 100);
+    ctx.strokeStyle = 'rgba(63,74,54,.45)';
+    ctx.lineWidth = 3;
+    for (const y of [.83, .92]) { ctx.beginPath(); ctx.moveTo(w * .15, h * y); ctx.lineTo(w * .85, h * y); ctx.stroke(); }
+  };
+  const priceList = (ctx, w, h) => {
+    border(ctx, w, h);
+    ctx.fillStyle = '#8c3a24';
+    ctx.textAlign = 'center';
+    ctx.font = 'italic bold 46px Georgia';
+    ctx.fillText('THE LIST', w / 2, h * .11, w - 60);
+    const rows = [['dates', '5'], ['sugar', '4'], ['tea leaf', '6'], ['salt cake', '2']];
+    for (let r = 0; r < rows.length; r++) {
+      const [name, price] = rows[r], y = h * (.25 + .18 * r);
+      ctx.fillStyle = '#3f4a36';
+      ctx.font = 'bold 30px Georgia';
+      ctx.textAlign = 'left';
+      ctx.fillText(name, w * .15, y);
+      const after = w * .15 + ctx.measureText(name).width + 12;
+      ctx.strokeStyle = 'rgba(63,74,54,.4)';
+      ctx.lineWidth = 3;
+      ctx.setLineDash([4, 6]);
+      ctx.beginPath(); ctx.moveTo(after, y - 8); ctx.lineTo(w * .85 - 20, y - 8); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.textAlign = 'right';
+      ctx.fillText(price, w * .85, y);
+    }
+  };
+  const shopHours = (ctx, w, h) => {
+    border(ctx, w, h);
+    ctx.fillStyle = '#8c3a24';
+    ctx.textAlign = 'center';
+    ctx.font = 'italic bold 56px Georgia';
+    ctx.fillText('OPEN TILL SUNSET', w / 2, h * .42, w - 60);
+    ctx.fillStyle = '#3f4a36';
+    ctx.font = 'bold 30px Georgia';
+    ctx.fillText('cash or barter · no credit after noon', w / 2, h * .74, w - 50);
+  };
+  const waterNote = (ctx, w, h) => {
+    border(ctx, w, h);
+    ctx.fillStyle = '#8c3a24';
+    ctx.textAlign = 'center';
+    ctx.font = 'italic bold 72px Georgia';
+    ctx.fillText('WATER', w / 2, h * .26, w - 60);
+    ctx.fillStyle = '#3f4a36';
+    ctx.font = 'bold 38px Georgia';
+    ctx.fillText('DAWN & DUSK', w / 2, h * .5, w - 60);
+    ctx.strokeStyle = 'rgba(63,74,54,.45)';
+    ctx.lineWidth = 3;
+    for (let i = 0; i < 5; i++) {
+      ctx.beginPath(); ctx.moveTo(w * .2, h * (.62 + .06 * i)); ctx.lineTo(w * .8, h * (.62 + .06 * i)); ctx.stroke();
+    }
+  };
+  const noteTex = (w, h, paint) => {
+    if (!hasDoc) return null;
+    const canvas = document.createElement('canvas');
+    canvas.width = w; canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#e7dcbe';
+    ctx.fillRect(0, 0, w, h);
+    paint(ctx, w, h);
+    for (let i = 0; i < 130; i++) {
+      ctx.fillStyle = `rgba(118,94,64,${(.05 + srnd() * .09).toFixed(3)})`;
+      ctx.fillRect(srnd() * w, srnd() * h, 3, 2);
+    }
+    return new THREE.CanvasTexture(canvas);
+  };
+  const noteGeo = new THREE.PlaneGeometry(1, 1);
+  const notice = (tex, x, y, z, rotY, w, h) => {
+    if (!tex) return;
+    const m = new THREE.Mesh(noteGeo, new THREE.MeshLambertMaterial({ map: tex }));
+    m.position.set(x, y, z);
+    m.rotation.y = rotY;
+    m.scale.set(w, h, 1);
+    arcade.add(m);
+  };
+  const sheet = noteTex(512, 384, marketSheet), list = noteTex(360, 520, priceList);
+  const hours = noteTex(512, 336, shopHours), water = noteTex(384, 504, waterNote);
+  // Local arcade coords: shop shutters face the colonnade at z=-2.3, columns
+  // stand at x=-7.8+i*2.6 with their open-side faces at z=-5.45.
+  notice(sheet, -6.5, 1.5, -2.36, Math.PI, .72, .54);
+  notice(list, -1.3, 1.62, -2.36, Math.PI, .5, .72);
+  notice(hours, 3.9, 1.5, -2.36, Math.PI, .64, .42);
+  notice(water, -2.6, 1.6, -5.47, Math.PI, .38, .5);
+  notice(water, 5.2, 1.55, -5.47, Math.PI, .38, .5);
+  notice(sheet, 8.27, 1.6, -.4, Math.PI / 2, .6, .45);
   for (const [u, v, s] of [[338, 153, 1], [309, 178, 1.2], [315, 181, .9], [425, 133, 1.2], [431, 131, 1], [465, 114, 1.1], [573, 131, 1.3], [579, 141, 1.1],
     [640, 164, 1.3], [646, 170, 1], [263, 256, 1.2], [291, 252, 1], [312, 375, 1.2], [320, 383, 1], [401, 360, 1.2], [396, 352, .9], [538, 218, 1.1],
     [562, 240, 1.1], [540, 258, 1.2], [574, 250, 1], [523, 195, 1.1], [306, 222, .9], [444, 170, 1], [466, 212, 1], [507, 230, .9],
