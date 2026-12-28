@@ -1219,6 +1219,75 @@ function buildChinooksRest(scene, colliders) {
   scene.add(soot);
   plume(p.x(393), 2.6, p.z(222), 1);
 
+  // ---- the debris field: torn skin panels, strut bars, seat fragments and
+  // slivers fanned around both wreck groups and strung between them where the
+  // helicopter came apart. One trim batch carries every piece at a single draw
+  // call; pieces skip any footprint already held by a collider so nothing ends
+  // up standing inside a wall or planter. The two cargo containers placed in
+  // this block are the only new colliders here, and both sit against the
+  // wreckage where they merge with its hull instead of pinching a lane.
+  {
+    let seed = 29;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    const nose = [p.x(389.4), p.z(201.5)], tail = [p.x(397.9), p.z(245.5)];
+    const held = (x, z) => colliders.some(c => {
+      const min = c.min || c, max = c.max || c;
+      if (!min || (max.y ?? 0) < .5) return false;   // ground planes don't count
+      return x > min.x - .3 && x < max.x + .3 && z > min.z - .3 && z < max.z + .3;
+    });
+    const tints = [0x4b523c, 0x525a42, 0x3c423a, 0x2f3530, 0x494c40, 0x383e36,
+      0x62665c, 0x6d7168];   // bare alloy where the skin tore away
+    // Cargo remnants from the hold: one container blown open south of the nose,
+    // one section sheared low against the torn tail. Quarter-turned yaw keeps
+    // the cargo stencils on their long faces for paintCargo to letter. Placed
+    // before the scatter so its footprints are in colliders and no panel lands
+    // inside them.
+    p.container(p.x(376.5), p.z(175.8), 0, 0x5f6650, { hollow: true, len: 4.4 });
+    p.container(p.x(398.7), p.z(236.9), HALF_TURN, 0x8a5a40, { len: 3.6, h: 1.5 });
+    const field = [];
+    for (let i = 0; i < 170; i++) {
+      const pick = rnd();
+      let x, z;
+      if (pick < .4) {                                // fan around the nose tear
+        const a = rnd() * Math.PI * 2, r = 2.6 + Math.pow(rnd(), .7) * 7.5;
+        x = nose[0] + Math.cos(a) * r * .85; z = nose[1] + Math.sin(a) * r;
+      } else if (pick < .7) {                         // ring of the sheared tail
+        const a = rnd() * Math.PI * 2, r = 2.2 + Math.pow(rnd(), .7) * 6;
+        x = tail[0] + Math.cos(a) * r * .85; z = tail[1] + Math.sin(a) * r;
+      } else {                                        // the separation path between
+        const t = .1 + rnd() * .8, lat = (rnd() * 2 - 1) * (1.6 + rnd() * 4.5);
+        x = nose[0] + (tail[0] - nose[0]) * t + lat;
+        z = nose[1] + (tail[1] - nose[1]) * t + lat * .25;
+      }
+      if (held(x, z)) continue;
+      field.push([x, z]);
+    }
+    k.trim(scene, add => {
+      for (const [x, z] of field) {
+        const tint = tints[Math.floor(rnd() * tints.length)];
+        const kind = rnd(), yaw = rnd() * Math.PI;
+        if (kind < .34) {                             // hull skin panels
+          const w = .6 + rnd() * 1.3, d = 1 + rnd() * 1.6;
+          add(x, .05, z, w, .035, d, tint, [(rnd() - .5) * .5, yaw, (rnd() - .5) * .4]);
+        } else if (kind < .62) {                      // bent strut and rail bars
+          const len = 1.2 + rnd() * 2.2;
+          add(x, .07, z, .07 + rnd() * .05, .08, len, tint, [
+            (rnd() - .5) * .3, yaw + (rnd() - .5) * .8, (rnd() - .5) * .25]);
+        } else if (kind < .78 && field.length > 2) {  // seat fragments in pairs
+          const pan = rnd() * Math.PI;
+          add(x, .09, z, .5, .06, .48, 0x3f4a3e, [rnd() * .5 - .25, pan, (rnd() - .5) * .3]);
+          add(x + Math.sin(pan) * .3, .16, z + Math.cos(pan) * .3, .5, .46, .05, 0x44504a,
+            [1.9 + rnd() * .5, pan + Math.PI, (rnd() - .5) * .3]);
+        } else {                                      // slivers and crumpled chunks
+          const c = .1 + rnd() * .26;
+          add(x, c * .4, z, c, c * .7, c * (.7 + rnd()), tint,
+            [(rnd() - .5) * .8, rnd() * Math.PI, (rnd() - .5) * .8]);
+        }
+      }
+    });
+    k.paintCargo();
+  }
+
 
   // ---- edge of town: walls between the buildings that close the map
   const edge = (list) => p.fence(list, 3.2, WALL);
