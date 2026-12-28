@@ -1359,7 +1359,8 @@ function buildChinooksRest(scene, colliders) {
         panel(-3.72,1.30,side*1.14,1.50,.24,.07,OLIVE2);    // opaque sill band under the glass
         panel(-3.72,2.06,side*1.11,1.50,.05,.06,FRAME);     // torn-roof rim rail
         panel(-3.90,1.17,side*.55,.62,.12,.48,FABRIC);      // seat cushion
-        panel(-3.60,1.45,side*.55,.07,.55,.44,FABRIC,[0,0,.18]); // reclined back
+        panel(-3.60,1.50,side*.55,.07,.62,.44,FABRIC,[0,0,.18]); // reclined back
+        panel(-3.55,1.92,side*.55,.06,.10,.30,FABRIC);      // headrest bar
         for (const pz of [.41,.69]) panel(-4.10,1.15,side*pz,.10,.07,.11,0x333931); // rudder pedals
       }
       panel(-4.47,1.19,0,.08,.62,2.30,OLIVE2);              // solid nose skin below the windscreen
