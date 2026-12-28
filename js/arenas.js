@@ -1095,6 +1095,93 @@ function buildChinooksRest(scene, colliders) {
     mesh.castShadow = mesh.receiveShadow = true;
     return mesh;
   };
+  // ---- airframe paint. The hulls are bevelled boxes of flat colour; a real
+  // transport helicopter carries unit flash, stencils and riveted seams, so
+  // each flank gets one canvas stencil laid as a cut-out quad across the flat
+  // middle band — pale squadron stripe with a faded star roundel, serial and
+  // door stencils, chipped through by the shared surface grain the same way
+  // cargo lettering weathers. Panel seams and belly rivets ride the trim
+  // batches beside them; neither adds a collider or a shadow.
+  const hullMark = (group, w, h, cy, zOff, side, draw) => {
+    if (typeof document === 'undefined') return; // headless map checks have no canvas
+    const canvas = document.createElement('canvas');
+    canvas.width = 1024;
+    canvas.height = Math.round(1024 * h / w);
+    const ctx = canvas.getContext('2d');
+    draw(ctx, canvas.width, canvas.height);
+    const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    const grain = surfaceGrain.image.data;
+    for (let i = 0; i < img.data.length; i += 4) {
+      if (grain[i % grain.length] < 214) img.data[i + 3] = 0;
+    }
+    ctx.putImageData(img, 0, 0);
+    const map = new THREE.CanvasTexture(canvas);
+    map.anisotropy = 4;
+    const face = new THREE.Mesh(new THREE.PlaneGeometry(w, h),
+      new THREE.MeshLambertMaterial({ map, alphaTest: .35 }));
+    face.position.set(0, cy, side * zOff);
+    face.rotation.y = side > 0 ? 0 : Math.PI;
+    group.add(face);
+  };
+  const PALE = '#b5ae96', INK = '#31362a';
+  // Five-point star inside a worn ring: the squadron mark, sun-bleached.
+  const roundel = (ctx, x, y, r) => {
+    ctx.strokeStyle = PALE;
+    ctx.lineWidth = r * .22;
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = PALE;
+    ctx.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * .38 : r * .82;
+      if (i) ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
+      else ctx.moveTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
+    }
+    ctx.closePath(); ctx.fill();
+  };
+  // Faded squadron flash running the flank: pale band with dark pinstripes
+  // and a sand-coloured unit block toward the tail end of the stripe.
+  const stripe = (ctx, w, h, from, to) => {
+    const top = h * .42, band = h * .3;
+    ctx.fillStyle = '#3d4236';
+    ctx.fillRect(from, top - h * .05, to - from, h * .04);
+    ctx.fillRect(from, top + band + h * .01, to - from, h * .04);
+    ctx.fillStyle = PALE;
+    ctx.fillRect(from, top, to - from, band);
+    ctx.fillStyle = '#a59061';
+    ctx.fillRect(to - w * .12, top + h * .03, w * .11, band - h * .06);
+  };
+  const paintNose = (ctx, w, h) => {
+    stripe(ctx, w, h, w * .02, w * .97);
+    roundel(ctx, w * .16, h * .57, h * .34);
+    ctx.fillStyle = PALE;
+    ctx.font = 'bold 24px monospace';
+    ctx.fillText('NO STEP', w * .03, h * .2);
+    ctx.fillText('RESCUE', w * .36, h * .2);
+    ctx.fillStyle = INK;
+    ctx.font = 'bold 46px monospace';
+    ctx.fillText('TFXU 470219', w * .52, h * .86);
+  };
+  const paintTail = (ctx, w, h) => {
+    // The tear shears this section's paint away at the forward end: a ragged
+    // notch out of the stripe before the grain pass gets it.
+    stripe(ctx, w, h, 0, w * .97);
+    ctx.globalCompositeOperation = 'destination-out';
+    let seed = 61;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    for (let y = 0; y <= h; y += h / 9) ctx.lineTo(w * (.05 + rnd() * .09), y);
+    ctx.lineTo(0, h);
+    ctx.closePath(); ctx.fill();
+    ctx.globalCompositeOperation = 'source-over';
+    roundel(ctx, w * .17, h * .57, h * .26);
+    ctx.fillStyle = PALE;
+    ctx.font = 'bold 30px monospace';
+    ctx.fillText('RESCUE', w * .34, h * .2);
+    ctx.fillStyle = INK;
+    ctx.font = 'bold 68px monospace';
+    ctx.fillText('TFXU 470219', w * .3, h * .87);
+  };
   {
     const HLEN = 7.7, g = wreck(389.4, 201.5, -1.349);
     const add = (w, h, d, x, y, z, color) => {
@@ -1137,8 +1224,13 @@ function buildChinooksRest(scene, colliders) {
         panel(-.91,1.96,side*1.405,1.52,.066,.05,0x282e23);
         for (let i=0; i<25; i++) panel(-3+i*.263,1.07,side*1.413,.031,.031,.03,0x2c3327);
         for (let i=0; i<7; i++) panel(3.12+i*.073,1.53,side*1.4,.044,.25,.03,0x242b21);
+        // Frame stations down the flank and a rivet seam hugging the belly
+        // curve below the paint band; both stay proud of the decal plane.
+        for (const x of [-2.85,-1.75,-.65,.45,1.55,2.65]) panel(x,1.27,side*1.432,.034,.84,.022,0x2c3327);
+        for (let i=0; i<12; i++) panel(-2.9+i*.53,.3,side*1.19,.032,.032,.042,0x2c3327);
       }
     });
+    for (const side of [-1,1]) hullMark(g, 5.9, .84, 1.27, 1.425, side, paintNose);
     // The aft rotor is still attached to the torn-off tail.
     tube(.16,.52,-2.6,2.91,0,0x313832);
     tube(.375,.16,-2.6,3.1,0,0x272b2d);
@@ -1195,9 +1287,16 @@ function buildChinooksRest(scene, colliders) {
           if (kind < .5) add(x, .03 + rnd() * .02, z, .5 + rnd() * 1.9, .02 + rnd() * .03, .08 + rnd() * .3, tint);
           else if (kind < .8) { const c = .12 + rnd() * .2; add(x, c / 2, z, c, c, c * (.6 + rnd()), tint); }
           else add(x, .04, z, 1.6 + rnd(), .04, .1, tint);
+          // Panel seams down the tail flanks and rivets on their belly curve,
+          // riding the same batch as the shrapnel.
+          for (const side of [-1,1]) {
+            for (const x of [-1.4,-.5,.4]) add(x,1.05,side*1.172,.03,.9,.024,0x2c3327);
+            for (let i=0; i<8; i++) add(-1.6+i*.46,.3,side*1.075,.03,.03,.04,0x2c3327);
+          }
         }
       });
     }
+    for (const side of [-1,1]) hullMark(g, 3.6, .9, 1.05, 1.175, side, paintTail);
     p.turned(p.x(397.9), p.z(245.5), 4.8, 2.3, -1.234, 2.1); p.turned(p.x(398.7), p.z(248.5), 2.6, 1, -1.234, 1.5, 2);
   }
   // Blend soot into the sand with the same grain as the airborne smoke.
