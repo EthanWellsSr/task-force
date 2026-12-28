@@ -53,11 +53,6 @@ grounded, spawn-to-spawn LOS blocked), and `node checks/perf.cjs` stays in budge
 adds meshes or draw calls. New colliders must not block doorways or spawns; the minimap prints every
 collider of height 1.2+ (main.js `buildMinimapBg`), so keep new props low or accept the silhouette.
 
-8. **Dress out the market stalls and arcade.** Six stalls are canopies over plain produce boxes. Add
-   striped awnings (canvas texture), more varied goods under the tables, crates stacked behind them
-   (`p.container()`), and hand-painted stall signs on placards. Extend into the angled arcade with a
-   few wall-mounted notices so the walkways read as commerce, not geometry.
-
 9. **Sign the town.** Dead Lease returns `signs:` and `clock:` entries and scenery.js:495 renders them
    via `officeSigns`. Give Chinook's Rest a gate sign naming CHINOOK'S REST (maps.js:738 holds the
    display name), plus storefront placards on the shop row. Either generalize the scenery.js desert
