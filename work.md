@@ -53,12 +53,6 @@ grounded, spawn-to-spawn LOS blocked), and `node checks/perf.cjs` stays in budge
 adds meshes or draw calls. New colliders must not block doorways or spawns; the minimap prints every
 collider of height 1.2+ (main.js `buildMinimapBg`), so keep new props low or accept the silhouette.
 
-3. **Rebuild the rotor blades.** Both wrecks use plain thin boxes (5.6 x .07 x .42) for blades, which
-   is why they read as drawn-on lines. Give each blade a tapered root-to-tip chord, a slight pitch
-   twist along its length and a rounded tip; bend one of the forward-wreck blades down onto the sand
-   and scatter fragments near the torn tail at about (397.9, 245.5). Keep colliders where they are or
-   update them consistently.
-
 4. **Scatter a real debris field around the crash.** Between the forward fuselage (about
    (389.4, 201.5)) and the torn tail there is almost nothing on the ground except soot decals. Add
    scattered panels, strut pieces, seat fragments and cargo remnants using `p.container()` (with its
