@@ -53,10 +53,6 @@ grounded, spawn-to-spawn LOS blocked), and `node checks/perf.cjs` stays in budge
 adds meshes or draw calls. New colliders must not block doorways or spawns; the minimap prints every
 collider of height 1.2+ (main.js `buildMinimapBg`), so keep new props low or accept the silhouette.
 
-20. **Laundry lines.** Ropes strung between tenement walls with a few cloth rectangles hanging, swaying
-    slightly on the `updateSmoke` time so the town still has occupants who left in a hurry. Keep every
-    rope above head height and out of graph lanes; no colliders.
-
 21. **Street lighting.** Lamps exist only indoors (`lamp()` at arenas.js:1148-1152). Add exterior lamp
     posts along the square, the main street and the arcade front, pushing positions into `p.lamps` so
     the existing interior-lighting pass picks them up. Check that the extra lamps stay inside budget
