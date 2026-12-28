@@ -3296,6 +3296,114 @@ function buildChinooksRest(scene, colliders) {
     scene.add(bandMesh);
   }
 
+  // The abandoned flatbed: slammed nose-first into the bakery's west wall just
+  // south of its door, so the bed lies along the yard strip between the burnt
+  // hulk and the yard fence with no lane or doorway pinched. Bed open and half
+  // empty, pallets tumbled out onto the sand behind it. One turned hull for the
+  // whole vehicle; every plank rides instanced trim batches so the town stays
+  // in budget.
+  {
+    const X = 10.5, Z = 9.6, YAW = -1.75, ROLL = .08;
+    const PAINT = 0x837f61, PAINT2 = 0x938c6d, RUST = 0x7c4a2e, CHASS = 0x2b2926,
+      GLASSC = 0x394143, RAIL = 0x6e6a5c, WOOD = 0xa98957, WOODO = 0x8f7142,
+      CRATEC = 0x9a7c4e;
+    const g = new THREE.Group();
+    g.position.set(X, 0, Z);
+    g.rotation.order = 'YZX';
+    g.rotation.y = YAW; g.rotation.z = ROLL;
+    // Tagged like p.truck/p.car so the nuke cinematic tilts it in the blast
+    // instead of scorching it as scenery.
+    g.userData.vehicleHeight = 2.7;
+    scene.add(g);
+    k.trim(g, add => {
+      // chassis and running gear shadows
+      for (const s of [-1, 1]) add(s * .6, .62, -.05, .14, .22, 7.6, CHASS);
+      // nose: bumper, grille slab and bars, hood
+      add(0, .78, -3.86, 2.3, .34, .16, RAIL);
+      add(0, 1.16, -3.82, 1.9, .5, .1, 0x3a3f41);
+      for (let i = 0; i < 4; i++) add(0, .98 + i * .12, -3.76, 1.7, .05, .06, 0x565b5d);
+      add(0, 1.02, -3.1, 1.86, .78, 1.5, PAINT);
+      add(0, 1.44, -3.1, 1.5, .06, 1.5, PAINT2);
+      // cab, raked windshield, roof, mirrors and door seams
+      add(0, 1.72, -1.8, 2.16, 1.55, 1.7, PAINT);
+      add(0, 1.98, -2.6, 1.8, .9, .05, GLASSC, [-.3, 0, 0]);
+      add(0, 2.4, -2.66, 1.9, .07, .07, PAINT);
+      add(0, 2.56, -1.85, 2.2, .1, 1.75, PAINT);
+      for (const s of [-1, 1]) {
+        add(s * 1.16, 2.14, -2.5, .05, .26, .16, RAIL);
+        add(s * 1.085, 1.6, -2.35, .03, 1.3, .03, CHASS);
+        add(s * 1.085, 1.6, -1.25, .03, 1.3, .03, CHASS);
+      }
+      // headboard, deck planks, side channels and stakes
+      add(0, 1.75, -1.02, 2.3, 1.3, .1, PAINT);
+      add(0, 1.6, -.94, 2.2, .9, .04, WOODO);
+      for (let i = 0; i < 15; i++) add(0, 1.02, -.85 + i * .3, 2.3, .06, .26, i % 2 ? WOOD : WOODO);
+      for (const s of [-1, 1]) add(s * 1.16, .98, 1.3, .1, .26, 4.9, RAIL);
+      const posts = [[-1, -.9], [-1, -.1], [-1, .7], [-1, 3.1], [1, -.9], [1, -.1], [1, .7], [1, 1.5], [1, 2.3], [1, 3.1]];
+      for (const [s, z] of posts) add(s * 1.16, 1.62, z, .09, 1.2, .09, WOODO);
+      add(1.16, 2.16, 1.1, .07, .1, 4.8, WOODO);
+      add(-1.16, 2.16, -.5, .07, .1, 2.2, WOODO);
+      add(-1.16, 2.16, 2.7, .07, .1, 1.2, WOODO);
+      // one stake snapped off and lying across the deck, plus rust weeps
+      add(.55, 1.1, .2, .09, .08, 1.3, WOODO, [0, .5, Math.PI / 2]);
+      for (const [x, y, z, w, h, d] of [[1.17, .8, 2.4, .02, .5, .3], [-1.17, .7, -.4, .02, .6, .4],
+        [1.17, 1.9, -1.05, .02, .4, .3], [-.7, 1.08, 3.4, .5, .02, .3], [.3, 1.08, -.2, .6, .02, .25]])
+        add(x, y, z, w, h, d, RUST);
+      // cargo left behind: two crates and a pallet stack against the headboard
+      add(-.6, 1.53, -.35, .9, .9, .9, CRATEC);
+      add(-.6, 1.53, -.35, .94, .07, .94, WOODO);
+      add(.55, 1.24, .5, .7, .7, .7, CRATEC, [0, .35, Math.PI / 2]);
+      add(0, 1.1, 2.6, 1.2, .07, 1.0, WOODO);
+      add(0, 1.18, 2.6, 1.1, .05, .9, WOOD);
+    });
+    p.wheels(g, [-2.85, 1.9, 3.1].flatMap(v => [[-1.06, v], [1.06, v]]), .5, .34);
+    // sand drifted against the dipped side and half-buried wheels; no collider
+    k.trim(g, add => {
+      for (const [x, y, z, w, h, d] of [[1.7, .2, 1.2, 1.0, .4, 4.4], [1.5, .3, -2.6, .8, .6, 1.6],
+        [-1.6, .15, 3.0, .8, .3, 1.8], [0, .12, -4.2, 2.4, .24, .7]])
+        add(x, y, z, w, h, d, SAND);
+    });
+    // the tailgate lies flat on the sand behind the bed, swung off its hinges
+    const tg = new THREE.Group();
+    tg.position.set(X + Math.sin(YAW) * 4.6, 0, Z + Math.cos(YAW) * 4.6);
+    tg.rotation.order = 'YXZ';
+    tg.rotation.y = YAW + .5; tg.rotation.x = .12;
+    scene.add(tg);
+    k.trim(tg, add => {
+      for (let i = 0; i < 4; i++) add(0, .08, -.36 + i * .24, 2.3, .05, .2, i % 2 ? WOODO : WOOD);
+      add(0, .07, .55, 2.3, .06, .08, RAIL);
+    });
+    // pallets tumbled off the bed onto the sand at their own angles
+    const pallet = (x, z, yaw, tilt) => {
+      const pg = new THREE.Group();
+      pg.position.set(x, tilt[0] ? .3 : 0, z);
+      pg.rotation.order = 'YXZ';
+      pg.rotation.y = yaw; pg.rotation.x = tilt[0]; pg.rotation.z = tilt[1];
+      scene.add(pg);
+      k.trim(pg, add => {
+        for (const s of [-1, 1]) {
+          add(0, .04, s * .42, 1.2, .08, .1, WOODO);
+          add(0, .04, 0, 1.2, .06, .12, WOODO);
+        }
+        for (let i = 0; i < 5; i++)
+          add(0, .1, -.4 + i * .2, 1.2, .035, .15, i % 2 ? WOOD : WOODO);
+      });
+    };
+    pallet(5.9, 7.9, .6, [0, 0]);
+    pallet(6.4, 10.4, 2.4, [-1.15, 0]);
+    pallet(4.9, 9.6, -.4, [Math.PI * .98, .15]);
+    pallet(4.4, 6.9, .35, [0, -.1]);
+    // a crate or two spilled with the pallets: one trampled flat on the west
+    // side, one left against the bakery wall south of its door for unloading
+    k.box(6.6, .3, 7.3, .8, .6, .8, CRATEC, { solid: false });
+    k.trim(scene, add => {
+      add(6.6, .52, 7.3, .84, .06, .84, WOODO);
+      add(12.7, .25, 5.7, .7, .5, .7, CRATEC);
+      add(12.7, .43, 5.7, .74, .05, .74, WOODO);
+    });
+    p.turned(X, Z, 2.7, 8.2, YAW, 2.7);
+  }
+
   p.boundary(W,D,true);
   const spawns = {
     tf: p.points([[221, 334], [233, 311], [262, 334], [284, 328], [260, 285], [289, 270], [308, 370], [313, 350]]),
