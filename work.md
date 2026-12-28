@@ -53,12 +53,7 @@ grounded, spawn-to-spawn LOS blocked), and `node checks/perf.cjs` stays in budge
 adds meshes or draw calls. New colliders must not block doorways or spawns; the minimap prints every
 collider of height 1.2+ (main.js `buildMinimapBg`), so keep new props low or accept the silhouette.
 
-5. **Mark the airframe as a real aircraft.** The hull is bevel boxes with flat color. Add unit
-   markings, stencils and panel lines to the fuselage via canvas-textured placards on the trim pass —
-   tail number, faded squadron roundel or stripe, rivet seams along the belly. Keep it procedural
-   (canvas drawing), matching the house style of `placard` in scenery.js.
-
-6. **Charring and embers on the burning tenements.** Three blocks burn with orange glow panels. Add
+5. **Charring and embers on the burning tenements.** Three blocks burn with orange glow panels. Add
    charred facade banding under the windows, scorch streaks running down from each opening, and an
    ember flicker driven by the existing `updateSmoke` hook (main.js:1674) so the fire breathes. No new
    colliders above doorway or graph height.
