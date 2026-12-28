@@ -53,11 +53,6 @@ grounded, spawn-to-spawn LOS blocked), and `node checks/perf.cjs` stays in budge
 adds meshes or draw calls. New colliders must not block doorways or spawns; the minimap prints every
 collider of height 1.2+ (main.js `buildMinimapBg`), so keep new props low or accept the silhouette.
 
-13. **Rotor-wash scour marks.** The sand under the forward rotor hub is as clean as everywhere else.
-    Add a radial scrape pattern — darker, slightly displaced sand with streaks pointing away from the
-    impact — as an InstancedMesh decal batch alongside the soot at arenas.js:1097. Decals only; no
-    collider, no graph effect.
-
 14. **Debris trail between fuselage and tail.** The two wreck groups sit about 45 m apart with
     nothing between them but soot. Lay a separation-path trail of small fragments — panel shards,
     wire runs, rivet strips, one detached skid — thinning as distance grows. Keep every fragment
