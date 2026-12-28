@@ -973,6 +973,10 @@ function buildChinooksRest(scene, colliders) {
   // batches so updateSmoke can breathe colour into them every frame; the char itself
   // rides the ordinary trim batches and never becomes a collider.
   const glows = [], embers = [];
+  // Hanging cloth rides its own instanced batch that updateSmoke swings each
+  // frame; declared here so the smoke clock can reach it.
+  const cloths = [];
+  let clothMesh = null;
   const hash = n => {
     n = (n << 13) ^ n;
     return ((n * (n * n * 15731 + 789221) + 1376312589) & 0x7fffffff) / 0x7fffffff;
@@ -983,6 +987,7 @@ function buildChinooksRest(scene, colliders) {
   const flameCold = new THREE.Color(0x93380f), flameHot = new THREE.Color(0xffb33b);
   const emberBase = new THREE.Color(0xffa63c), emberTip = new THREE.Color(0x6e1c06);
   const _glowC = new THREE.Color(), _embC = new THREE.Color(), _embM = new THREE.Matrix4();
+  const _cA = new THREE.Matrix4(), _cB = new THREE.Matrix4(), _cM = new THREE.Matrix4();
   const smokePixels = new Uint8Array(128 * 128 * 4);
   const grain = surfaceGrain.image.data;
   for (let i = 0; i < 128*128; i++) {
@@ -1045,6 +1050,20 @@ function buildChinooksRest(scene, colliders) {
       }
       emberMesh.instanceMatrix.needsUpdate = true;
       emberMesh.instanceColor.needsUpdate = true;
+    }
+    // Sheets swing on the same clock: a slow pendulum about the rope axis plus a
+    // faster flutter about vertical, both detuned per cloth so the row never
+    // breathes in unison. The pins stay put; only the leaf below them moves.
+    if (clothMesh) {
+      for (let i = 0; i < cloths.length; i++) {
+        const c = cloths[i];
+        _cA.makeRotationAxis(c.d, .05 * Math.sin(time * .85 + c.ph) + .028 * Math.sin(time * 2.13 + c.ph * 1.7));
+        _cB.makeRotationY(c.psi * Math.sin(time * 1.31 + c.ph * 2.3));
+        _cM.makeTranslation(c.x, c.y, c.z);
+        _cM.multiply(_cA).multiply(_cB).multiply(c.rest);
+        clothMesh.setMatrixAt(i, _cM);
+      }
+      clothMesh.instanceMatrix.needsUpdate = true;
     }
   }
   const TENS = [[-22, -40, 14, 9, 6], [2, -41, 12, 11, 7, true], [22, -46, 16, 14, 8], [44, -40, 14, 9, 8],
@@ -1179,6 +1198,136 @@ function buildChinooksRest(scene, colliders) {
     for (let i = 0; i < embers.length; i++) emberMesh.setColorAt(i, new THREE.Color(0xffa63c));
     emberMesh.frustumCulled = false;
     scene.add(emberMesh);
+  }
+
+  // ---- clotheslines: twine strung wall-to-wall across every alley notch in the
+  // tenement ring and down the gaps of both side rows, sheets still pinned to
+  // them. The residents left mid-departure; from inside town the lines read
+  // against the sky notches over the 3.1 m boundary. Ropes and pegs ride one
+  // merged vertex-colored mesh and the cloth an instanced batch updateSmoke
+  // swings, so the whole scatter costs two draw calls and zero colliders: every
+  // anchor sits proud of a wall face in open air, the lowest pin stays above
+  // head height after sag, and no graph lane passes under any span.
+  {
+    // [anchor on the first wall face, anchor on the second, cloth count]; each
+    // anchor sits just clear of a window band so the rope reads as tied between
+    // storeys rather than across glass.
+    const LINES = [
+      [[-14.9, 5.9, -40.0], [-4.1, 5.5, -41.2], 4],   // north notch A-B
+      [[8.1, 5.6, -41.0], [13.9, 6.0, -44.6], 2],     // north notch B-C
+      [[30.1, 6.0, -44.5], [36.9, 5.6, -42.0], 3],    // north notch C-D
+      [[55.9, 6.5, -20.5], [57.9, 6.3, -6.5], 4],     // east column gap E-F
+      [[57.9, 6.1, 6.0], [56.9, 5.5, 13.5], 2],       // east column gap F-G
+      [[-57.9, 6.9, 10.5], [-57.9, 6.8, 20.5], 3],    // west column gap L-M
+      [[-40.0, 6.1, -17.1], [-41.0, 4.9, -27.9], 4],  // interior alley J-K
+      [[26.1, 6.5, 29.5], [32.9, 6.1, 31.0], 2],      // south notch I-H
+    ];
+    let seed = 815;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    const up = new THREE.Vector3(0, 1, 0);
+    const parts = [];
+    const col = new THREE.Color();
+    for (const [A, B, n] of LINES) {
+      const d = new THREE.Vector3(B[0] - A[0], B[1] - A[1], B[2] - A[2]);
+      const span = d.length();
+      d.normalize();
+      const sag = Math.min(.5, .045 * span) + rnd() * .06;
+      // Point on the parabola: endpoints exact, midspan pulled down by 4*sag.
+      const P = t => [A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t - sag * 4 * t * (1 - t), A[2] + (B[2] - A[2]) * t];
+      // Parabolic twine with the same ring construction as utility conductors.
+      const N = 18, RAD = 4, ROPE = .024;
+      const pos = [], idx = [];
+      for (let i = 0; i <= N; i++) {
+        const t = i / N;
+        const a = P(Math.max(0, i - 1) / N), b = P(Math.min(N, i + 1) / N);
+        const dy = b[1] - a[1], dz = b[2] - a[2], tl = Math.hypot(dy, dz) || 1;
+        const by = -dz / tl, bz = dy / tl;
+        for (let j = 0; j < RAD; j++) {
+          const th = Math.PI * 2 * j / RAD;
+          pos.push(A[0] + (B[0] - A[0]) * t + ROPE * Math.cos(th),
+            A[1] + (B[1] - A[1]) * t - sag * 4 * t * (1 - t) + ROPE * Math.sin(th) * by,
+            A[2] + (B[2] - A[2]) * t + ROPE * Math.sin(th) * bz);
+        }
+      }
+      for (let i = 0; i < N; i++) for (let j = 0; j < RAD; j++) {
+        const r0 = i * RAD + j, r1 = i * RAD + (j + 1) % RAD;
+        idx.push(r0, r0 + RAD, r1 + RAD, r0, r1 + RAD, r1);
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      geo.setIndex(idx);
+      geo.computeVertexNormals();
+      parts.push({ g: geo, c: 0x635542 });
+      // Sheets pinned along the line, hanging straight down from their pin.
+      for (let i = 0; i < n; i++) {
+        const t = Math.min(.9, Math.max(.1, (i + .5) / n + (rnd() - .5) * .14));
+        const [x, y, z] = P(t);
+        cloths.push({ x, y: y - .02, z, ph: rnd() * 6.28, psi: .04 + rnd() * .05, d,
+          rest: new THREE.Matrix4().makeBasis(d, up, new THREE.Vector3().crossVectors(d, up).normalize())
+            .multiply(new THREE.Matrix4().makeScale(.65 + rnd() * .6, 1.0 + rnd() * .7, 1)) });
+        parts.push({ g: new THREE.BoxGeometry(.055, .12, .04)
+          .applyMatrix4(new THREE.Matrix4().makeRotationY(Math.atan2(-d.z, d.x)).setPosition(x, y + .03, z)), c: 0x4a3826 });
+      }
+    }
+    // Merge the tubes and pegs into one mesh carrying vertex colors.
+    const mp = [], mn = [], mc = [], mi = [];
+    let vc = 0;
+    for (const { g, c } of parts) {
+      col.setHex(c);
+      const pa = g.attributes.position.array, na = g.attributes.normal.array, ga = g.index.array;
+      for (let i = 0; i < pa.length; i += 3) {
+        mp.push(pa[i], pa[i + 1], pa[i + 2]); mn.push(na[i], na[i + 1], na[i + 2]);
+        mc.push(col.r, col.g, col.b);
+      }
+      for (let i = 0; i < ga.length; i++) mi.push(ga[i] + vc);
+      vc += pa.length / 3;
+    }
+    const lineGeo = new THREE.BufferGeometry();
+    lineGeo.setAttribute('position', new THREE.Float32BufferAttribute(mp, 3));
+    lineGeo.setAttribute('normal', new THREE.Float32BufferAttribute(mn, 3));
+    lineGeo.setAttribute('color', new THREE.Float32BufferAttribute(mc, 3));
+    lineGeo.setIndex(mi);
+    const lineMesh = new THREE.Mesh(lineGeo, new THREE.MeshLambertMaterial({ vertexColors: true }));
+    lineMesh.name = 'laundry-lines';
+    // Ropes are too thin to shadow anything real; casting them drops hairline
+    // bands on the cloth underneath every pin.
+    lineMesh.castShadow = false;
+    scene.add(lineMesh);
+    // Cloth shading built from plain arrays so headless map checks can build it
+    // too: fold streaks down the grain, creases across it, a sun-bleached top
+    // and a wind-torn hem cut out by alpha test.
+    const TW = 48, TH = 64, texPx = new Uint8Array(TW * TH * 4);
+    for (let y = 0; y < TH; y++) for (let x = 0; x < TW; x++) {
+      const u = x / (TW - 1), v = y / (TH - 1);
+      let s = .8 + .09 * Math.sin(u * Math.PI * 5 + .7) + .05 * Math.sin(u * 11 + 2.1) + .04 * Math.sin(v * 26 + u * 3);
+      if (y % 9 === 4) s *= .9;
+      if (v < .1) s *= 1.1;
+      const hem = .84 + .13 * sh(x * 7 + 3);
+      if (v > hem - .16) s *= .82;
+      // Clamp: the bleach boost can push s past 1.0 and raw bytes would wrap
+      // mod 256 into near-black blue texels along the top edge of every sheet.
+      const lum = Math.min(255, s * 250 | 0), bleached = Math.min(255, s * 244 | 0);
+      texPx.set([lum, lum, bleached, v > hem ? 0 : 255], (y * TW + x) * 4);
+    }
+    const clothTex = new THREE.DataTexture(texPx, TW, TH, THREE.RGBAFormat);
+    // flipY brings texel row 0 (v=1, the rope end of the quad) to the top of
+    // each sheet, so the torn hem cuts out along the bottom edge.
+    clothTex.flipY = true;
+    clothTex.magFilter = THREE.LinearFilter;
+    clothTex.needsUpdate = true;
+    const FABRIC = [0xb9b3a4, 0x9aa8b2, 0xb08a5a, 0x7d8a6a, 0xc2b7a0, 0x9c5a44];
+    clothMesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).translate(0, -.5, 0),
+      new THREE.MeshLambertMaterial({ map: clothTex, side: THREE.DoubleSide, alphaTest: .4 }), cloths.length);
+    for (let i = 0; i < cloths.length; i++) {
+      const c = cloths[i];
+      clothMesh.setMatrixAt(i, new THREE.Matrix4().makeTranslation(c.x, c.y, c.z).multiply(c.rest));
+      clothMesh.setColorAt(i, new THREE.Color(FABRIC[i % FABRIC.length]).multiplyScalar(.9 + .25 * sh(i * 13 + 5)));
+    }
+    // Instances stretch far past the unit quad's bounds and this build culls an
+    // InstancedMesh by its base geometry alone, so keep it on screen always.
+    clothMesh.frustumCulled = false;
+    clothMesh.receiveShadow = true;
+    scene.add(clothMesh);
   }
 
   // ---- the wreck: forward fuselage pointing north, tail torn away behind it
