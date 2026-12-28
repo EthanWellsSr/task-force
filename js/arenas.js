@@ -2738,6 +2738,71 @@ function buildChinooksRest(scene, colliders) {
     [562, 240, 1.1], [540, 258, 1.2], [574, 250, 1], [523, 195, 1.1], [306, 222, .9], [444, 170, 1], [466, 212, 1], [507, 230, .9],
     [656, 220, 1.2], [600, 320, 1.1], [620, 220, 1], [308, 252, .8], [386, 116, 1.1], [398, 112, 1], [562, 275, 1.1], [360, 302, 1]]) k.crate(p.x(u), p.z(v), s, CRATE);
   for (const [u, v] of [[329, 185], [331, 188], [382, 270], [430, 236], [474, 224], [604, 182], [642, 224], [220, 340], [404, 262], [346, 334], [486, 300], [525, 214]]) k.barrel(p.x(u), p.z(v));
+  // ---- fuel depot in the service yard behind the garage house's FUEL & OIL door
+  // and the south shops' back doors: two pale-to-rust cisterns on their cradles,
+  // one drum rolled onto its side with the spill still staining the sand beneath,
+  // and rust-streaked drums ringed along the walls clear of every doorway lane.
+  // Only the standing tanks carry colliders (p.tank blocks them itself); the
+  // fallen tank, the decorative drums and every stain are dressing the graph
+  // never sees, so no spawn hull, doorway or nav lane can be pinched by them.
+  {
+    k.finish('enamel', 0x93684e, 0x7c6a58);
+    p.tank(p.x(544.9), p.z(227.5), 3.6, 1.0, 0x9b9a8c);
+    p.tank(p.x(558.1), p.z(228.3), 3.0, .9, 0x93684e);
+    // The rolled cistern: same drum, bands and valve as the standing ones, lying
+    // in the sand a shade sunk under its own weight. No collider of any kind.
+    const fx = p.x(540.6), fz = p.z(241.2), fyaw = -.55;
+    const fg = new THREE.Group();
+    fg.position.set(fx, 0, fz); fg.rotation.y = fyaw;
+    const fb = new THREE.Mesh(new THREE.CylinderGeometry(.95, .95, 3.4, 28), k.mat(0x7c6a58));
+    fb.rotation.z = Math.PI / 2; fb.position.y = .85;
+    fb.castShadow = fb.receiveShadow = true;
+    fg.add(fb);
+    for (const s of [-1.0, 1.0]) {
+      const band = new THREE.Mesh(new THREE.CylinderGeometry(.98, .98, .12, 28), k.mat(0x4d4d46));
+      band.rotation.z = Math.PI / 2; band.position.set(s, .85, 0);
+      fg.add(band);
+    }
+    k.trim(fg, add => {
+      add(-1.2, 1.78, 0, .16, .4, .16, 0x4d4d46);    // valve stub, still upright
+      add(-1.2, 1.99, 0, .34, .06, .06, 0x4d4d46);   // its handle bar
+    });
+    scene.add(fg);
+    // Rust-streaked drums along the north and east walls: decorative only, so
+    // each keeps its lathe finish but adds no blocker.
+    for (const [u, v, c] of [[553.4, 215.9, 0x8a4a35], [557.3, 216.4, 0x4e6572],
+      [561.1, 215.9, 0x7a5a3c], [565.0, 216.4, 0x8a4a35],
+      [566.3, 236.9, 0x4e6572], [565.8, 242.0, 0x8a4a35],
+      [562.0, 244.2, 0x7a5a3c], [565.8, 244.2, 0x4e6572]])
+      k.barrel(p.x(u), p.z(v), c, { block: false });
+    // Drip stains as one instanced disc batch: the spill field under the fallen
+    // drum, pools under both standing tanks and a weep pool at every drum.
+    const stains = [
+      [fx + .3, fz + .2, 2.2, 1.5, fyaw], [fx, fz, 1.4, .9, fyaw],
+      [p.x(544.9), p.z(227.5), 1.2, 1.9, .3], [p.x(544.9), p.z(223.0), .45, .6, 0],
+      [p.x(544.9), p.z(232.1), .45, .6, 0],
+      [p.x(558.1), p.z(228.3), 1.0, 1.6, -.2], [p.x(558.1), p.z(226.6), .4, .55, 0],
+      [p.x(553.4), p.z(218.6), .4, .55, 0], [p.x(557.3), p.z(219.0), .4, .55, 0],
+      [p.x(561.1), p.z(218.6), .4, .55, 0], [p.x(565.0), p.z(219.0), .4, .55, 0],
+      [p.x(563.7), p.z(236.9), .4, .55, 0], [p.x(563.2), p.z(242.0), .4, .55, 0],
+      [p.x(562.0), p.z(241.6), .4, .55, 0], [p.x(565.8), p.z(241.6), .4, .55, 0],
+    ];
+    const sim = new THREE.InstancedMesh(new THREE.CircleGeometry(1, 20).rotateX(-Math.PI / 2),
+      new THREE.MeshLambertMaterial({ color: 0x453627 }), stains.length);
+    stains.forEach(([x, z, sx, sz, ry], i) => sim.setMatrixAt(i, new THREE.Matrix4().compose(
+      new THREE.Vector3(x, .02 + i * .004, z),
+      new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), ry),
+      new THREE.Vector3(sx, 1, sz))));
+    sim.receiveShadow = true; scene.add(sim);
+    // Drip streaks weep down the two walls the depot hugs: thin proud boxes on one
+    // trim batch, rust under the drums and oil-black where the spill ran.
+    k.trim(scene, add => {
+      for (const [u, h, c] of [[554.3, .9, 0x59351f], [558.6, 1.2, 0x241d16], [562.4, .8, 0x59351f]])
+        add(p.x(u), h / 2 + .05, p.z(211.3), .07, h, .04, c);
+      for (const [u, h, c] of [[562.0, .8, 0x59351f], [565.8, 1.1, 0x241d16]])
+        add(p.x(u), h / 2 + .05, p.z(246.1), .07, h, .04, c);
+    });
+  }
   k.box(p.x(415), .45, p.z(228), 2, .9, 1.4, 0x9a8a70); k.box(p.x(372), .4, p.z(204), 1.6, .8, 1.3, 0x9a8a70);
   k.sandbags(p.x(610), .5, p.z(300), 3, 1, .8, 0x9a8a62); k.sandbags(p.x(330), .5, p.z(304), 2.6, 1, .8, 0x9a8a62);
   for (const [u, v, h] of [[611, 227.5, 7], [633.5, 282, 7.6], [618, 303, 6.6], [638, 313, 7.2], [610.6, 260.5, 6.8], [643, 244, 7.4]]) p.palm(p.x(u), p.z(v), h);
