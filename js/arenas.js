@@ -1022,6 +1022,9 @@ function buildChinooksRest(scene, colliders) {
       emberMesh.instanceColor.needsUpdate = true;
     }
   }
+  const TENS = [[-22, -40, 14, 9, 6], [2, -41, 12, 11, 7, true], [22, -46, 16, 14, 8], [44, -40, 14, 9, 8],
+    [60, -26, 8, 12, 12], [62, -2, 8, 9, 10, true], [61, 20, 8, 11, 14], [40, 32, 14, 9, 8], [18, 30, 16, 12, 9], [-40, -10, 10, 9, 14, true],
+    [-42, -32, 12, 13, 8], [-62, 4, 8, 10, 14], [-62, 26, 8, 12, 12], [-30, 42, 14, 8, 8]];
   k.trim(scene, add => {
     function tenement(x,z,w,h,d,burning=false) {
       const plaster = burning ? 0x514338 : [0xae9981,0xb9afa1,0xa0896f,0xad8971][Math.abs(x+z)%4];
@@ -1084,9 +1087,7 @@ function buildChinooksRest(scene, colliders) {
         }
       }
     }
-    for (const [x, z, w, h, d, burning] of [[-22, -40, 14, 9, 6], [2, -41, 12, 11, 7, true], [22, -46, 16, 14, 8], [44, -40, 14, 9, 8],
-      [60, -26, 8, 12, 12], [62, -2, 8, 9, 10, true], [61, 20, 8, 11, 14], [40, 32, 14, 9, 8], [18, 30, 16, 12, 9], [-40, -10, 10, 9, 14, true],
-      [-42, -32, 12, 13, 8], [-62, 4, 8, 10, 14], [-62, 26, 8, 12, 12], [-30, 42, 14, 8, 8]]) tenement(x, z, w, h, d, burning);
+    for (const [x, z, w, h, d, burning] of TENS) tenement(x, z, w, h, d, burning);
   });
   // The lit panels and rising embers get their own instanced batches so that
   // updateSmoke can breathe colour into them each frame. They are not trim, cast
@@ -1704,6 +1705,96 @@ function buildChinooksRest(scene, colliders) {
   k.sandbags(p.x(610), .5, p.z(300), 3, 1, .8, 0x9a8a62); k.sandbags(p.x(330), .5, p.z(304), 2.6, 1, .8, 0x9a8a62);
   for (const [u, v, h] of [[611, 227.5, 7], [633.5, 282, 7.6], [618, 303, 6.6], [638, 313, 7.2], [610.6, 260.5, 6.8], [643, 244, 7.4]]) p.palm(p.x(u), p.z(v), h);
   for (const [u, v] of [[617, 236], [628, 262], [646, 292], [626, 312], [640, 262]]) p.shrub(p.x(u), p.z(v));
+
+  // ---- sand drifts: wind banks low mounds against every wall — both faces of
+  // each tenement row, the inside of the boundary fence and a few deeper piles
+  // where the town's corners trap it. One merged mesh, no colliders at all, so
+  // no doorway, spawn or graph lane can be sealed by drift; the band beyond the
+  // boundary rises with the same displaced-plane approach as Derrick Dunes'
+  // horizon dunes. Wind reads from one direction: mounds run along their wall
+  // with a shoulder buried in the stucco, feathering out into open sand and
+  // carrying downwind ripples along their length.
+  {
+    let seed = 4711;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    const specs = [];
+    const drift = (x, z, len, wid, h, yaw) => specs.push({ x, z, len, wid, h, yaw: yaw + (rnd() - .5) * .4, ph: rnd() * 6.28 });
+    const faces = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+    for (let i = 0; i < TENS.length; i++) {
+      const [x, z, w, , d] = TENS[i];
+      for (let f = 0; f < 2; f++) {
+        const [nx, nz] = faces[(i + f * 3) % 4];
+        const span = nz ? w : d;                    // the axis the face runs along
+        const len = Math.min(span - .8, 3.5 + rnd() * 5);
+        if (len < 1.6) continue;
+        const wid = 2.4 + 1.8 * rnd();
+        const off = (nz ? d : w) / 2 + wid * .22;   // shoulder buried in the wall face
+        drift(x + nx * off, z + nz * off, len, wid, .6 + .5 * rnd(), Math.atan2(nx, nz));
+      }
+    }
+    // Mounds banked against the inside face of every boundary run.
+    for (const [nx, nz] of faces) {
+      const reach = nz ? W : D;                   // half-length along this wall
+      const face = nz ? D : W;                    // distance from centre to the wall
+      for (let t = 0; t < 4; t++) {
+        const c = (-.8 + .5 * t + rnd() * .2) * (reach - 3);
+        const len = 4 + rnd() * 5, wid = 2.2 + 1.6 * rnd();
+        drift(nx ? nx * (face - wid * .25) : c, nz ? nz * (face - wid * .25) : c,
+          len, wid, .5 + .45 * rnd(), Math.atan2(nx, nz));
+      }
+    }
+    // Deeper piles where the wind would bank hardest: lane mouths and the open
+    // corners of the square, kept off the spawn pads and out of the door lines.
+    for (const [x, z, len, h] of [[-20, -20, 7, 1.0], [-46, -16, 6, .9], [24, -18, 8, 1.15],
+      [20, 22, 7, 1.0], [-30, -14, 6, .9]]) drift(x, z, len, 3 + rnd() * 1.5, h, rnd() * Math.PI);
+
+    const P = [], I = [];
+    const R = 15, S = 7;
+    for (const { x, z, len, wid, h, yaw, ph } of specs) {
+      const base = P.length / 3, c = Math.cos(yaw), s = Math.sin(yaw);
+      for (let i = 0; i < R; i++) {
+        const a = i / (R - 1) * 2 - 1;
+        // Stretch the downwind half so each mound trails a long feathered tail
+        // instead of reading as a symmetric lump.
+        const e = a * (1 + .55 * Math.max(0, a));
+        const taper = Math.pow(1 - a * a, .9);
+        for (let j = 0; j < S; j++) {
+          const b = j / (S - 1) * 2 - 1;
+          // Profile peaks toward the buried wall side and feathers out over the
+          // open edge; ripples run downwind along the length of the mound.
+          const prof = Math.pow(Math.max(0, 1 - Math.abs(b + .3) / 1.3), .7);
+          P.push(x + (e * len / 2 * c + b * wid / 2 * s),
+            h * taper * prof * (1 + .26 * Math.sin(a * 7 + ph) + .1 * Math.sin(b * 5 - ph)) - .03,
+            z + (-e * len / 2 * s + b * wid / 2 * c));
+        }
+      }
+      for (let i = 0; i < R - 1; i++) for (let j = 0; j < S - 1; j++) {
+        const k0 = base + i * S + j;
+        I.push(k0, k0 + S + 1, k0 + S, k0, k0 + 1, k0 + S + 1);
+      }
+    }
+    const driftGeo = new THREE.BufferGeometry();
+    driftGeo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+    driftGeo.setIndex(I);
+    driftGeo.computeVertexNormals();
+    const driftMesh = new THREE.Mesh(driftGeo, k.mat(0xc4a172));
+    driftMesh.receiveShadow = true;
+    scene.add(driftMesh);
+
+    // The horizon band: flat under the town's sand sheet, swelling into low
+    // dunes just past the boundary wall and fading out before the far ground.
+    const band = new THREE.PlaneGeometry(240, 190, 96, 76).rotateX(-Math.PI / 2), bv = band.attributes.position;
+    for (let i = 0; i < bv.count; i++) {
+      const x = bv.getX(i), z = bv.getZ(i);
+      const d = Math.max(Math.abs(x) - 53.7, Math.abs(z) - 34.6);
+      const swell = 1.5 + .9 * Math.sin(x * .13 + z * .07) + .6 * Math.sin(z * .21 - x * .05);
+      bv.setY(i, d <= 0 ? -.7 : swell * Math.min(1, d / 7) * Math.max(0, Math.min(1, (46 - d) / 30)) - .12);
+    }
+    band.computeVertexNormals();
+    const bandMesh = new THREE.Mesh(band, k.mat(0xc4a172));
+    bandMesh.receiveShadow = true;
+    scene.add(bandMesh);
+  }
 
   p.boundary(W,D,true);
   const spawns = {
