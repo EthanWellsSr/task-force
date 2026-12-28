@@ -2797,10 +2797,10 @@ function buildChinooksRest(scene, colliders) {
     // Drip streaks weep down the two walls the depot hugs: thin proud boxes on one
     // trim batch, rust under the drums and oil-black where the spill ran.
     k.trim(scene, add => {
-      for (const [u, h, c] of [[554.3, .9, 0x59351f], [558.6, 1.2, 0x241d16], [562.4, .8, 0x59351f]])
-        add(p.x(u), h / 2 + .05, p.z(211.3), .07, h, .04, c);
-      for (const [u, h, c] of [[562.0, .8, 0x59351f], [565.8, 1.1, 0x241d16]])
-        add(p.x(u), h / 2 + .05, p.z(246.1), .07, h, .04, c);
+      for (const [u, h, c] of [[554.3, 1.6, 0x59351f], [558.6, 1.9, 0x241d16], [562.4, 1.4, 0x59351f]])
+        add(p.x(u), h / 2 + .05, p.z(211.3), .08, h, .04, c);
+      for (const [u, h, c] of [[562.0, 1.5, 0x59351f], [565.8, 1.7, 0x241d16], [558.3, 1.2, 0x59351f]])
+        add(p.x(u), h / 2 + .05, p.z(246.1), .08, h, .04, c);
     });
   }
   k.box(p.x(415), .45, p.z(228), 2, .9, 1.4, 0x9a8a70); k.box(p.x(372), .4, p.z(204), 1.6, .8, 1.3, 0x9a8a70);
