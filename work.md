@@ -53,13 +53,6 @@ grounded, spawn-to-spawn LOS blocked), and `node checks/perf.cjs` stays in budge
 adds meshes or draw calls. New colliders must not block doorways or spawns; the minimap prints every
 collider of height 1.2+ (main.js `buildMinimapBg`), so keep new props low or accept the silhouette.
 
-2. **Replace the crash-site sprite fire with the volumetric Plume.** The forward wreck burns through
-   a puff-sprite plume (`plume()` in arenas.js near 960, called at about 393/222 and for each burning
-   tenement). js/plume.js already builds real shader volumetrics — it is currently only used by
-   nuke.js:272. Swap or supplement the fire plumes at the two wreck groups with Plume volumes so the
-   smoke rises, curls and thins instead of cycling eight sprite phases. Watch frame time via
-   `node checks/perf.cjs`.
-
 3. **Rebuild the rotor blades.** Both wrecks use plain thin boxes (5.6 x .07 x .42) for blades, which
    is why they read as drawn-on lines. Give each blade a tapered root-to-tip chord, a slight pitch
    twist along its length and a rounded tip; bend one of the forward-wreck blades down onto the sand
