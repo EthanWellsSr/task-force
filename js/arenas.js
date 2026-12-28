@@ -2874,11 +2874,11 @@ function buildChinooksRest(scene, colliders) {
     shaded(WOOD); shaded(STONE); shaded(pebs);
   }
 
-  // ---- street lighting: weathered iron lamp posts along the crash-side square,
-  // the main street's open shoulder, the arcade front and three corners of
-  // the crash-side square. Every post merges
-  // into one vertex-coloured mesh and every lens into a single emissive one, so
-  // the whole streetscape costs two draw calls like the utility poles below.
+    // ---- street lighting: weathered iron lamp posts along the main street's open
+  // shoulder, the arcade front and three corners of the crash-side square. Every
+  // post merges into one vertex-coloured mesh and every lens into a single
+  // emissive one, so the whole streetscape costs two draw calls like the
+  // utility poles below.
   // Pure dressing with no colliders — nothing can pinch a doorway, spawn or
   // graph lane — and each post's head is pushed into p.lamps so the interior
   // lighting pass bakes their warm bleed beside every opening without putting
