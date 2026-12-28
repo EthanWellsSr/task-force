@@ -1210,6 +1210,78 @@ function buildChinooksRest(scene, colliders) {
   storey(545.4, 266.7, 569.4, 298, SHOP, [[door(552)], [win(557)], null, [door(290)]], { parapet: .3 });
   lamp(538, 285, H - .1); lamp(557, 283, H - .1);
 
+  // ---- interior fit-out: every enterable building gets desks, cabinets and stock racks.
+  // Racks are trim-only, so they dress the rooms without ever becoming a collider.
+  const TAN = 0x6e6a5c, POST = 0x6b5238;
+  const goods = [0xb87a34, 0x7a8f3e, 0xa8452f, 0xc9a548];
+  let rs = 987654321, gi = 0;
+  const rnd = () => (rs = rs * 16807 % 2147483647) / 2147483647;
+  const rackBits = [];
+  const rack = (u, v, span, alongX, y0 = 0) => {
+    const cx = p.x(u), cz = p.z(v);
+    const n = Math.max(2, Math.round(span / 1.2) + 1);
+    for (let i = 0; i < n; i++) {
+      const t = -span / 2 + span * i / (n - 1);
+      if (alongX) rackBits.push([cx + t, y0 + .95, cz, .07, 1.9, .3, POST]);
+      else rackBits.push([cx, y0 + .95, cz + t, .3, 1.9, .07, POST]);
+    }
+    for (const py of [.32, .86, 1.4]) {
+      if (alongX) rackBits.push([cx, y0 + py, cz, span, .05, .3, POST]);
+      else rackBits.push([cx, y0 + py, cz, .3, .05, span, POST]);
+      let at = -span / 2 + .1;
+      while (at < span / 2 - .12) {
+        if (rnd() < .22) { at += .2 + rnd() * .4; continue; }
+        const bw = .16 + rnd() * .24, bh = .18 + rnd() * .26, bd = .22 + rnd() * .05;
+        const color = goods[gi++ % 4];
+        rackBits.push(alongX
+          ? [cx + at + bw / 2, y0 + py + .025 + bh / 2, cz, bw, bh, bd, color]
+          : [cx, y0 + py + .025 + bh / 2, cz + at + bw / 2, bd, bh, bw, color]);
+        at += bw + .05;
+      }
+    }
+  };
+  // Main building, ground floor: computer desks on the north and east walls, a filing run
+  // against the partition and stock racks along the west, east and partition walls.
+  p.desk(p.x(470), p.z(169), 1, 2.4, true);
+  p.desk(p.x(455), p.z(164), 2.4, 1, true);
+  p.cabinet(p.x(448), p.z(190.6), 2.6, .5, TAN);
+  p.desk(p.x(448), p.z(216.1), 2.2, 1, true);
+  p.cabinet(p.x(470), p.z(205), .5, 2.4, OLIVE);
+  rack(426.9, 176, 2.6, false);
+  rack(470.9, 185, 2.4, false);
+  rack(445, 192.4, 3, true);
+  // Upper floor: desks against the north and west walls, cabinets along the mid walls.
+  p.desk(p.x(431), p.z(164.5), 2.2, 1, true, F2);
+  p.desk(p.x(469), p.z(166.5), 1, 1.8, true, F2);
+  p.cabinet(p.x(437), p.z(186.3), 2.6, .5, TAN, F2);
+  p.desk(p.x(427.5), p.z(210), 1, 2.2, true, F2);
+  rack(452, 162.2, 2.4, true, F2);
+  rack(427, 197, 2.6, false, F2);
+  rack(435, 189.2, 2.6, true, F2);
+  // North shop: a counter by the annex door, a computer desk in the north corner and
+  // stock racks down the west, south and annex walls.
+  p.desk(p.x(401), p.z(120), 1, 2.6);
+  p.desk(p.x(372), p.z(111), 1, 1.8, true);
+  p.cabinet(p.x(399), p.z(108.1), 2, .5, OLIVE);
+  rack(368.4, 116, 2.1, false);
+  rack(384.2, 144.1, 1.4, true);
+  rack(409.5, 117.2, 1.8, true);
+  // Corner store: the counter faces the only door, with a computer desk behind it and
+  // stock down the west and south walls.
+  p.desk(p.x(236), p.z(269), 1, 2.6);
+  p.desk(p.x(214), p.z(280), 1, 2.2, true);
+  p.cabinet(p.x(225), p.z(267.6), 2.4, .5, TAN);
+  rack(212.1, 291.5, 2.4, false);
+  rack(230, 298.1, 5, true);
+  // Garage house: a computer desk by the north window, a workbench down the east wall,
+  // a cabinet east of the south door and one crate of parts.
+  p.desk(p.x(560.7), p.z(190), 2, 1, true);
+  p.desk(p.x(566), p.z(203.5), 1, 3);
+  p.cabinet(p.x(554.5), p.z(209.3), 2, .5, OLIVE);
+  k.crate(p.x(541), p.z(192), 1, CRATE);
+  rack(535.2, 192.5, 2.6, false);
+  k.trim(scene, add => { for (const b of rackBits) add(b[0], b[1], b[2], b[3], b[4], b[5], b[6]); });
+
   // ---- angled arcade: a colonnade along the front of a closed block
   const yaw = -Math.atan2(300.5 - 281.7, 443.1 - 375.1), ac = Math.cos(yaw), as = Math.sin(yaw);
   const ax = p.x(406.9), az = p.z(300.1);
