@@ -1453,6 +1453,74 @@ function buildChinooksRest(scene, colliders) {
   // same reason.
   soot.frustumCulled = false;
   scene.add(soot);
+  // ---- Rotor-wash scour under the forward hub. The nose section came down with
+  // its rotor still turning and one blade whipped over onto the sand; the strike
+  // dragged a radial pattern out from that impact — darker scuffed grooves
+  // pointing away from the hit, thinning to nothing at the rim of the wash. One
+  // instanced decal batch: no collider, so the graph never sees it.
+  {
+    // A local scatter instead of the shared hash(): that one wraps through 32-bit
+    // ints, and at these input sizes the cube term overflows into a degenerate
+    // pattern — most draws collapse to near-zero and the fan bunched into a blob.
+    const sh = n => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+    // Ground contact of the folded blade: rotorBlade(5,...) with bend 2.9 on the
+    // hub at local (-2.6, 2.98), yawed 4.7 rad inside the nose wreck frame —
+    // same matrix math as Blueprint.plot's out().
+    const fold = 4.7;
+    const tipX = 5 * Math.cos(fold) - 2.6, tipZ = -5 * Math.sin(fold);
+    const yaw = -1.349, cw = Math.cos(yaw), sw = Math.sin(yaw);
+    const cx = p.x(389.4) + tipX * cw + tipZ * sw;
+    const cz = p.z(201.5) - tipX * sw + tipZ * cw;
+    // One soft-edged streak shared by every groove: alpha tapers along the length
+    // and across the width, so an instance reads as dragged sand rather than a
+    // painted plank. Plain arrays only, so headless map checks can build it too.
+    const SW = 64, SH = 32, streakPx = new Uint8Array(SW * SH * 4);
+    for (let y = 0; y < SH; y++) for (let x = 0; x < SW; x++) {
+      const u = (x + .5) / SW, v = (y + .5) / SH;
+      streakPx.set([255, 255, 255,
+        255 * Math.pow(Math.sin(Math.PI * u), .5) * Math.pow(Math.sin(Math.PI * v), 1.2)],
+        (y * SW + x) * 4);
+    }
+    const streakMap = new THREE.DataTexture(streakPx, SW, SH, THREE.RGBAFormat);
+    streakMap.magFilter = streakMap.minFilter = THREE.LinearFilter;
+    streakMap.needsUpdate = true;
+    const scouredDark = new THREE.Color(0x453221), washed = new THREE.Color(0xc9ae84);
+    const _scC = new THREE.Color();
+    const NG = 176;
+    const scourg = new THREE.InstancedMesh(new THREE.PlaneGeometry(),
+      new THREE.MeshLambertMaterial({ map: streakMap, transparent: true, opacity: .8, depthWrite: false }),
+      NG + 1);
+    for (let i = 0; i < NG; i++) {
+      const beta = i / NG * Math.PI * 2 + (sh(i * 97 + 5) - .5) * .9;   // jittered angles
+      const r = 1 + 10.5 * Math.pow(sh(i * 31 + 11), 1.3);                // spread into open sand
+      const len = Math.min(8, .7 + r * .55 * (.75 + .55 * sh(i * 13 + 3)));
+      // Wide churn right at the bite, narrowing to a drag mark at the rim.
+      const wide = (.6 + .5 * sh(i * 17 + 7)) * (1 - .45 * Math.min(1, r / 7))
+        * (1 + .6 * Math.max(0, 1 - r / 3));
+      const dx = Math.cos(beta), dz = Math.sin(beta), lat = (sh(i * 19 + 2) - .5) * .7;
+      patch.position.set(cx + dx * (r + len / 2) - dz * lat, .02, cz + dz * (r + len / 2) + dx * lat);
+      // Long axis points away from the impact, with a curl of jitter per groove.
+      patch.rotation.set(-Math.PI / 2, -beta + (sh(i * 29 + 4) - .5) * .18, 0, 'YXZ');
+      patch.scale.set(len, wide, 1);
+      patch.updateMatrix();
+      scourg.setMatrixAt(i, patch.matrix);
+      scourg.setColorAt(i, _scC.copy(scouredDark).lerp(washed, Math.min(1, r / 11))
+        .multiplyScalar(.9 + .2 * sh(i * 23 + 19)));
+    }
+    // The strike itself: churned, darkest sand right where the blade bit in.
+    patch.position.set(cx + .3, .021, cz - .2);
+    patch.rotation.set(-Math.PI / 2, sh(7) * Math.PI, 0, 'YXZ');
+    patch.scale.set(3.2, 2.2, 1);
+    patch.updateMatrix();
+    scourg.setMatrixAt(NG, patch.matrix);
+    scourg.setColorAt(NG, _scC.copy(scouredDark).multiplyScalar(.7));
+    scourg.instanceMatrix.needsUpdate = true;
+    scourg.instanceColor.needsUpdate = true;
+    scourg.receiveShadow = true;
+    scourg.frustumCulled = false;
+    scourg.name = 'rotorScour';
+    scene.add(scourg);
+  }
   plume(p.x(393), 2.6, p.z(222), 1);
 
   // ---- the debris field: torn skin panels, strut bars, seat fragments and
