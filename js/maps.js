@@ -437,14 +437,19 @@ class MapKit {
       else this.box(at, cy, mid, thick, h, len, color);
     }
   }
-  // Batch non-colliding trim separately from the gameplay hulls.
+  // Batch non-colliding trim separately from the gameplay hulls. An eighth
+  // argument gives a piece an optional [rx, ry, rz] tilt so scattered debris
+  // can lie at real angles; callers that omit it keep axis-aligned boxes.
   trim(parent, draw) {
     const pieces = [];
-    draw((x, y, z, w, h, d, color) => pieces.push({ x, y, z, w, h, d, color }));
+    draw((x, y, z, w, h, d, color, rot) => pieces.push({ x, y, z, w, h, d, color, rot }));
     const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(), this.mat(0xffffff), pieces.length);
     const matrix = new THREE.Matrix4();
-    pieces.forEach(({ x, y, z, w, h, d, color }, index) => {
-      mesh.setMatrixAt(index, matrix.makeScale(w, h, d).setPosition(x, y, z));
+    const quat = new THREE.Quaternion(), euler = new THREE.Euler(), pos = new THREE.Vector3(), scale = new THREE.Vector3();
+    pieces.forEach(({ x, y, z, w, h, d, color, rot }, index) => {
+      if (rot) matrix.compose(pos.set(x, y, z), quat.setFromEuler(euler.set(rot[0], rot[1], rot[2], 'YXZ')), scale.set(w, h, d));
+      else matrix.makeScale(w, h, d).setPosition(x, y, z);
+      mesh.setMatrixAt(index, matrix);
       mesh.setColorAt(index, new THREE.Color(color));
     });
     mesh.receiveShadow = true;
