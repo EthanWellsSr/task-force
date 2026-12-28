@@ -2137,6 +2137,146 @@ function buildChinooksRest(scene, colliders) {
   storey(299.4, 214.2, 335, 261.7, RUIN, [[door(312)], [door(329)], [win(228), win(250)], [door(226), win(247)]], { roof: false });
   p.slab(p.x(299.4), p.z(214.2), p.x(318), p.z(232), H + .02, CEIL); p.slab(p.x(322), p.z(240), p.x(335), p.z(261.7), H + .02, CEIL);
   p.wall(299.4, 238, 318, 238, 2.1, RUIN); p.wall(318, 238, 318, 248, 1.2, RUIN);
+  // The shell took the roof off one half and left clean slab edges where it tore
+  // away: bent rebar curls out of those broken faces, rubble is heaped under the
+  // open half where the missing slab fell, and windblown dust drifts bank against
+  // the walls still standing and the two partition stubs. Trim-only — every piece
+  // rides an instanced batch with no collider, so the 312/329/226 doorways, the
+  // spawns and every graph lane stay open by construction, and nothing here is tall
+  // enough to read on the minimap or lift a waypoint off its ground.
+  {
+    let bs = 87421;
+    const rnd = () => ((bs = bs * 16807 % 2147483647) / 2147483647);
+    const mix = (hex, f) => {
+      const c = v => Math.max(0, Math.min(255, Math.round(v * f)));
+      return (c(hex >> 16 & 255) << 16) | (c(hex >> 8 & 255) << 8) | c(hex & 255);
+    };
+    const REBAR = [0x6b4a30, 0x7c563a, 0x59402e];
+    // ---- rebar prongs along the four broken slab edges. Plan-space edge lines:
+    // start point, direction along the edge, length in px and the outward normal
+    // (plan +u/+v map straight onto world +x/+z) that the prongs lean toward. Each
+    // base sits just inside the old slab so the bar appears to tear out of the face.
+    const bars = [];
+    for (const [start, dir, len, nrm] of [
+      [[300.6, 231.4], [1, 0], 16.0, [0, 1]],   // NW slab's south edge
+      [[317.3, 215.4], [0, 1], 15.2, [1, 0]],   // NW slab's east edge
+      [[322.8, 240.6], [1, 0], 11.2, [0, -1]],  // SE slab's north edge
+      [[322.5, 241.0], [0, 1], 19.2, [-1, 0]],  // SE slab's west edge
+    ]) {
+      const [nx, nz] = nrm;
+      for (let d = .6 + rnd() * 2; d < len; d += 2.6 + rnd() * 1.8) {
+        if (rnd() < .15) continue; // ragged: some of the mesh simply sheared away
+        const bx = p.x(start[0] + dir[0] * d), bz = p.z(start[1] + dir[1] * d);
+        const by = H - .08, th = .028 + rnd() * .014, col = REBAR[(rnd() * 3) | 0];
+        const push = (x, y, z, l, pitch, tx, tz) => bars.push(
+          { x, y, z, w: th, h: l, d: th, col, rot: [pitch, Math.atan2(tx, tz), 0] });
+        // First segment climbs out at a slant; the tip keeps curling, either hooking
+        // further over the edge or bending back down into the concrete.
+        const p1 = .1 + rnd() * .45, l1 = .3 + rnd() * .45;
+        push(bx + nx * Math.sin(p1) * l1 / 2, by + Math.cos(p1) * l1 / 2, bz + nz * Math.sin(p1) * l1 / 2,
+          l1, p1, nx, nz);
+        const ex = bx + nx * Math.sin(p1) * l1, ey = by + Math.cos(p1) * l1, ez = bz + nz * Math.sin(p1) * l1;
+        const curl = rnd() < .3 ? -(0.25 + rnd() * .3) : 0.5 + rnd() * 1.1;
+        const p2 = Math.max(.06, p1 + curl);
+        const side = (rnd() - .5) * 2.4, cs = Math.cos(side), ss = Math.sin(side);
+        const tx = nx * cs + nz * ss, tz = -nx * ss + nz * cs; // twist off the face
+        const l2 = .1 + rnd() * .2;
+        push(ex + tx * Math.sin(p2) * l2 / 2, ey + Math.cos(p2) * l2 / 2, ez + tz * Math.sin(p2) * l2 / 2,
+          l2, p2, tx, tz);
+      }
+    }
+    k.trim(scene, add => { for (const b of bars) add(b.x, b.y, b.z, b.w, b.h, b.d, b.col, b.rot); });
+    // ---- rubble under the open half. Sampling rejects everything still shaded by
+    // an intact slab corner and clears ~2.2 m around each doorway so no threshold
+    // gets buried; chips scatter off the broken edges, low mounds heave where
+    // fragments landed, and the largest pieces of the lost roof lie flat just
+    // outside its old footprint.
+    const CONCRETE = [0xa39478, 0x9c8f78, 0x8f7a5c, 0xb0a48e, 0x766652];
+    const chips = [];
+    const doorPts = [[p.x(312), p.z(214.2)], [p.x(329), p.z(261.7)], [p.x(335), p.z(226)]];
+    const openSpot = () => {
+      for (let i = 0; i < 48; i++) {
+        const u = 300.4 + rnd() * 33.9, v = 215.8 + rnd() * 44.4;
+        if ((u > 297.9 && u < 319.5 && v > 212.7 && v < 233.5) ||
+            (u > 320.5 && u < 336.5 && v > 238.5 && v < 263.2)) continue; // still under a slab
+        const x = p.x(u), z = p.z(v);
+        if (doorPts.some(([a, b]) => (x - a) ** 2 + (z - b) ** 2 < 5)) continue;
+        return [x, z];
+      }
+      return null;
+    };
+    for (let i = 0; i < 46; i++) {
+      const s = openSpot(); if (!s) continue;
+      const r = rnd(), big = r < .18, med = r < .55;
+      const w = big ? .3 + rnd() * .4 : med ? .18 + rnd() * .22 : .07 + rnd() * .1;
+      const h = big ? .16 + rnd() * .26 : med ? .1 + rnd() * .14 : .04 + rnd() * .06;
+      chips.push({ x: s[0], y: h * (.3 + rnd() * .35), z: s[1], w, h, d: w * (.6 + rnd() * .5),
+        col: mix(CONCRETE[(rnd() * 5) | 0], .82 + rnd() * .34),
+        rot: [(rnd() - .5) * (big ? .5 : .7), rnd() * Math.PI * 2, (rnd() - .5) * (big ? .5 : .7)] });
+    }
+    const mounds = [];
+    for (let i = 0; i < 8 && mounds.length < 5; i++) {
+      const s = openSpot(); if (!s) continue;
+      if (mounds.some(m => (m[0] - s[0]) ** 2 + (m[1] - s[1]) ** 2 < 9)) continue;
+      mounds.push(s);
+    }
+    for (const [mx, mz] of mounds) { // rings climbing toward the centre make a settled heap
+      const n = 7 + ((rnd() * 6) | 0), rad = .5 + rnd() * .45;
+      for (let i = 0; i < n; i++) {
+        const a = rnd() * Math.PI * 2, rr = rad * Math.sqrt(rnd());
+        const w = .12 + rnd() * .26, h = .08 + rnd() * .16;
+        chips.push({ x: mx + Math.cos(a) * rr, y: h * (.35 + (1 - rr / rad) * .55), z: mz + Math.sin(a) * rr,
+          w, h, d: w * (.6 + rnd() * .6), col: mix(CONCRETE[(rnd() * 5) | 0], .8 + rnd() * .3),
+          rot: [(rnd() - .5) * .6, rnd() * Math.PI * 2, (rnd() - .5) * .6] });
+      }
+    }
+    for (const [u, v, w, d] of [[306, 234.8, 1.5, 1], [319.3, 220, 1.1, .85], [327, 238.6, 1, 1.2], [321.2, 247, 1.2, .9]]) {
+      chips.push({ x: p.x(u), y: .06, z: p.z(v), w, h: .07, d,
+        col: mix(rnd() < .5 ? CEIL : CONCRETE[(rnd() * 5) | 0], .8 + rnd() * .3),
+        rot: [.06 + rnd() * .14, rnd() * Math.PI, (rnd() - .5) * .2] });
+    }
+    k.trim(scene, add => { for (const c of chips) add(c.x, c.y, c.z, c.w, c.h, c.d, c.col, c.rot); });
+    // ---- dust drifts banked against the remaining walls: inside faces along all
+    // four sides (keeping every doorway clear), plus both flanks of the two stub
+    // walls. Low and wide like drifted sand; smaller beds settle on top of each.
+    const driftMat = new THREE.MeshLambertMaterial({ color: 0xffffff, map: finishTexture('sand') });
+    const drifts = [];
+    // A drifted bank is not one flat box: a base bed with smaller layers settling
+    // on top of it, each yawed a hair off the last and leaning off true, reads as
+    // windblown sediment instead of a plank propped against the wall.
+    const pile = (cx, cz, len, alongX) => {
+      const lean = (rnd() - .5) * .16;
+      const bed = (L, D, hh, ox, oz, yaw) => drifts.push({
+        x: cx + ox, y: hh / 2, z: cz + oz,
+        w: alongX ? L : D, h: hh, d: alongX ? D : L,
+        col: mix(SAND, .9 + rnd() * .24), rot: [0, yaw, lean],
+      });
+      const dep = .7 + rnd() * .5;
+      bed(len, dep, .08 + rnd() * .06, 0, 0, (rnd() - .5) * .1);
+      if (rnd() < .8) bed(len * (.55 + rnd() * .3), dep * (.55 + rnd() * .2), .04 + rnd() * .05,
+        (rnd() - .5) * len * .3, (rnd() - .5) * .14, (rnd() - .5) * .16);
+      if (rnd() < .45) bed(len * (.3 + rnd() * .25), dep * .4, .03 + rnd() * .04,
+        (rnd() - .5) * len * .4, (rnd() - .5) * .2, (rnd() - .5) * .2);
+    };
+    const walk = (a0, a1, at, axis, keep) => { // plan coords along the wall; pile centre world `at`
+      let a = a0;
+      while (a < a1 - 2.5) {
+        const len = Math.min(2.5 + rnd() * 4.5, a1 - a);
+        if (!keep || keep(a, a + len))
+          pile(axis === 'x' ? p.x(a + len / 2) : at, axis === 'x' ? at : p.z(a + len / 2), len * .234, axis === 'x');
+        a += len + .3 + rnd() * 2.2; // banks nearly touch so they read as one drift
+      }
+    };
+    walk(300.5, 334, p.z(214.2) + .12 + .4, 'x', (a, b) => b < 307 || a > 317); // north wall, door at 312
+    walk(300.5, 334, p.z(261.7) - .12 - .4, 'x', (a, b) => b < 323 || a > 334); // south wall, door at 329
+    walk(215.5, 260.5, p.x(299.4) + .12 + .4, 'z');                              // west wall
+    walk(215.5, 260.5, p.x(335) - .12 - .4, 'z', (a, b) => b < 221 || a > 231);  // east wall, door at 226
+    walk(300, 317, p.z(238) + .12 + .4, 'x');                                    // stub flank, gap side
+    walk(300, 317, p.z(238) - .12 - .4, 'x');                                    // stub flank, intact side
+    walk(239, 247.5, p.x(318) + .12 + .4, 'z');                                  // stub flank, gap side
+    walk(239, 247.5, p.x(318) - .12 - .4, 'z');                                  // stub flank, other side
+    k.trim(scene, add => { for (const d of drifts) add(d.x, d.y, d.z, d.w, d.h, d.d, d.col, d.rot); }, driftMat);
+  }
   // West house, its yard hut and the corner store.
   storey(268.6, 284, 315.6, 306.8, BLDG, [[door(300)], [door(282), win(303)], [win(295)], [door(301)]], { parapet: .4 });
   storey(268.6, 262, 283.1, 284, BLDG, [[win(276)], null, [door(272)], [door(271)]], { parapet: .4 });
