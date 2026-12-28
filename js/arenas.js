@@ -944,6 +944,20 @@ function buildChinooksRest(scene, colliders) {
   floor(214, 312, 600, 334, ROAD, .02); floor(579, 186, 608, 334, ROAD, .016);
 
   const fires = [];
+  // Burning facades keep their lit panels and rising embers in separate instanced
+  // batches so updateSmoke can breathe colour into them every frame; the char itself
+  // rides the ordinary trim batches and never becomes a collider.
+  const glows = [], embers = [];
+  const hash = n => {
+    n = (n << 13) ^ n;
+    return ((n * (n * n * 15731 + 789221) + 1376312589) & 0x7fffffff) / 0x7fffffff;
+  };
+  // Flicker palette: each lit panel breathes between a dying-ember tone and the
+  // original burn colour; embers cool to red as they climb out of the smoke.
+  const glassCold = new THREE.Color(0x5c2410), glassHot = new THREE.Color(0xe8722a);
+  const flameCold = new THREE.Color(0x93380f), flameHot = new THREE.Color(0xffb33b);
+  const emberBase = new THREE.Color(0xffa63c), emberTip = new THREE.Color(0x6e1c06);
+  const _glowC = new THREE.Color(), _embC = new THREE.Color(), _embM = new THREE.Matrix4();
   const smokePixels = new Uint8Array(128 * 128 * 4);
   const grain = surfaceGrain.image.data;
   for (let i = 0; i < 128*128; i++) {
@@ -979,6 +993,34 @@ function buildChinooksRest(scene, colliders) {
       volume.material.uniforms.age.value = age;
       volume.material.uniforms.fade.value = rise * fall;
     }
+    // Lit windows breathe: three detuned sines per panel give an ember flicker
+    // that never repeats the same way twice, and embers climb and cool above
+    // each burning roofline on the same clock.
+    for (let i = 0; i < glows.length; i++) {
+      const g = glows[i];
+      const n = Math.sin(time*2.3 + g.ph*9) + .6*Math.sin(time*4.1 + g.ph*17 + 1.9)
+        + .35*Math.sin(time*7.9 + g.ph*29);
+      const b = (n + 1.95) / 3.9;
+      _glowC.lerpColors(g.kind ? flameCold : glassCold, g.kind ? flameHot : glassHot, b)
+        .multiplyScalar(.8 + .45*b);
+      glowMesh.setColorAt(i, _glowC);
+    }
+    if (glowMesh) glowMesh.instanceColor.needsUpdate = true;
+    if (emberMesh) {
+      for (let i = 0; i < embers.length; i++) {
+        const e = embers[i];
+        const t01 = ((time + e.phase) % e.L) / e.L;
+        const sc = e.size * (1 - .8*t01);
+        _embM.makeScale(sc, sc, sc).setPosition(
+          e.x + Math.sin(time*1.3 + e.sway)*.3*t01,
+          e.y + t01*e.rise,
+          e.z + Math.cos(time*.9 + e.sway + 2)*.22*t01);
+        emberMesh.setMatrixAt(i, _embM);
+        emberMesh.setColorAt(i, _embC.lerpColors(emberBase, emberTip, t01).multiplyScalar(1 - .5*t01));
+      }
+      emberMesh.instanceMatrix.needsUpdate = true;
+      emberMesh.instanceColor.needsUpdate = true;
+    }
   }
   k.trim(scene, add => {
     function tenement(x,z,w,h,d,burning=false) {
@@ -1003,19 +1045,71 @@ function buildChinooksRest(scene, colliders) {
             const u = length*((i+.5)/n-.5);
             const hot = burning && (i+Math.floor(y))%3!==0;
             panel(u,y,.036,1.21,1.56,.08,frame);
-            panel(u,y,.083,1.05,1.37,.034,hot?0xd35c23:(i+Math.floor(y)+x)%3===0?0x535454:0x302e2a);
-            if (hot) panel(u,y-.36,.108,.92,.54,.032,0xffb33b);
+            if (!hot) panel(u,y,.083,1.05,1.37,.034,(i+Math.floor(y)+x)%3===0?0x535454:0x302e2a);
+            else {
+              // Lit glass and the flame block under it breathe with the fire, so
+              // they live in their own instanced batch instead of the trim.
+              glows.push({ x: face ? x+sign*(w/2+.083) : x+u, y, z: face ? z+u : z+sign*(d/2+.083),
+                sx: face ? .034 : 1.05, sy: 1.37, sz: face ? 1.05 : .034, kind: 0,
+                ph: hash(x*97+z*61+y*13+i*29) });
+              glows.push({ x: face ? x+sign*(w/2+.108) : x+u, y: y-.36, z: face ? z+u : z+sign*(d/2+.108),
+                sx: face ? .032 : .92, sy: .54, sz: face ? .92 : .032, kind: 1,
+                ph: hash(x*97+z*61+y*13+i*29+7) });
+            }
             panel(u,y,.123,.065,1.42,.05,frame);
             panel(u,y-.756,.138,1.39,.093,.32,plaster);
+            if (burning) {
+              // Char banding under each window row: seam-to-seam segments in two
+              // soot tones so the line reads broken but continuous, then tapering
+              // soot columns running down from every opening, further and darker
+              // where the fire behind it burns hottest. All trim, no colliders.
+              const s = (x*73856093 ^ z*19349663 ^ i*83492791 ^ Math.floor(y*97))|0;
+              panel(u, y-1.1-.05*hash(s+1), .02+.008*hash(s+9), length/n*1.1, .3+.2*hash(s+2), .05,
+                hash(s)<.5?0x272019:0x1f1a15);
+              const run = hot ? 2+1.5*hash(s+5) : .5+.8*hash(s+5);
+              const wTop = .3+.24*hash(s+6), dx = (hash(s+7)-.5)*.3;
+              panel(u+dx, y-.84-run*.28, .03, wTop, run*.56, .042, hot?0x201a15:0x2c231b);
+              panel(u+dx+(hash(s+8)-.5)*.16, y-.84-run*.78, .03, wTop*.7, run*.44, .04, 0x1d1712);
+            }
           }
         }
       }
-      if (burning) plume(x,h-.35,z,1.6);
+      if (burning) {
+        plume(x,h-.35,z,1.6);
+        for (let i=0;i<7;i++) {
+          const s = (x*31 ^ z*17 ^ i*101)|0;
+          embers.push({ x: x+(hash(s)-.5)*w*1.1, y: h+.05+hash(s+1)*.6, z: z+(hash(s+2)-.5)*d*1.1,
+            rise: 2.5+3.5*hash(s+3), L: 4+3*hash(s+4), phase: hash(s+5)*7, sway: hash(s+6)*6.28,
+            size: .12+.14*hash(s+7) });
+        }
+      }
     }
     for (const [x, z, w, h, d, burning] of [[-22, -40, 14, 9, 6], [2, -41, 12, 11, 7, true], [22, -46, 16, 14, 8], [44, -40, 14, 9, 8],
       [60, -26, 8, 12, 12], [62, -2, 8, 9, 10, true], [61, 20, 8, 11, 14], [40, 32, 14, 9, 8], [18, 30, 16, 12, 9], [-40, -10, 10, 9, 14, true],
       [-42, -32, 12, 13, 8], [-62, 4, 8, 10, 14], [-62, 26, 8, 12, 12], [-30, 42, 14, 8, 8]]) tenement(x, z, w, h, d, burning);
   });
+  // The lit panels and rising embers get their own instanced batches so that
+  // updateSmoke can breathe colour into them each frame. They are not trim, cast
+  // no shadows and never join the collider list or the nav graph.
+  let glowMesh = null, emberMesh = null;
+  if (glows.length) {
+    glowMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(), k.mat(0xffffff), glows.length);
+    const m = new THREE.Matrix4();
+    for (let i = 0; i < glows.length; i++) {
+      const g = glows[i];
+      m.makeScale(g.sx, g.sy, g.sz).setPosition(g.x, g.y, g.z);
+      glowMesh.setMatrixAt(i, m);
+      glowMesh.setColorAt(i, new THREE.Color(0xd35c23));
+    }
+    glowMesh.frustumCulled = false;
+    scene.add(glowMesh);
+  }
+  if (embers.length) {
+    emberMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(), k.mat(0xffffff), embers.length);
+    for (let i = 0; i < embers.length; i++) emberMesh.setColorAt(i, new THREE.Color(0xffa63c));
+    emberMesh.frustumCulled = false;
+    scene.add(emberMesh);
+  }
 
   // ---- the wreck: forward fuselage pointing north, tail torn away behind it
   const wreck = (u, v, dir) => {
