@@ -53,12 +53,6 @@ grounded, spawn-to-spawn LOS blocked), and `node checks/perf.cjs` stays in budge
 adds meshes or draw calls. New colliders must not block doorways or spawns; the minimap prints every
 collider of height 1.2+ (main.js `buildMinimapBg`), so keep new props low or accept the silhouette.
 
-7. **Sand drifts against every wall.** Chinook's Rest is flat sand to the boundary while Derrick
-   Dunes has a real dune mesh beyond bounds. Pile low, wind-shaped drifts of sand against tenement
-   walls and along the boundary using the same approach as the Derrick Dunes horizon work, plus a
-   few deeper drifts inside the town where the wind would bank. Must not seal doorways or block spawn
-   LOS — `node checks/arenas.cjs` is the gate.
-
 8. **Dress out the market stalls and arcade.** Six stalls are canopies over plain produce boxes. Add
    striped awnings (canvas texture), more varied goods under the tables, crates stacked behind them
    (`p.container()`), and hand-painted stall signs on placards. Extend into the angled arcade with a
