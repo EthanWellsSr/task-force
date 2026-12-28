@@ -53,11 +53,6 @@ grounded, spawn-to-spawn LOS blocked), and `node checks/perf.cjs` stays in budge
 adds meshes or draw calls. New colliders must not block doorways or spawns; the minimap prints every
 collider of height 1.2+ (main.js `buildMinimapBg`), so keep new props low or accept the silhouette.
 
-15. **Cockpit interior through the glass.** The forward cockpit block at arenas.js:1032 (0x222e34) is
-    a solid dark box, so you see nothing through it. Add an instrument panel silhouette, seat frame
-    and control column visible behind transparent glazing, matching the existing cabin-tube detail at
-    1044-1057. Do not change any collider.
-
 16. **Cargo spilled from the ramp.** The forward fuselage has a cargo area but nothing around it.
     Add pallet fragments, strapped crates (`k.crate` with varied sizes) and one torn-open container
     (`p.container` hollow option) spilling toward the sand near the aft end. Keep doorways, spawns
