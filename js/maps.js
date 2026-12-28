@@ -439,11 +439,13 @@ class MapKit {
   }
   // Batch non-colliding trim separately from the gameplay hulls. An eighth
   // argument gives a piece an optional [rx, ry, rz] tilt so scattered debris
-  // can lie at real angles; callers that omit it keep axis-aligned boxes.
-  trim(parent, draw) {
+  // can lie at real angles; callers that omit it keep axis-aligned boxes. A
+  // third argument swaps in one finish material for the whole batch, so every
+  // plank can carry a wood grain instead of the shared white tint.
+  trim(parent, draw, mat = null) {
     const pieces = [];
     draw((x, y, z, w, h, d, color, rot) => pieces.push({ x, y, z, w, h, d, color, rot }));
-    const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(), this.mat(0xffffff), pieces.length);
+    const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(), mat || this.mat(0xffffff), pieces.length);
     const matrix = new THREE.Matrix4();
     const quat = new THREE.Quaternion(), euler = new THREE.Euler(), pos = new THREE.Vector3(), scale = new THREE.Vector3();
     pieces.forEach(({ x, y, z, w, h, d, color, rot }, index) => {
