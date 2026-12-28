@@ -53,13 +53,6 @@ grounded, spawn-to-spawn LOS blocked), and `node checks/perf.cjs` stays in budge
 adds meshes or draw calls. New colliders must not block doorways or spawns; the minimap prints every
 collider of height 1.2+ (main.js `buildMinimapBg`), so keep new props low or accept the silhouette.
 
-1. **Furnish the enterable buildings.** Zero interior furniture today, verified by grep. Follow the
-   Dead Lease pattern (`p.desk(..., computer)`, cabinets and shelves in arenas.js around 838-846) to
-   furnish the main two-story building, the north shop, the corner store and the garage house using
-   `p.cabinet`, `p.desk` and shelf planks. Rooms exist for the light bake (`lightRooms`), so props
-   should sit inside them. Verify in Playwright that rooms still read as furnished and
-   `node checks/arenas.cjs` passes.
-
 2. **Replace the crash-site sprite fire with the volumetric Plume.** The forward wreck burns through
    a puff-sprite plume (`plume()` in arenas.js near 960, called at about 393/222 and for each burning
    tenement). js/plume.js already builds real shader volumetrics — it is currently only used by
