@@ -53,10 +53,6 @@ grounded, spawn-to-spawn LOS blocked), and `node checks/perf.cjs` stays in budge
 adds meshes or draw calls. New colliders must not block doorways or spawns; the minimap prints every
 collider of height 1.2+ (main.js `buildMinimapBg`), so keep new props low or accept the silhouette.
 
-28. **Sand blown indoors.** Wind that banks drifts outside should also creep in: low piles against
-    interior door thresholds, window sills and stair bases inside the enterable buildings. Keep every
-    pile below walkable clearance so waypoints still ground — verify with `node checks/arenas.cjs`.
-
 29. **Tire tracks leaving town.** Skid arcs and two-track ruts in the sand leading from the square
     toward the boundary, fading with distance — the last vehicles out. Canvas-texture decal batch like
     the soot at arenas.js:1097; decals only, no collider.
