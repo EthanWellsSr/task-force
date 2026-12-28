@@ -2514,6 +2514,81 @@ function buildChinooksRest(scene, colliders) {
   crateStack(3.6, -5.7, [.58, .5]); crateStack(5.9, -5.5, [.62]);
   crateStack(-31, 14.85, [.58, .5]); crateStack(-28.2, 15.3, [.62]);
   crateStack(23.6, -15.6, [.58, .5]); crateStack(31.5, -15.7, [.58, .5]);
+  // ---- paved plaza at the approach: cracked tile over packed sand in front of the
+  // main building's south face, tiles missing where feet and wheels wore through,
+  // free edges snapped ragged back into raw sand, windblown drifts filling the grout
+  // lines. Floor dressing only: two trim batches (tile finish, plain sand), no
+  // colliders and nothing tall enough to show on the minimap or ground a waypoint.
+  {
+    let ps = 51277;
+    const prnd = () => ((ps = ps * 16807 % 2147483647) / 2147483647);
+    const X0 = -6, X1 = 10.5, Z0 = -6.97, Z1 = 4, PITCH = 1.26, TILE = 1.2, TH = .05;
+    const tiles = [], drifts = [];
+    const mix = (hex, f) => {
+      const c = v => Math.max(0, Math.min(255, Math.round(v * f)));
+      return (c(hex >> 16 & 255) << 16) | (c(hex >> 8 & 255) << 8) | c(hex & 255);
+    };
+    const ncx = Math.floor((X1 - X0) / PITCH), nrz = Math.floor((Z1 - Z0) / PITCH);
+    // trim batches use a plain BoxGeometry, whose per-face UVs would squeeze the
+    // six-metre tile texture into each slab; clone it at quarter repeat so the
+    // paver pattern keeps its true scale and grout lines meet across slabs. White
+    // base materials let each instance colour carry the tone on its own.
+    const tileTex = finishTexture('tile').clone();
+    tileTex.repeat.set(.25, .25);
+    const tileRelief = reliefTexture('tile').clone();
+    tileRelief.repeat.set(.25, .25);
+    const paveMat = new THREE.MeshPhongMaterial({ color: 0xffffff, map: tileTex, normalMap: tileRelief, shininess: 12, specular: 0x070706 });
+    const driftMat = new THREE.MeshLambertMaterial({ color: 0xffffff, map: finishTexture('sand') });
+    const tile = (x, z, w, d, rot) =>
+      tiles.push([x, TH / 2 + (prnd() - .5) * .014, z, w, TH, d, mix(0xa39478, .86 + prnd() * .34), rot]);
+    for (let ci = 0; ci < ncx; ci++) for (let cj = 0; cj < nrz; cj++) {
+      const cx = X0 + PITCH * (ci + .5), cz = Z0 + PITCH * (cj + .5);
+      const wx = TILE, wz = TILE;
+      let ox = cx, oz = cz;
+      const roll = prnd();
+      if (roll < .07) { // missing tile: sunken sand shows through the hole
+        drifts.push([cx, .017, cz, wx - .26, .034, wz - .26, mix(SAND, .78)]);
+        continue;
+      }
+      const yaw = (prnd() - .5) * .06, tilt = [(prnd() - .5) * .04, 0, (prnd() - .5) * .04];
+      if (cj === nrz - 1 || ci === 0 || ci === ncx - 1) { // free edge: slabs snapped short or gone
+        if (prnd() < .14) continue;
+        if (prnd() < .5) {
+          const s = .1 + prnd() * .3;
+          if (ci === 0) { ox += s / 2; } else if (ci === ncx - 1) { ox -= s / 2; } else oz += s / 2;
+          // two stacked slabs at a slight yaw so the lip reads as blown sand, not a plank
+          const lip = (x, z, w, d) => {
+            drifts.push([x, .02, z, w, .04, d, mix(SAND, .88 + prnd() * .1), [0, (prnd() - .5) * .1, 0]]);
+            drifts.push([x + (prnd() - .5) * .12, .026, z + (prnd() - .5) * .12, w * .6, .052, d * .6, mix(SAND, .94), [0, (prnd() - .5) * .16, 0]]);
+          };
+          if (ci === 0) lip(ox - wx / 2 - .22, oz, .44, wz + .18);
+          else if (ci === ncx - 1) lip(ox + wx / 2 + .22, oz, .44, wz + .18);
+          else lip(ox, oz + wz / 2 + .22, wz + .18, .44);
+        }
+      }
+      if (prnd() < .16) { // cracked across one grain into settled fragments
+        const alongX = prnd() < .5, n = prnd() < .3 ? 3 : 2;
+        for (let q = 0; q < n; q++) {
+          const f0 = q / n + .02, f1 = (q + 1) / n - .02;
+          if (alongX) tile(ox + (f0 + f1 - 1) / 2 * wx, oz + (prnd() - .5) * .06, (f1 - f0) * wx, wz - .04,
+            [tilt[0] + (prnd() - .5) * .05, yaw, tilt[2]]);
+          else tile(ox + (prnd() - .5) * .06, oz + (f0 + f1 - 1) / 2 * wz, wx - .04, (f1 - f0) * wz,
+            [tilt[0], yaw, tilt[2] + (prnd() - .5) * .05]);
+        }
+      } else tile(ox, oz, wx, wz, [tilt[0], yaw, tilt[2]]);
+    }
+    for (let i = 0; i < 12; i++) { // drifts heaped along the grout lines
+      const cx = X0 + PITCH * (1 + Math.floor(prnd() * (ncx - 2)) + .5), cz = Z0 + PITCH * (1 + Math.floor(prnd() * (nrz - 2)) + .5);
+      if (prnd() < .5) drifts.push([cx, .03, cz + PITCH / 2, PITCH * (1.4 + prnd()), .05, .2, mix(SAND, .86 + prnd() * .18), [0, (prnd() - .5) * .05, 0]]);
+      else drifts.push([cx + PITCH / 2, .03, cz, .2, .05, PITCH * (1.4 + prnd()), mix(SAND, .86 + prnd() * .18), [0, (prnd() - .5) * .05, 0]]);
+    }
+    for (let i = 0; i < 4; i++) { // tiles that rolled off the edge onto the sand
+      tile(X0 + .5 + prnd() * (X1 - X0 - 1), Z1 - .4 + prnd() * 1.6, TILE, TILE,
+        [(prnd() - .5) * .12, prnd() * Math.PI, (prnd() - .5) * .12]);
+    }
+    k.trim(scene, add => { for (const t of tiles) add(...t); }, paveMat);
+    k.trim(scene, add => { for (const d of drifts) add(...d); }, driftMat);
+  }
   // ---- arcade notices: weathered paper posted along the colonnade — market
   // days and prices on the shopfront shutters, water rations taped to two
   // column faces and one end of the block, so the walkways read as commerce.
