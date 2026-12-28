@@ -271,10 +271,10 @@ class Blueprint {
     }
     k.blocker(x, r + .18, z, r * 2, r * 2 + .35, len);
   }
-  wheels(group, list, r, width) {
+  wheels(group, list, r, width, { hub = 0x77756c } = {}) {
     const tyre = new THREE.CylinderGeometry(r, r, width, 20).rotateZ(Math.PI / 2);
-    const hub = new THREE.CylinderGeometry(r * .55, r * .55, width + .03, 14).rotateZ(Math.PI / 2);
-    for (const [geo, color] of [[tyre, 0x17191a], [hub, 0x77756c]]) {
+    const hubGeo = new THREE.CylinderGeometry(r * .55, r * .55, width + .03, 14).rotateZ(Math.PI / 2);
+    for (const [geo, color] of [[tyre, 0x17191a], [hubGeo, hub]]) {
       const set = new THREE.InstancedMesh(geo, this.k.mat(color), list.length);
       list.forEach(([x, z], i) => set.setMatrixAt(i, new THREE.Matrix4().setPosition(x, r, z)));
       set.castShadow = set.receiveShadow = true;
@@ -347,24 +347,48 @@ class Blueprint {
     this.turnedBox((x1 + x2) / 2, (z1 + z2) / 2, len, h, t, yaw, color);
     if (sealed) this.turned((x1 + x2) / 2, (z1 + z2) / 2, len, t, yaw, 10, h);
   }
-  // Parked car at any angle, burnt out, with a hull that follows its yaw.
-  car(x, z, yaw, color) {
+  // Parked car at any angle, with a hull that follows its yaw. opts.burnt turns
+  // the paint into a fire-blackened hulk: soot-shaded shell, sagging and torn
+  // roof, open window frames over a shadowed cabin and blacked-out lamps. The
+  // colliders stay where wheels and body still stand; only the cabin box drops
+  // to meet the sagged roofline.
+  car(x, z, yaw, color, { burnt = false } = {}) {
     this.turned(x, z, 1.8, 4.2, yaw, 1.05, 0, .55);
-    this.turned(x + .15 * Math.sin(yaw), z + .15 * Math.cos(yaw), 1.6, 2, yaw, .65, 1.05, .6);
+    this.turned(x + .15 * Math.sin(yaw), z + .15 * Math.cos(yaw), 1.6, 2, yaw, burnt ? .4 : .65, 1.05, .6);
     const g = new THREE.Group();
-    g.userData.vehicleHeight=1.68;
+    g.userData.vehicleHeight=burnt ? 1.42 : 1.68;
     g.position.set(x, 0, z); g.rotation.y = yaw; this.k.scene.add(g);
+    // Seeded per-panel shuffle so neighbouring hulks never read as copies.
+    let seed = (Math.imul(Math.round(x * 16), 2654435761) ^ Math.imul(Math.round(z * 16), 40503)) >>> 0;
+    const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
+    const soot = [0x28211a, 0x1f1b16, 0x2e261d, 0x181512];
     this.k.trim(g, add => {
-      add(0, .62, 0, 1.78, .56, 4.16, color); add(0, .95, -1.35, 1.66, .12, 1.3, color); add(0, .95, 1.6, 1.66, .12, .84, color);
-      add(0, 1.28, .2, 1.5, .62, 1.86, 0x1d2325); add(0, 1.62, .24, 1.56, .07, 1.5, color);
-      for (const s of [-1, 1]) {
-        for (const v of [-.66, .22, 1.1]) add(s * .77, 1.28, v, .06, .66, .09, color);
-        add(0, .45, s * 2.1, 1.8, .16, .12, 0x45433d); add(s * .62, .74, -2.09, .32, .18, .05, 0xd8cfaa); add(s * .66, .74, 2.09, .28, .18, .05, 0x8a2c22);
-        add(s * .9, .72, 0, .02, .05, 3.9, 0x45433d); for (const v of [-.62, .24, 1.05]) add(s * .9, .72, v, .012, .5, .02, 0x24211d);
+      const C = () => burnt ? soot[Math.floor(rnd() * soot.length)] : color;
+      add(0, .62, 0, 1.78, .56, 4.16, C()); add(0, .95, -1.35, 1.66, .12, 1.3, C()); add(0, .95, 1.6, 1.66, .12, .84, C());
+      if (burnt) {
+        // Hollow where the glass was: a shadowed interior box behind open
+        // frames, so every side reads into the burnt cabin. The roof folds
+        // forward onto the dash with the rear half torn away and hanging off
+        // one corner; a buckled hood panel lifts where the fire cooked it.
+        add(0, 1.27, .2, 1.36, .58, 1.72, 0x131210);
+        add(0, 1.4, -.42, 1.5, .06, .95, C(), [.62, 0, .05]);
+        add(.36, 1.34, .78, .9, .05, .6, C(), [.12, .5, .5]);
+        add(-.2, .99, -1.32, .72, .05, .86, 0x33291f, [.16, .22, .08]);
+        for (const s of [-1, 1]) add(s * .97, .5, .72, .04, .74, 1.16, C(), [s * .3, s * 1.25, s * .12]);
+      } else {
+        add(0, 1.28, .2, 1.5, .62, 1.86, 0x1d2325); add(0, 1.62, .24, 1.56, .07, 1.5, color);
       }
-      add(0, .7, -2.09, .84, .2, .05, 0x24211d);
+      for (const s of [-1, 1]) {
+        for (const v of [-.66, .22, 1.1])
+          burnt && v > .9 ? add(s * .71, 1.24, v, .06, .66, .09, C(), [0, 0, s * .4]) : add(s * .77, 1.28, v, .06, .66, .09, C());
+        add(0, .45, s * 2.1, 1.8, .16, .12, burnt ? 0x3a3229 : 0x45433d);
+        add(s * .62, .74, -2.09, .32, .18, .05, burnt ? 0x1c1a17 : 0xd8cfaa);
+        add(s * .66, .74, 2.09, .28, .18, .05, burnt ? 0x1d1915 : 0x8a2c22);
+        add(s * .9, .72, 0, .02, .05, 3.9, burnt ? 0x3b342c : 0x45433d); for (const v of [-.62, .24, 1.05]) add(s * .9, .72, v, .012, .5, .02, burnt ? 0x312a23 : 0x24211d);
+      }
+      add(0, .7, -2.09, .84, .2, .05, burnt ? 0x1b1814 : 0x24211d);
     });
-    this.wheels(g, [-1.35, 1.3].flatMap(v => [[-.83, v], [.83, v]]), .36, .2);
+    this.wheels(g, [-1.35, 1.3].flatMap(v => [[-.83, v], [.83, v]]), .36, .2, { hub: burnt ? 0x2e2a24 : undefined });
   }
   palm(x, z, h) {
     const k = this.k, trunk = new THREE.Mesh(new THREE.CylinderGeometry(.16, .28, h, 10), k.mat(0x7a5f42));
@@ -1680,10 +1704,14 @@ function buildChinooksRest(scene, colliders) {
   });
   scene.add(arcade);
 
-  // ---- street clutter
+  // ---- street clutter. The true-flagged cars are burnt hulks — soot-shelled,
+  // sagging-roofed cover left behind where people fled; one was abandoned at
+  // the southwest crossroads so its hulk plugs the corner where the north-south
+  // lane meets the main street. Unflagged cars keep their paint.
   const OCH = 0x8a6a4a, GRY = 0x8a8478, BLU = 0x5d7280;
-  for (const [u, v, a, c] of [[320, 130, -.8, GRY], [365, 240, .45, OCH], [512, 171.7, .75, BLU], [483, 208, .05, GRY], [588, 190.5, .7, OCH],
-    [494.4, 316.7, .9, GRY], [592, 245.5, 0, BLU], [478, 269, -.8, OCH], [444.4, 250.5, 1.15, GRY], [253, 318, .35, OCH]]) p.car(p.x(u), p.z(v), a, c);
+  for (const [u, v, a, c, burnt] of [[320, 130, -.8, GRY], [365, 240, .45, OCH, true], [512, 171.7, .75, BLU],
+    [483, 208, .05, GRY, true], [588, 190.5, .7, OCH], [494.4, 316.7, .9, GRY], [592, 245.5, 0, BLU],
+    [478, 269, -.8, OCH, true], [444.4, 250.5, 1.15, GRY], [350, 326, .85, OCH, true]]) p.car(p.x(u), p.z(v), a, c, { burnt });
   for (const [u, v, a] of [[466.9, 246, .25], [432.4, 273, .1], [481.9, 158.5, 1.35], [573, 169.7, -1.1], [568, 164, -.4], [588.6, 291.7, -1.2],
     [575, 306.7, -.35], [577.6, 322.5, 0], [555, 326.2, .6], [534.4, 324.2, .25], [318, 336.7, .4]])
     p.turnedBox(p.x(u), p.z(v), .5, .95, 2.1, -a, 0xa39a88, 0, .45);
