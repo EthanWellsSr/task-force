@@ -3303,7 +3303,7 @@ function buildChinooksRest(scene, colliders) {
   // whole vehicle; every plank rides instanced trim batches so the town stays
   // in budget.
   {
-    const X = 10.5, Z = 9.6, YAW = -1.75, ROLL = .08;
+    const X = 10.5, Z = 9.6, YAW = -1.75, ROLL = .13;
     const PAINT = 0x837f61, PAINT2 = 0x938c6d, RUST = 0x7c4a2e, CHASS = 0x2b2926,
       GLASSC = 0x394143, RAIL = 0x6e6a5c, WOOD = 0xa98957, WOODO = 0x8f7142,
       CRATEC = 0x9a7c4e;
