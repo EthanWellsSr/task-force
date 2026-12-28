@@ -2935,6 +2935,15 @@ function buildChinooksRest(scene, colliders) {
     shaded(WOOD); shaded(STONE); shaded(pebs);
   }
 
+  // ---- water tower landmark on the east approach: the tallest thing in town.
+  // Sited on open sand between the court palms and the sp spawn strip so its drum
+  // rides above every roofline down the street axis from both spawn clusters; the
+  // four legs take colliders of their own footprint so nobody walks through the
+  // steel, standing clear of every graph lane and seed.
+  p.waterTower(47, 4);
+  for (const a of [-1.6, 1.6]) for (const b of [-1.6, 1.6])
+    k.blocker(47 + a, 6, 4 + b, .25, 12, .25);
+
     // ---- street lighting: weathered iron lamp posts along the main street's open
   // shoulder, the arcade front and three corners of the crash-side square. Every
   // post merges into one vertex-coloured mesh and every lens into a single
