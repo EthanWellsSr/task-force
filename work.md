@@ -53,11 +53,6 @@ grounded, spawn-to-spawn LOS blocked), and `node checks/perf.cjs` stays in budge
 adds meshes or draw calls. New colliders must not block doorways or spawns; the minimap prints every
 collider of height 1.2+ (main.js `buildMinimapBg`), so keep new props low or accept the silhouette.
 
-16. **Cargo spilled from the ramp.** The forward fuselage has a cargo area but nothing around it.
-    Add pallet fragments, strapped crates (`k.crate` with varied sizes) and one torn-open container
-    (`p.container` hollow option) spilling toward the sand near the aft end. Keep doorways, spawns
-    and graph lanes clear.
-
 17. **Boarded windows.** Every tenement window is intact glass or hot panel. Board a third of them
     with diagonal plywood planks using the registered `plywood` finish kind — one plank per opening,
     varied angles, some freshly nailed, some pried loose. Batch through trim so no new mesh per panel.
