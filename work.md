@@ -53,10 +53,6 @@ grounded, spawn-to-spawn LOS blocked), and `node checks/perf.cjs` stays in budge
 adds meshes or draw calls. New colliders must not block doorways or spawns; the minimap prints every
 collider of height 1.2+ (main.js `buildMinimapBg`), so keep new props low or accept the silhouette.
 
-25. **An abandoned flatbed.** `p.truck()` (arenas.js:285) is unused here. Park one tilted against a wall
-    by the south shops, cargo pallets tumbled off the bed onto the sand, bed half-empty. Its collider
-    must not pinch any doorway or lane — run `node checks/arenas.cjs`.
-
 26. **Paved plaza at the approach.** The town center is all raw sand and road patches (`floor()` at
     arenas.js:942-944). Lay cracked tile paving in front of the main building using the already
     registered `tile` finish (arenas.js:939), with broken edges, missing tiles and sand drifted between
