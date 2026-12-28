@@ -53,11 +53,6 @@ grounded, spawn-to-spawn LOS blocked), and `node checks/perf.cjs` stays in budge
 adds meshes or draw calls. New colliders must not block doorways or spawns; the minimap prints every
 collider of height 1.2+ (main.js `buildMinimapBg`), so keep new props low or accept the silhouette.
 
-10. **Enrich the palm court.** The palms and shrubs sit in bare sand. Give them planters, a low shade
-    structure, benches and scattered debris consistent with an abandoned town center; keep anything
-    walkable-adjacent below collider height or registered carefully so `node checks/arenas.cjs` still
-    finds clear lanes between waypoints. Verify the court reads lived-in-but-gone in Playwright.
-
 11. **Burn out some cars.** MapKit's `car()` (maps.js:576) already takes a `burnt` option, and none of
     the ten parked cars at arenas.js:1240-1241 use it. Turn three or four into burnt hulks — blackened
     shell, sagged roof, hollow where glass was — and park one blocking a street corner as cover.
