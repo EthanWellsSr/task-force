@@ -296,35 +296,35 @@ class Blueprint {
     });
     this.wheels(g, [-2.9, 1.7, 3].flatMap(v => [[-1.08, v], [1.08, v]]), .5, .32);
   }
-  cabinet(x, z, w, d, color, h = 1.95) {
-    this.k.box(x, h / 2, z, w, h, d, color);
+  cabinet(x, z, w, d, color, h = 1.95, y0 = 0) {
+    this.k.box(x, h / 2 + y0, z, w, h, d, color);
     this.k.trim(this.k.scene, add => {
       const alongX = w > d, span = Math.max(w, d), n = Math.round(span / .5);
       for (const s of [-1, 1]) for (let i = 0; i < n; i++) {
         const u = ((i + .5) / n - .5) * span, off = s * (Math.min(w, d) / 2 + .012);
-        const at = (du, y, a, b, c, tint) => alongX ? add(x + u + du, y, z + off, a, b, c, tint) : add(x + off, y, z + u + du, c, b, a, tint);
+        const at = (du, y, a, b, c, tint) => alongX ? add(x + u + du, y + y0, z + off, a, b, c, tint) : add(x + off, y + y0, z + u + du, c, b, a, tint);
         at(0, h / 2, span / n - .03, h - .1, .03, 0x566661); at(.14, h * .52, .04, .2, .06, 0x202726);
         for (let j = 0; j < 4; j++) at(0, h - .3 - j * .06, .27, .02, .04, 0x262c2a);
       }
     });
   }
-  desk(x, z, w, d, computer = false) {
+  desk(x, z, w, d, computer = false, y0 = 0) {
     const h = .95, k = this.k;
-    k.box(x, h / 2, z, w - .08, h, d - .08, 0x3a332d);
-    if (computer) k.box(x, h + .22, z, .46, .44, .42, 0xb8b09a);
+    k.box(x, h / 2 + y0, z, w - .08, h, d - .08, 0x3a332d);
+    if (computer) k.box(x, h + .22 + y0, z, .46, .44, .42, 0xb8b09a);
     k.trim(k.scene, add => {
-      add(x, h - .03, z, w, .06, d, 0x8a7558);
+      add(x, h - .03 + y0, z, w, .06, d, 0x8a7558);
       const alongX = w > d, span = Math.max(w, d), off = Math.min(w, d) / 2 - .02;
       for (const s of [-1, 1]) for (const e of [-1, 1]) for (let i = 0; i < 3; i++) {
-        const u = e * (span / 2 - .36), y = .2 + i * .25;
+        const u = e * (span / 2 - .36), y = y0 + .2 + i * .25;
         alongX ? add(x + u, y, z + s * off, .56, .22, .03, 0x79776e) : add(x + s * off, y, z + u, .03, .22, .56, 0x79776e);
       }
-      add(x + (alongX ? .55 : .1), h + .01, z + (alongX ? .1 : .6), .32, .01, .24, 0xd0cab8);
+      add(x + (alongX ? .55 : .1), h + .01 + y0, z + (alongX ? .1 : .6), .32, .01, .24, 0xd0cab8);
       if (computer) {
         // Face the operator across the short dimension of the desk.
         const detail = (u, y, v, width, height, depth, color) => {
-          if (alongX) add(x + u, h + y, z + v, width, height, depth, color);
-          else add(x + v, h + y, z - u, depth, height, width, color);
+          if (alongX) add(x + u, h + y + y0, z + v, width, height, depth, color);
+          else add(x + v, h + y + y0, z - u, depth, height, width, color);
         };
         const face = alongX ? .21 : .23;
         detail(0, .238, face, .38, .31, .024, 0x524f44);
