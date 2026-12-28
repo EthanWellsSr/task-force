@@ -1446,6 +1446,12 @@ function buildChinooksRest(scene, colliders) {
     soot.setMatrixAt(i, patch.matrix);
   });
   soot.receiveShadow = true;
+  // The patches stretch well past the mesh origin, and this three.js build
+  // culls an InstancedMesh by its base geometry's bounding sphere alone — so
+  // without this the whole batch pops out of existence whenever the view
+  // leaves the map centre. glowMesh and emberMesh disable culling for the
+  // same reason.
+  soot.frustumCulled = false;
   scene.add(soot);
   plume(p.x(393), 2.6, p.z(222), 1);
 
