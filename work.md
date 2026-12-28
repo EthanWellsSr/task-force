@@ -53,11 +53,6 @@ grounded, spawn-to-spawn LOS blocked), and `node checks/perf.cjs` stays in budge
 adds meshes or draw calls. New colliders must not block doorways or spawns; the minimap prints every
 collider of height 1.2+ (main.js `buildMinimapBg`), so keep new props low or accept the silhouette.
 
-19. **Utility poles and sagging wires.** Two main streets run through town with no poles anywhere.
-    Add wooden poles at corners and catenary cables between them (thin tube or line geometry). Visual
-    only: no colliders, no mesh intersections with buildings, nothing that reads as an obstacle to
-    spawn LOS.
-
 20. **Laundry lines.** Ropes strung between tenement walls with a few cloth rectangles hanging, swaying
     slightly on the `updateSmoke` time so the town still has occupants who left in a hurry. Keep every
     rope above head height and out of graph lanes; no colliders.
