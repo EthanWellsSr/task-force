@@ -1687,15 +1687,174 @@ function buildChinooksRest(scene, colliders) {
   for (const [u, v, a] of [[466.9, 246, .25], [432.4, 273, .1], [481.9, 158.5, 1.35], [573, 169.7, -1.1], [568, 164, -.4], [588.6, 291.7, -1.2],
     [575, 306.7, -.35], [577.6, 322.5, 0], [555, 326.2, .6], [534.4, 324.2, .25], [318, 336.7, .4]])
     p.turnedBox(p.x(u), p.z(v), .5, .95, 2.1, -a, 0xa39a88, 0, .45);
-  const stalls = [[449, 229, 0x3e6a4a], [456, 229, 0xb0433a], [300, 318, 0xb0433a], [309, 318, 0x3e6a4a], [548, 180, 0xb0433a], [562, 180, 0x3a5a78]];
-  for (const [u, v, c] of stalls) {
-    k.box(p.x(u), .5, p.z(v), 1.9, 1, .9, 0x8f6a4a);
-    k.trim(scene, add => {
-      add(p.x(u), 2.2, p.z(v), 2.2, .07, 1.6, c);
-      for (const a of [-1, 1]) for (const b of [-.7, .7]) add(p.x(u) + a, 1.1, p.z(v) + b, .07, 2.2, .07, 0x62432d);
-      for (let i = 0; i < 4; i++) add(p.x(u) - .7 + i * .46, 1.1, p.z(v), .36, .2, .6, [0xb87a34, 0x7a8f3e, 0xa8452f, 0xc9a548][i]);
+  // ---- market stalls: six canopied tables under striped canvas awnings, with
+  // goods heaped on every counter and piled at its feet, cargo crates stacked
+  // behind the rows and a hand-painted placard on each front. All woodwork and
+  // produce ride one trim batch; only the awnings, placards and the arcade
+  // notices are separate meshes, so dressing the stalls costs barely more draw
+  // calls than the bare boxes did. North of the square the two rows sit in the
+  // alleys behind them; at the north end the pair faces the road with a garage
+  // wall at its back, so their crates pile at the ends of the row instead.
+  const hasDoc = typeof document !== 'undefined';
+  const stalls = [[449, 229, 0x3e6a4a, 0, 0], [456, 229, 0xb0433a, 0, .08], [300, 318, 0xb0433a, 0, 0],
+    [309, 318, 0x3e6a4a, 0, .08], [548, 180, 0xb0433a, Math.PI, 0], [562, 180, 0x3a5a78, Math.PI, 0]];
+  let sSeed = 424242;
+  const srnd = () => ((sSeed = sSeed * 16807 % 2147483647) / 2147483647);
+  // Striped canvas: cream ground banded with the stall colour down the slope,
+  // plus weave lines and sun-bleach specks. One material per awning colour.
+  const stripeMats = new Map();
+  const stripeMat = hex => {
+    if (stripeMats.has(hex)) return stripeMats.get(hex);
+    const mat = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
+    if (hasDoc) {
+      const css = '#' + new THREE.Color(hex).getHexString();
+      const canvas = document.createElement('canvas');
+      canvas.width = 256; canvas.height = 128;
+      const ctx = canvas.getContext('2d');
+      for (let i = 0; i < 12; i++) {
+        ctx.fillStyle = i % 2 ? '#e4d9bd' : css;
+        ctx.fillRect(i * 256 / 12, 0, 256 / 12 + 1, 128);
+      }
+      for (let y = 0; y < 128; y += 3) { ctx.fillStyle = 'rgba(96,78,54,.07)'; ctx.fillRect(0, y, 256, 1); }
+      for (let i = 0; i < 260; i++) {
+        ctx.fillStyle = `rgba(122,100,70,${(.04 + srnd() * .07).toFixed(3)})`;
+        ctx.fillRect(srnd() * 256, srnd() * 128, 2, 1);
+      }
+      mat.map = new THREE.CanvasTexture(canvas);
+    } else mat.color.setHex(hex);
+    stripeMats.set(hex, mat);
+    return mat;
+  };
+  // One sloped canopy with a sagging middle and a valance hanging off the front
+  // edge, shared by all six stalls: u runs across the stripes, v down the slope.
+  // Front is +z before the stall's own rotation.
+  const awnGeo = (() => {
+    const rows = [[-.75, 2.5], [-.3, 2.36], [.25, 2.21], [.8, 2.06], [.84, 1.72]], W = 2.44;
+    const pos = [], uv = [], idx = [];
+    rows.forEach(([z, y], r) => {
+      for (const x of [-W / 2, W / 2]) { pos.push(x, y, z); uv.push(x < 0 ? 0 : 1, r / 4); }
     });
+    for (let r = 0; r < 4; r++) idx.push(r * 2, r * 2 + 1, r * 2 + 2, r * 2 + 1, r * 2 + 3, r * 2 + 2);
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    geo.setIndex(idx);
+    geo.computeVertexNormals();
+    return geo;
+  })();
+  const signGeo = new THREE.PlaneGeometry(1.24, .6);
+  // Hand-painted placards: cream board, colour border, tilted brush lettering
+  // and a price line, weathered with specks and chipped corner nails.
+  const signNames = [['FRESH DATES', '5 RIYAL / KG'], ['SPICE BAZAAR', 'WEIGHTS & MEASURES'],
+    ['OLIVES IN OIL', 'JARS · BY THE DOZEN'], ['GRAIN & BEANS', 'FRESH MILLED'],
+    ['TEA AND SUGAR', 'AND MINT LEAVES'], ['CLOTH AND ROPE', 'MEASURED AT COUNTER']];
+  const signTex = i => {
+    if (!hasDoc) return null;
+    const canvas = document.createElement('canvas');
+    canvas.width = 512; canvas.height = 256;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#e8ddc0';
+    ctx.fillRect(0, 0, 512, 256);
+    ctx.strokeStyle = '#7a4a2c';
+    ctx.lineWidth = 10;
+    ctx.strokeRect(14, 14, 484, 228);
+    ctx.translate(256, 118);
+    ctx.rotate(-.02);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#8c3a24';
+    ctx.font = 'italic bold 58px Georgia';
+    ctx.fillText(signNames[i][0], 0, -34, 440);
+    ctx.fillStyle = '#3f4a36';
+    ctx.font = 'bold 34px Georgia';
+    ctx.fillText(signNames[i][1], 0, 44, 420);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    for (let n = 0; n < 140; n++) {
+      ctx.fillStyle = `rgba(110,86,58,${(.05 + srnd() * .09).toFixed(3)})`;
+      ctx.fillRect(srnd() * 512, srnd() * 256, 3, 2);
+    }
+    for (const [x, y] of [[20, 20], [488, 20], [20, 232], [488, 232]]) {
+      ctx.fillStyle = 'rgba(60,44,30,.5)';
+      ctx.fillRect(x - 4, y - 4, 10, 10);
+    }
+    return new THREE.CanvasTexture(canvas);
+  };
+  const stallBits = [];
+  for (let si = 0; si < stalls.length; si++) {
+    const [u, v, c, rot, lift] = stalls[si];
+    const px = p.x(u), pz = p.z(v);
+    k.box(px, .5, pz, 1.9, 1, .9, 0x8f6a4a);
+    // Local stall frame: +z is the open front; a stall turned to face the other
+    // way mirrors both axes so goods, sign and awning all turn with it.
+    const W2 = (lx, lz) => rot ? [px - lx, pz - lz] : [px + lx, pz + lz];
+    const add = (a, b, cc, d, e, f, g) => { const [X, Z] = W2(a, b); stallBits.push([X, cc, Z, d, e, f, g]); };
+    // Poles: the rear pair carries the high edge of the slope (raised with any
+    // canopy lift so the cloth still meets its poles), the front the low.
+    for (const sx of [-1, 1]) {
+      add(sx, -.7, (2.5 + lift) / 2, .09, 2.5 + lift, .09, 0x6b4a30);
+      add(sx, .7, 1.0, .09, 2.0, .09, 0x6b4a30);
+    }
+    // Battens across the counter front so the big face reads as joinery.
+    for (const bx of [-.6, 0, .6]) add(bx, .47, .5, .1, .96, .04, 0x7a5a3c);
+    // Goods on the counter: open crates, trays with their produce proud, sacks
+    // stood upright and low heaps, all different shapes and tones.
+    const tone = [0xb87a34, 0x7a8f3e, 0xa8452f, 0xc9a548, 0x8a6a3a, 0x6a7f3a];
+    for (let i = 0; i < 6; i++) {
+      const x = -.78 + i * .31, t = srnd();
+      if (t < .34) add(x, 0, 1.14, .28, .28, .5, tone[(i + si) % 6]);
+      else if (t < .62) {
+        add(x, 0, 1.06, .3, .1, .55, 0x9a7a4a);
+        add(x, 0, 1.18, .24, .16, .48, tone[(i + si + 1) % 6]);
+      } else if (t < .82) add(x, -.05, 1.21, .22, .42, .3, 0x8f7a50);
+      else {
+        add(x, .08, 1.07, .3, .14, .34, tone[(i + si) % 6]);
+        add(x + .06, -.06, 1.2, .2, .14, .26, tone[(i + si + 2) % 6]);
+      }
+    }
+    // Goods at the feet under the counter: a slatted crate with its contents
+    // showing, sacks stacked against a leg and one crate on its side.
+    add(-.9, .75, .16, .6, .32, .4, 0x8a6a42);
+    add(-.9, .75, .42, .5, .24, .32, tone[(si + 3) % 6]);
+    add(.55, -.75, .18, .5, .36, .44, 0x9a8a62);
+    add(.62, -.7, .51, .42, .3, .4, 0xb0a078);
+    add(1.0, .3, .2, .44, .4, .46, 0x7a6a4a);
+    // Placard hung high on two posts so it clears the goods on the counter; the
+    // posts and board back ride in the trim batch, only the painted face is a mesh.
+    for (const sx of [-.85, .85]) add(sx, .95, 1.15, .06, 2.3, .06, 0x6b4a30);
+    add(0, .98, 1.95, 1.3, .66, .05, 0x7a5c3a);
+    if (hasDoc) {
+      const awn = new THREE.Mesh(awnGeo, stripeMat(c));
+      awn.position.set(px, lift, pz);
+      awn.rotation.y = rot;
+      awn.castShadow = true;
+      scene.add(awn);
+      const tex = signTex(si);
+      if (tex) {
+        const [X, Z] = W2(0, 1.04);
+        const face = new THREE.Mesh(signGeo, new THREE.MeshLambertMaterial({ map: tex }));
+        face.position.set(X, 1.95, Z);
+        face.rotation.y = rot;
+        scene.add(face);
+      }
+    }
   }
+  k.trim(scene, add => { for (const b of stallBits) add(b[0], b[1], b[2], b[3], b[4], b[5], b[6]); });
+  // Cargo crates stacked behind the rows: weathered shipping crates two high at
+  // most, so nothing new reads on the minimap or blocks a lane.
+  const crateTints = [0x6a7058, 0x8a5a40, 0x586066, 0x7a6a4a];
+  let csSeed = 99;
+  const cRnd = () => ((csSeed = csSeed * 16807 % 2147483647) / 2147483647);
+  const crateStack = (x, z, hs) => {
+    let y = 0;
+    for (const h of hs) {
+      p.container(x, z, (cRnd() - .5) * .14, crateTints[csSeed % 4], { len: .8 + cRnd() * .3, h, y });
+      csSeed += 7;
+      y += h;
+    }
+  };
+  crateStack(3.6, -5.7, [.58, .5]); crateStack(5.9, -5.5, [.62]);
+  crateStack(-31, 14.85, [.58, .5]); crateStack(-28.2, 15.3, [.62]);
+  crateStack(23.6, -15.6, [.58, .5]); crateStack(31.5, -15.7, [.58, .5]);
   for (const [u, v, s] of [[338, 153, 1], [309, 178, 1.2], [315, 181, .9], [425, 133, 1.2], [431, 131, 1], [465, 114, 1.1], [573, 131, 1.3], [579, 141, 1.1],
     [640, 164, 1.3], [646, 170, 1], [263, 256, 1.2], [291, 252, 1], [312, 375, 1.2], [320, 383, 1], [401, 360, 1.2], [396, 352, .9], [538, 218, 1.1],
     [562, 240, 1.1], [540, 258, 1.2], [574, 250, 1], [523, 195, 1.1], [306, 222, .9], [444, 170, 1], [466, 212, 1], [507, 230, .9],
