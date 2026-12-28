@@ -2725,6 +2725,121 @@ function buildChinooksRest(scene, colliders) {
     shaded(WOOD); shaded(STONE); shaded(pebs);
   }
 
+  // ---- utility poles along the two main streets: weathered wooden posts on
+  // the open shoulder of each lane, crossarms carrying three sagging
+  // conductors per span. Pure dressing like the drifts below — no colliders
+  // are added and nothing crosses a building, so no doorway, spawn or graph
+  // lane can ever read a pole as an obstacle. Street A gets its poles on the
+  // west shoulder (the east one is walled in by cover and vehicles); street B
+  // takes the east shoulder, staying north of the cross-street pavement where
+  // the shop corners pinch the lane.
+  {
+    let seedP = 90210;
+    const rnd = () => ((seedP = (seedP * 16807) % 2147483647) / 2147483647);
+    const col = new THREE.Color();
+    // ---- wood batch: every post, arm and fitting merges into one indexed,
+    // vertex-colored mesh so the whole streetscape costs a single draw call.
+    const parts = [];
+    const WOOD_TONES = [0x8d7a5c, 0x9b8a6a, 0x7f6e52];
+    const woodTone = () => { col.setHex(WOOD_TONES[Math.floor(rnd() * 3)]); return col.clone().multiplyScalar(.9 + rnd() * .2).getHex(); };
+    const ironTone = () => { col.setHex(0x4a4238); return col.clone().multiplyScalar(.85 + rnd() * .3).getHex(); };
+    const box = (x, y, z, w, h, d, c, rz) => {
+      const g = new THREE.BoxGeometry(w, h, d);
+      if (rz) g.applyMatrix4(new THREE.Matrix4().makeRotationZ(rz));
+      g.translate(x, y, z);
+      parts.push({ g, c });
+    };
+    // cone frustum from radius r0 at the base to r1 at the top, height h
+    const tubePart = (x, y0, z, r0, r1, h) => {
+      const g = new THREE.CylinderGeometry(r1, r0, h, 8);
+      g.translate(x, y0 + h / 2, z);
+      parts.push({ g, c: woodTone() });
+    };
+    const OFFS = [-.8, 0, .8];                      // conductor offsets across the crossarm
+    const pole = (x, z) => {
+      const h = 6.4 + rnd() * .8;                   // lean the heights a little
+      tubePart(x, 0, z, .17, .095, h);              // tapered shaft
+      box(x, .28, z, .34, .28, .34, ironTone());    // base collar in the sand
+      const armY = h - .95;
+      box(x, armY, z, 2.3, .15, .13, woodTone());   // crossarm along x
+      for (const s of [-1, 1])                      // strut braces up to the arm ends
+        box(x + s * .5, armY - .41, z, 1.21, .07, .07, woodTone(), Math.atan2(.68, s));
+      tubePart(x, armY + .13, z, .115, .115, .08);  // weathered band above the arm
+      const attaches = OFFS.map(o => {              // insulators on the arm...
+        tubePart(x + o, armY + .075, z, .06, .042, .13);
+        return armY + .24 + (rnd() - .5) * .05;     // ...conductors hung off their tops
+      });
+      return { h, attaches };
+    };
+    // ---- conductors: one merged tube mesh for every span on both streets.
+    // Each line lies in a plane at constant x, so the ring normal is fixed at
+    // (1,0,0) and only the y-z binormal has to rotate with the tangent.
+    const wirePos = [], wireIdx = [];
+    const RAD = 6, WR = .024;
+    const span = (x, ya, za, yb, zb) => {
+      const run = Math.abs(zb - za), drop = yb - ya;
+      const n = Math.max(8, Math.ceil(Math.hypot(run, drop) / 1.5));
+      const sag = Math.min(.75, .045 * run) + rnd() * .06;   // parabolic, never deep
+      const base = wirePos.length / 3;
+      const P = [];
+      for (let i = 0; i <= n; i++) {
+        const t = i / n;
+        P.push([x, ya + drop * t - sag * 4 * t * (1 - t), za + (zb - za) * t]);
+      }
+      for (let i = 0; i <= n; i++) for (let j = 0; j <= RAD; j++) {   // ring vertices
+        const a = Math.max(0, i - 1), b = Math.min(n, i + 1);         // tangent by central differences
+        const dy = P[b][1] - P[a][1], dz = P[b][2] - P[a][2];
+        const tl = Math.hypot(dy, dz) || 1;
+        const by = -dz / tl, bz = dy / tl;                            // unit binormal in the y-z plane
+        const th = Math.PI * 2 * j / RAD;
+        wirePos.push(P[i][0] + WR * Math.cos(th), P[i][1] + WR * Math.sin(th) * by, P[i][2] + WR * Math.sin(th) * bz);
+      }
+      for (let i = 0; i < n; i++) for (let j = 0; j < RAD; j++) {
+        const a = base + i * (RAD + 1) + j;
+        wireIdx.push(a, a + RAD + 1, a + 1, a + 1, a + RAD + 1, a + RAD + 2);
+      }
+    };
+    const stringLine = (x, zs) => {
+      const tops = zs.map(z => ({ z, ...pole(x, z) }));
+      for (let i = 0; i + 1 < tops.length; i++)
+        for (const o of OFFS)
+          span(x + o, tops[i].attaches[o], tops[i].z, tops[i + 1].attaches[o], tops[i + 1].z);
+    };
+    stringLine(-26.3, [-22, -17, -10.9, -5.2, 6, 14.2, 21.6]);   // street A, west shoulder
+    stringLine(14.3, [-13.2, -8.7, -0.5]);                      // street B, east shoulder
+    // ---- merge the wood batch into one mesh with vertex colors
+    const pos = [], nrm = [], vcol = [], idx = [];
+    let vc = 0;
+    for (const { g, c } of parts) {
+      col.setHex(c);
+      const pa = g.attributes.position.array, na = g.attributes.normal.array, ga = g.index.array;
+      for (let i = 0; i < pa.length; i += 3) {
+        pos.push(pa[i], pa[i + 1], pa[i + 2]); nrm.push(na[i], na[i + 1], na[i + 2]);
+        vcol.push(col.r, col.g, col.b);
+      }
+      for (let i = 0; i < ga.length; i++) idx.push(ga[i] + vc);
+      vc += pa.length / 3;
+    }
+    const woodGeo = new THREE.BufferGeometry();
+    woodGeo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    woodGeo.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
+    woodGeo.setAttribute('color', new THREE.Float32BufferAttribute(vcol, 3));
+    woodGeo.setIndex(idx);
+    const woodMesh = new THREE.Mesh(woodGeo, new THREE.MeshLambertMaterial({ vertexColors: true }));
+    woodMesh.name = 'utility-wood';
+    woodMesh.castShadow = woodMesh.receiveShadow = true;
+    scene.add(woodMesh);
+    // ---- the wires themselves: one more mesh, no shadows (they are too thin
+    // to cast anything worth the shadow-map cost)
+    const wireGeo = new THREE.BufferGeometry();
+    wireGeo.setAttribute('position', new THREE.Float32BufferAttribute(wirePos, 3));
+    wireGeo.setIndex(wireIdx);
+    wireGeo.computeVertexNormals();
+    const wireMesh = new THREE.Mesh(wireGeo, new THREE.MeshLambertMaterial({ color: 0x3a342c, side: THREE.DoubleSide }));
+    wireMesh.name = 'utility-wires';
+    scene.add(wireMesh);
+  }
+
   // ---- sand drifts: wind banks low mounds against every wall — both faces of
   // each tenement row, the inside of the boundary fence and a few deeper piles
   // where the town's corners trap it. One merged mesh, no colliders at all, so
