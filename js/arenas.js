@@ -2298,6 +2298,109 @@ function buildChinooksRest(scene, colliders) {
   storey(545.4, 266.7, 569.4, 298, SHOP, [[door(552)], [win(557)], null, [door(290)]], { parapet: .3 });
   lamp(538, 285, H - .1); lamp(557, 283, H - .1);
 
+  // ---- sand blown indoors: the drifts that bank against every exterior wall do
+  // not stop at the thresholds. What creeps through an opening settles inside too —
+  // low beds hugging the interior face of each doorway, drifted dust under the
+  // ground-floor windows and mounds around the foot of each straight flight. The
+  // `out` convention matches dressDoor: +1/-1 is the exterior side along world z
+  // for 'x' walls and x for 'z' walls, so the interior face sits at -out; every
+  // heap carries its shoulder a few centimetres into the stucco. All trim-only,
+  // one instanced batch, no colliders and nothing near step-up height, so no
+  // doorway, spawn or graph lane can feel it and waypoints still ground on the
+  // bare floor underneath.
+  {
+    let ss = 51729;
+    const rnd = () => ((ss = ss * 16807 % 2147483647) / 2147483647);
+    const mix = hex => {
+      const f = .86 + rnd() * .3, c = v => Math.max(0, Math.min(255, Math.round(v * f)));
+      return (c(hex >> 16 & 255) << 16) | (c(hex >> 8 & 255) << 8) | c(hex & 255);
+    };
+    const driftMat = new THREE.MeshLambertMaterial({ color: 0xffffff, map: finishTexture('sand') });
+    const heaps = [];
+    // One settled bed: a low box yawed a hair and leaning off true so it reads as
+    // drifted sediment rather than a plank propped in the doorway. The optional
+    // base lifts a crest layer onto the bank underneath it.
+    const bed = (cx, cz, L, D, hh, alongX, by = 0, yaw = (rnd() - .5) * .14) => heaps.push({
+      x: cx, y: by + hh / 2, z: cz, w: alongX ? L : D, h: hh, d: alongX ? D : L,
+      col: mix(SAND), rot: [0, yaw, (rnd() - .5) * .08],
+    });
+    // Heaps against one opening: a bank parallel to the wall inside it with a
+    // crest settled on top and a low drift trailing off one end. Doorways get the
+    // wide treatment; window sills only catch a little dust that tracks past them.
+    const heap = (cAlong, lAcross, axis, w, out, door) => {
+      const line = axis === 'x' ? p.z(lAcross) : p.x(lAcross); // wall-plane coordinate
+      const along = axis === 'x' ? p.x(cAlong) : p.z(cAlong);  // position along that wall
+      const D = door ? .7 + rnd() * .45 : .38 + rnd() * .26;
+      const L = door ? w + 1 + rnd() * .9 : w + .3 + rnd() * .5;
+      const o = .12 + D * .4, trail = (rnd() - .5) * L * .3; // one end trails the wind
+      // The inside of the door is -out: shoulders sit off the wall plane along the
+      // normal while the trail runs along the wall itself.
+      const at = (d, t) => (axis === 'x' ? [along + t, line + d] : [line + d, along + t]);
+      if (door) {
+        const h1 = .08 + rnd() * .05; // bank .08-.13 m, crest on top reaches ~.2
+        let m = at(-out * o, trail);
+        bed(m[0], m[1], L, D, h1, axis === 'x');
+        if (rnd() < .85) { const h2 = .04 + rnd() * .04; m = at(-out * o * .95, trail * .7); bed(m[0], m[1], L * (.4 + rnd() * .3), D * .6, h2, axis === 'x', h1); }
+        if (rnd() < .35) { m = at(-out * o * .55, -trail); bed(m[0], m[1], L * .3, D * .4, .03 + rnd() * .03, axis === 'x'); }
+      } else {
+        let m = at(-out * o, trail);
+        bed(m[0], m[1], L, D, .04 + rnd() * .025, axis === 'x');
+        if (rnd() < .5) { m = at(-out * o * .7, 0); bed(m[0], m[1], w * .45, D * .5, .03 + rnd() * .03, axis === 'x'); }
+      }
+    };
+    // Every exterior doorway of every enterable building. Doors between two indoor
+    // spaces get a heap on each side; the bare walk-through gaps count as doors.
+    for (const [a, b, ax, w, o] of [
+      [462, 161.7, 'x', 1.6, -1], [441, 218.7, 'x', 1.6, 1],          // main building
+      [180, 425.6, 'z', 1.6, -1], [196, 471.9, 'z', 1.6, 1],
+      [377, 146, 'x', 1.6, 1], [134, 404.9, 'z', 1.6, 1],             // north shop + annex link
+      [134, 404.9, 'z', 1.6, -1], [134, 414.2, 'z', 1.6, 1],          // ...and both faces of it
+      [312, 214.2, 'x', 1.6, -1], [329, 261.7, 'x', 1.6, 1],          // shelled house
+      [226, 335, 'z', 1.6, 1],
+      [300, 284, 'x', 1.6, -1], [282, 306.8, 'x', 1.6, 1],            // west house
+      [301, 315.6, 'z', 1.6, 1],
+      [272, 268.6, 'z', 1.6, -1], [271, 283.1, 'z', 1.6, 1],          // small west house
+      [276, 245, 'z', 1.6, 1],                                        // corner store
+      [380, 323.7, 'x', 1.6, 1], [309, 350.6, 'z', 1.6, -1],          // arcade block
+      [545, 210.8, 'x', 1.6, 1], [203, 533.9, 'z', 1.6, -1],          // garage house
+      [238, 503.1, 'z', 1.6, -1], [232, 531.4, 'z', 1.6, 1],          // east shop
+      [517, 248, 'x', 2, -1], [262, 499.4, 'z', 1.6, -1],             // L-block ground floor
+      [282, 531.4, 'z', 1.6, 1], [282, 531.4, 'z', 1.6, -1],          // ...and the link to K
+      [284, 545.4, 'z', 2, 1], [284, 545.4, 'z', 2, -1],           // ...and both faces of the bare gap on to the row houses
+      [552, 266.7, 'x', 1.6, -1], [290, 569.4, 'z', 1.6, 1],          // last house on the row
+    ]) heap(a, b, ax, w, o, true);
+    // Ground-floor windows: dust banks along the interior wall under each sill.
+    for (const [a, b, ax, w, o] of [
+      [460, 218.7, 'x', 1.7, 1], [198, 425.6, 'z', 1.7, -1], [210, 425.6, 'z', 1.7, -1],
+      [178, 471.9, 'z', 1.7, 1],                                       // main building
+      [392, 146, 'x', 1.7, 1], [126, 367.4, 'z', 1.7, -1],             // north shop
+      [247, 335, 'z', 1.7, 1], [228, 299.4, 'z', 1.7, -1], [250, 299.4, 'z', 1.7, -1], // shelled
+      [303, 306.8, 'x', 1.7, 1], [295, 268.6, 'z', 1.7, -1],           // west house
+      [276, 262, 'x', 1.7, -1],                                        // small west house
+      [290, 245, 'z', 1.7, 1],                                         // corner store
+      [315, 390.6, 'z', 1.7, 1],                                       // arcade block
+      [551, 186.7, 'x', 1.7, -1],                                      // garage house
+      [517, 224.7, 'x', 1.7, -1], [515, 298, 'x', 1.7, 1], [280, 499.4, 'z', 1.7, -1], // L-block
+      [557, 298, 'x', 1.7, 1],                                         // last house on the row
+    ]) heap(a, b, ax, w, o, false);
+    // Mounds around the foot of each straight flight: beds along both flanks and a
+    // low apron where the approach meets the floor.
+    const stairFoot = (fx, fz, dx, dz) => {
+      const px = -dz, pz = dx; // perpendicular to travel
+      for (const s of [-1, 1]) {
+        if (rnd() < .2) continue;
+        const L = .8 + rnd() * .7, D = .5 + rnd() * .35;
+        bed(fx - dx * .2 + px * s * (.85 + D * .1), fz - dz * .2 + pz * s * (.85 + D * .1),
+          L, D, .06 + rnd() * .07, false, (rnd() - .5) * .5);
+      }
+      if (rnd() < .7) bed(fx - dx * .8, fz - dz * .8, 1.4 + rnd(), .5 + rnd() * .3,
+        .04 + rnd() * .04, dx !== 0, (rnd() - .5) * .3);
+    };
+    stairFoot(p.x(425.6) + 1.3, p.z(161.7) + .9, 1, 0);   // main building
+    stairFoot(p.x(531.4) - .9, p.z(298) - 1.3, 0, -1);    // L-block
+    k.trim(scene, add => { for (const h of heaps) add(h.x, h.y, h.z, h.w, h.h, h.d, h.col, h.rot); }, driftMat);
+  }
+
   // ---- door dressings. The gaps were clean voids with a sliver of casing; a
   // sample of doors gets wooden frames and hinge straps, one leaf hangs off its
   // lower hinge at the north shop, another stands open wedged by a crate at the
