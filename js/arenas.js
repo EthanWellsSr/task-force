@@ -1592,6 +1592,99 @@ function buildChinooksRest(scene, colliders) {
     k.paintCargo();
   }
 
+  // ---- separation trail: the tail sheared off and tumbled away, dragging a
+  // path of small wreckage out behind it — peeled skin shards, wire harnesses
+  // spooling loose from torn conduit runs, rivet strips popping out of skin
+  // seams, one detached landing skid. Density is thickest at the shear end near
+  // the nose and thins with distance down the corridor; lateral spread widens
+  // as the pieces tumble. Every piece stays flat on the sand and none creates
+  // a collider, so the graph routes around the trail untouched, and one trim
+  // batch carries it all in a single draw call.
+  {
+    let seed = 73;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    const nose = [p.x(389.4), p.z(201.5)], tail = [p.x(397.9), p.z(245.5)];
+    const dx = tail[0] - nose[0], dz = tail[1] - nose[1];
+    const yawA = Math.atan2(-dz, dx);            // local +x aims down the shear path
+    const held = (x, z) => colliders.some(c => { // skip footprints already taken;
+      const min = c.min || c, max = c.max || c;  // exact containment only - small
+      if (!min || (max.y ?? 0) < .5) return false; // fragments may brush a prop's edge
+      return x > min.x && x < max.x && z > min.z && z < max.z;
+    });
+    const skin = [0x4b523c, 0x525a42, 0x3c423a, 0x494c40, 0x62665c, 0x6d7168];
+    const jacket = [0x23262a, 0x31352f, 0x3d423c, 0x57493a];
+    // Candidates thin out toward the tail: pow(1-t) acceptance keeps the tear
+    // end dense and lets the far end fade to a handful of stragglers.
+    const pieces = [];
+    for (let i = 0; i < 300; i++) {
+      const t = .04 + rnd() * .92;
+      if (rnd() > Math.pow(1 - t, 1.7) * .92 + .06) continue;
+      const lat = (rnd() * 2 - 1) * (.8 + 3 * Math.pow(t, .6));
+      const x = nose[0] + dx * t - dz / Math.hypot(dx, dz) * lat;
+      const z = nose[1] + dz * t + dx / Math.hypot(dx, dz) * lat;
+      if (held(x, z)) continue;
+      pieces.push([x, z, t]);
+    }
+    k.trim(scene, add => {
+      for (const [x, z, t] of pieces) {
+        const shrink = 1 - .45 * t, kind = rnd();
+        if (kind < .48) {                          // peeled hull-skin shards
+          const w = (.5 + rnd() * .8) * shrink, d = (.35 + rnd() * .6) * shrink;
+          add(x, .02 + rnd() * .03, z, w, .03, d, skin[Math.floor(rnd() * skin.length)], [
+            (rnd() - .5) * .6, yawA + (rnd() - .5) * 1.2, (rnd() - .5) * .5]);
+        } else if (kind < .70) {                   // wire harnesses walking the sand
+          let wx = x, wz = z, wyaw = yawA + (rnd() - .5) * 1.6;
+          const segs = 6 + Math.floor(rnd() * 7), step = .36 * shrink + .1;
+          for (let s2 = 0; s2 < segs; s2++) {
+            add(wx, .045, wz, step * .9, .05, .08 * shrink + .02,
+              jacket[s2 % jacket.length], [0, wyaw, 0]);
+            wx += Math.cos(wyaw) * step; wz += -Math.sin(wyaw) * step;
+            wyaw += (rnd() - .5) * .7;             // the run wanders as it drags
+          }
+          // A frayed conductor end curled up where the harness tore free.
+          add(wx, .08, wz, .26, .04, .04, 0x6b6f66, [1.3 + rnd() * .5, wyaw, 0]);
+        } else if (kind < .84) {                   // rivet strips peeling from a seam
+          const n = 6 + Math.floor(rnd() * 5), ry0 = yawA + (rnd() - .5) * 1.2;
+          for (let r2 = 0; r2 < n; r2++) {
+            const off = (r2 - n / 2) * .13;
+            add(x + Math.cos(ry0) * off, .045, z - Math.sin(ry0) * off,
+              .05 * shrink + .02, .05, .05 * shrink + .02,
+              r2 % 2 ? 0x6d7168 : 0x595e5a, [0, ry0, 0]);
+          }
+        } else {                                   // crumpled chunks of skin
+          const c = (.08 + rnd() * .18) * shrink;
+          add(x, c * .4, z, c, c * .7, c * (.7 + rnd()), skin[Math.floor(rnd() * skin.length)],
+            [(rnd() - .5) * .8, rnd() * Math.PI, (rnd() - .5) * .8]);
+        }
+      }
+    });
+    // One detached skid, well down the corridor: rails off their cross tubes at
+    // a yaw knocked from the path, one rail end kicked up by the impact. Kept
+    // under half a meter so nothing reads as an obstacle to a running route.
+    const spots = [[.62, -2.3], [.62, 2.3], [.5, -1.5], [.72, -2.9]].map(([st, lat]) => [
+      nose[0] + dx * st - dz / Math.hypot(dx, dz) * lat,
+      nose[1] + dz * st + dx / Math.hypot(dx, dz) * lat]);
+    const [sX0, sZ0] = spots.find(s => !held(s[0], s[1])) || spots[0];
+    // Prefer a footprint with clear sand all around so the skid reads as one
+    // object instead of disappearing into the scatter it shares the corridor with.
+    const clear = (x, z) => [[0, 0], [1.7, 0], [-1.7, 0], [0, 1.7], [0, -1.7]]
+      .every(([ax, az]) => !held(x + ax, z + az));
+    const spot = spots.find(s => clear(s[0], s[1])) || [sX0, sZ0];
+    const [sX, sZ] = spot;
+    const syaw = yawA + .5, dirX = Math.cos(syaw), dirZ = -Math.sin(syaw);
+    const pxX = Math.sin(syaw), pxZ = Math.cos(syaw);
+    // Bare aluminum where the skin tore away: reads against the painted hulls.
+    const skT = [0x757a76, 0x636864, 0x82878a];
+    k.trim(scene, add => {
+      for (const s of [-.55, .55]) {               // two rails, each broken in two
+        const ox = pxX * s, oz = pxZ * s;
+        add(sX - dirX * .9 + ox, .06, sZ - dirZ * .9 + oz, 1.8, .09, .09, skT[0], [0, syaw, 0]);
+        add(sX + dirX * .5 + ox, .14, sZ + dirZ * .5 + oz, .9, .08, .08, skT[1], [0, syaw, .55]);
+      }
+      add(sX + dirX * .2, .05, sZ + dirZ * .2, 1.4, .07, .07, skT[2], [0, syaw + Math.PI / 2, 0]);
+      add(sX - dirX * .6, .05, sZ - dirZ * .6, 1.3, .06, .06, skT[1], [0, syaw + Math.PI / 2, .4]);
+    });
+  }
 
   // ---- edge of town: walls between the buildings that close the map
   const edge = (list) => p.fence(list, 3.2, WALL);
