@@ -53,11 +53,6 @@ grounded, spawn-to-spawn LOS blocked), and `node checks/perf.cjs` stays in budge
 adds meshes or draw calls. New colliders must not block doorways or spawns; the minimap prints every
 collider of height 1.2+ (main.js `buildMinimapBg`), so keep new props low or accept the silhouette.
 
-23. **Water tower landmark.** `p.waterTower()` (arenas.js:249) exists and Dead Lease uses it twice;
-    Chinook's Rest has no vertical landmark besides tenements. Site one on the high east side where its
-    silhouette reads from both spawn clusters, legs clear of graph lanes. Expect a taller minimap
-    profile — check `buildMinimapBg` still reads the town.
-
 24. **Fuel depot by the garage house.** Group `p.tank()` drums (arenas.js:260) with rust-streaked
     `k.barrel` rows and drip stains into a small depot story near the south shops, one tank on its side
     with a stain field beneath. Colliders only where the tanks stand; barrels can stay decorative.
