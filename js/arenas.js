@@ -1988,13 +1988,13 @@ function buildChinooksRest(scene, colliders) {
   dressDoor(545, 210.8, 'x', 1.6, 1);  // garage house south
   dressDoor(312, 214.2, 'x', 1.6, -1); // shelled house north
 
-  // The shop's door came off its upper hinges: the leaf lies fallen on the sand,
-  // yawed across the doorway corner so half of it still hangs in the opening and
-  // the rest kicks out into the lane.
+  // The shop's door hung off its one surviving lower hinge after the upper
+  // pair tore out: bottom edge still on the sand at the jamb, top fallen far
+  // out into the lane like a ramp nobody bothered to pull down.
   {
     const { along, line, out } = shopD;
-    dress.push({ x: along - .45, y: .14, z: line + out * 1.28, w: 1.5, h: 2.08, d: .06,
-      col: DLEAF[1], rot: [1.5, -.45, .06] });
+    dress.push({ x: along - .1, y: .89, z: line + out * .62, w: 1.5, h: 2.08, d: .06,
+      col: DLEAF[1], rot: [.6, .25, .05] });
   }
   // The corner store's door stands open on its hinges, held by a crate wedged
   // against the free edge: swung out into the street, bottom edge on the sand.
