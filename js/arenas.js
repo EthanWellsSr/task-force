@@ -1024,6 +1024,77 @@ function buildChinooksRest(scene, colliders) {
     scene.add(g);
     return g;
   };
+  // One rotor blade as a lofted airfoil instead of a plain slab: the section
+  // washes out in pitch from root to tip, the chord tapers, and the last
+  // stretch rounds off rather than ending in a square cut. bend folds the
+  // outer span down so a broken blade can lie on the sand. Origin sits at the
+  // root with +x running out toward the tip; the result is a geometry ready
+  // to be rotated around the mast and merged with its siblings.
+  const rotorBlade = (len, rootC, tipC, thick, { twist = .07, bend = 0 } = {}) => {
+    const R = 13, M = 10, hp = Math.PI / 2;
+    const pos = [], idx = [];
+    // Centerline and its slope: straight until the fold takes hold past
+    // mid-span, then curving down harder as it goes.
+    const at = t => {
+      const s = Math.max(0, (t - .34) / .66);
+      return [t * len, -bend * Math.pow(s, 1.7),
+        bend ? -Math.atan(bend * 1.7 * Math.pow(s, .7) / (.66 * len)) : 0];
+    };
+    for (let i = 0; i < R; i++) {
+      const t = i / (R - 1), [cx, cy, ca] = at(t);
+      const u = Math.min(1, Math.max(0, (t - .86) / .14));
+      const sc = Math.cos(u * hp); // rounded-off tip only in the last stretch
+      const hc = (rootC + (tipC - rootC) * t) / 2 * sc;
+      const ht = thick / 2 * (1 - .25 * t) * sc;
+      const th = twist * (1 - t) - .03 * t, ct = Math.cos(th), st = Math.sin(th);
+      for (let j = 0; j < M; j++) {
+        const ph = hp * 2 * j / M, sy = Math.sin(ph), cz = Math.cos(ph);
+        // Flat-ish faces with rounded leading and trailing edges, spun by the
+        // pitch washout about the span, then laid onto the folded centerline.
+        const yl = sy * ht * (.5 + .5 * Math.abs(sy)), zl = cz * hc;
+        const y = (yl * ct - zl * st), z = (yl * st + zl * ct);
+        pos.push(cx - y * Math.sin(ca), cy + y * Math.cos(ca), z);
+      }
+    }
+    // Stitch the rings with both triangles of each cell wound outward along
+    // the root-to-tip diagonal, then cap both ends so nothing shows an open cut.
+    for (let i = 0; i < R - 1; i++)
+      for (let j = 0; j < M; j++) {
+        const a = i * M + j, b = i * M + (j + 1) % M;
+        idx.push(a, b + M, b, a, a + M, b + M);
+      }
+    const capRoot = pos.length / 3;
+    pos.push(...at(0).slice(0, 2), 0);
+    for (let j = 0; j < M; j++) idx.push(capRoot, (j + 1) % M, j);
+    const capTip = pos.length / 3;
+    pos.push(...at(1).slice(0, 2), 0);
+    const last = (R - 1) * M;
+    for (let j = 0; j < M; j++) idx.push(capTip, last + (j + 1) % M, last + j);
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setIndex(idx);
+    geo.computeVertexNormals();
+    return geo;
+  };
+  // Weld the blades of one hub into a single mesh so three of them cost one
+  // draw call instead of three.
+  const weldBlades = (geos, color) => {
+    const p = [], n = [], I = [];
+    for (const g of geos) {
+      const off = p.length / 3;
+      p.push(...g.attributes.position.array);
+      n.push(...g.attributes.normal.array);
+      for (const i of g.index.array) I.push(i + off);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3));
+    geo.setIndex(I);
+    geo.computeVertexNormals();
+    const mesh = new THREE.Mesh(geo, k.mat(color));
+    mesh.castShadow = mesh.receiveShadow = true;
+    return mesh;
+  };
   {
     const HLEN = 7.7, g = wreck(389.4, 201.5, -1.349);
     const add = (w, h, d, x, y, z, color) => {
@@ -1071,12 +1142,16 @@ function buildChinooksRest(scene, colliders) {
     // The aft rotor is still attached to the torn-off tail.
     tube(.16,.52,-2.6,2.91,0,0x313832);
     tube(.375,.16,-2.6,3.1,0,0x272b2d);
-    for (const ang of [.5, 2.6, 4.7]) {
-      const blade = add(5.6, .07, .42, 0, 0, 0, 0x2e3230);
-      blade.position.set(-2.6 + 2.6 * Math.cos(ang), 3.1 - 2.6 * Math.tan(.07), -2.6 * Math.sin(ang));
-      blade.rotation.order = 'YXZ';
-      blade.rotation.y = ang;
-      blade.rotation.z = -.07;
+    {
+      const blades = [], frame = new THREE.Matrix4();
+      for (const [ang, bend] of [[.5, 0], [2.6, 0], [4.7, 2.9]]) {
+        const geo = rotorBlade(5, .5, .3, .062, { twist: .12, bend });
+        // Root on the mast; each blade fans out around it at its own angle.
+        frame.makeTranslation(-2.6, 2.98, 0).multiply(new THREE.Matrix4().makeRotationY(ang));
+        geo.applyMatrix4(frame);
+        blades.push(geo);
+      }
+      g.add(weldBlades(blades, 0x2e3230));
     }
     p.turned(p.x(389.4), p.z(201.5), HLEN + .5, 2.95, -1.349, 2.6);
     p.turned(p.x(389.8), p.z(203.5), 3.2, 3.6, -1.349, 1.1);
@@ -1087,10 +1162,41 @@ function buildChinooksRest(scene, colliders) {
       m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; g.add(m); return m;
     };
     add(4.8, 2.1, 2.3, 0, 1.05, 0, OLIVE); add(2.6, 1.7, 1, .9, 2.7, 0, OLIVE2); add(.16, 1.8, 2, -2.42, 1, 0, 0x1d211c);
-    for (const a of [.4, 2.5, 4.6]) {
-      const b = add(5.2, .07, .4, .9 + 2.4 * Math.cos(a), 3.62, -2.4 * Math.sin(a), 0x2e3230);
-      b.position.y -= 2.4 * Math.tan(.08);
-      b.rotation.y = a; b.rotation.z = -.08;
+    {
+      const blades = [], frame = new THREE.Matrix4();
+      for (const a of [.4, 2.5, 4.6]) {
+        const geo = rotorBlade(4.7, .42, .26, .058, { twist: .1 });
+        // Root under the tail cap; each blade fans out around it at its own angle.
+        frame.makeTranslation(.9, 3.46, 0).multiply(new THREE.Matrix4().makeRotationY(a));
+        geo.applyMatrix4(frame);
+        blades.push(geo);
+      }
+      // Two snapped-off sections of the same rotor lie in the sand by the tear,
+      // their broken ends facing the sheared tail.
+      for (const [x, z, yaw] of [[-3.8, 2.1, .9], [-4.6, -1.4, -.5]]) {
+        const geo = rotorBlade(1.7, .4, .27, .058);
+        frame.makeRotationY(yaw).setPosition(x, .09, z);
+        geo.applyMatrix4(frame);
+        blades.push(geo);
+      }
+      g.add(weldBlades(blades, 0x2e3230));
+      // Shrapnel from the tear: thin bent strips, crumpled chunks and a couple
+      // of long rails fanned over the sand around the broken tail. One trim
+      // batch keeps the whole scatter at a single draw call.
+      let seed = 11;
+      const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+      k.trim(g, add => {
+        for (let i = 0; i < 36; i++) {
+          const r = 1.6 + rnd() * 5.4, a = rnd() * Math.PI * 2;
+          let x = -2 + r * Math.cos(a), z = r * Math.sin(a);
+          // Keep the strips out from under the hull they peeled off.
+          if (Math.abs(z) < 1.5 && x > -2.8 && x < 3) z = (z < 0 ? -1 : 1) * (1.7 + rnd() * 1.6);
+          const kind = rnd(), tint = [0x3c423a, 0x454a42, 0x584e3d, 0x2f3530][i % 4];
+          if (kind < .5) add(x, .03 + rnd() * .02, z, .5 + rnd() * 1.9, .02 + rnd() * .03, .08 + rnd() * .3, tint);
+          else if (kind < .8) { const c = .12 + rnd() * .2; add(x, c / 2, z, c, c, c * (.6 + rnd()), tint); }
+          else add(x, .04, z, 1.6 + rnd(), .04, .1, tint);
+        }
+      });
     }
     p.turned(p.x(397.9), p.z(245.5), 4.8, 2.3, -1.234, 2.1); p.turned(p.x(398.7), p.z(248.5), 2.6, 1, -1.234, 1.5, 2);
   }
