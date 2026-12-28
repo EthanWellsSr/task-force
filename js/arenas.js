@@ -954,13 +954,14 @@ function buildChinooksRest(scene, colliders) {
   const W = 53.4, D = 34.2, H = 3;
   const WALL = 0xb8a070, BLDG = 0xb09876, SHOP = 0xa8905e, YARD = 0x9c8660, ARC = 0xc0ac82,
         RUIN = 0x8f7a5c, CRATE = 0x6f5f3f, OLIVE = 0x5a6248, OLIVE2 = 0x525a42,
-        SAND = 0xc9a97c, ROAD = 0x9a8a6c, CEIL = 0xb7a88c, ROOF = 0x9a8562;
+        SAND = 0xc9a97c, ROAD = 0x9a8a6c, CEIL = 0xb7a88c, ROOF = 0x9a8562, PLY = 0xb08a50;
   const ns = { solid: false }, nsf = { solid: false, shadow: false };
   scene.background = new THREE.Color(0xdcc49a);
   scene.fog = new THREE.Fog(0xdcc49a, 65, 150);
   k.finish('sand', SAND, 0xb59767, ROAD); k.finish('corrugated', 0x6d7a78, 0x8a5a44);
   k.finish('stucco', WALL, BLDG, SHOP, YARD, ARC, RUIN, CEIL, ROOF);
   k.finish('tile', 0xa39478);
+  k.finish('plywood', PLY);
   k.box(0, -.55, 0, 1200, 1, 1200, 0xb08c5f, nsf);
   k.box(0, -.5, 0, W * 2 + 8, 1, D * 2 + 8, SAND);
   const floor = (u1, v1, u2, v2, color, y = .024) => p.block(u1, v1, u2, v2, y, color, nsf);
@@ -1049,6 +1050,12 @@ function buildChinooksRest(scene, colliders) {
   const TENS = [[-22, -40, 14, 9, 6], [2, -41, 12, 11, 7, true], [22, -46, 16, 14, 8], [44, -40, 14, 9, 8],
     [60, -26, 8, 12, 12], [62, -2, 8, 9, 10, true], [61, 20, 8, 11, 14], [40, 32, 14, 9, 8], [18, 30, 16, 12, 9], [-40, -10, 10, 9, 14, true],
     [-42, -32, 12, 13, 8], [-62, 4, 8, 10, 14], [-62, 26, 8, 12, 12], [-30, 42, 14, 8, 8]];
+  // Boarded-window specs gathered inside the tenement pass, then drawn as one
+  // instanced batch carrying the plywood finish — no mesh per panel.
+  const boards = [];
+  // Local scatter: the shared hash() wraps through 32-bit ints and degenerates
+  // at the larger seeds a per-window pick needs.
+  const sh = n => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
   k.trim(scene, add => {
     function tenement(x,z,w,h,d,burning=false) {
       const plaster = burning ? 0x514338 : [0xae9981,0xb9afa1,0xa0896f,0xad8971][Math.abs(x+z)%4];
@@ -1085,6 +1092,38 @@ function buildChinooksRest(scene, colliders) {
             }
             panel(u,y,.123,.065,1.42,.05,frame);
             panel(u,y-.756,.138,1.39,.093,.32,plaster);
+            // Board up about a third of the intact windows with one diagonal
+            // plywood plank each: freshly nailed, weathered or pried loose off
+            // its nails. Specs only — the shared batch below draws them all.
+            if (!burning) {
+              const s = (x*97 ^ z*61 ^ face*37 ^ Math.round(y*13)*7 ^ i*29)|0;
+              if (sh(s+3) < .34) {
+                const len = 1.7 + .55*sh(s+17), wide = .24 + .1*sh(s+11);
+                const pried = sh(s+31) > .8;
+                let ang = (sh(s+23)<.5?-1:1)*(.3 + .6*sh(s+29));
+                if (pried) ang += (sh(s+37)-.5)*.6; // pried boards hang at a wilder angle
+                const off = .2 + .02*sh(s+41) + (pried ? .06 : 0);
+                const cx = face ? x+sign*(w/2+off) : x+u, cz = face ? z+u : z+sign*(d/2+off);
+                // Face-0 planks run along x and tilt about z; face-1 planks run
+                // along z and tilt about x. Prying tips the top edge off the wall.
+                const rot = face ? [ang, 0, pried ? -sign*.2 : 0] : [pried ? sign*.2 : 0, 0, ang];
+                const tone = pried ? .6 + .06*sh(s+43) : sh(s+47)<.45 ? 1.0 + .08*sh(s+49) : .76 + .1*sh(s+43);
+                boards.push({ x: cx, y, z: cz, w: face ? .05 : len, h: wide, d: face ? len : .05,
+                  col: new THREE.Color(tone,tone,tone), rot });
+                if (!pried) {
+                  // Nail heads near both ends of the plank, set into its outer face.
+                  const si = Math.sin(ang), co = Math.cos(ang), ax = co*len*.42, ay = si*len*.42;
+                  for (const e of [-1, 1]) for (const v of [-1, 1]) {
+                    if (sh(s+53+(e+2)*7+v) > .82) continue; // a head pulled or missing now and then
+                    boards.push(face
+                      ? { x: cx + e*ax - v*.05*si, y: y + e*ay + v*.05*co, z: cz + sign*.034,
+                          w: .035, h: .035, d: .018, col: new THREE.Color(0x241f19) }
+                      : { x: cx + sign*.034, y: y - e*ay + v*.05*co, z: cz + e*ax + v*.05*si,
+                          w: .018, h: .035, d: .035, col: new THREE.Color(0x241f19) });
+                  }
+                }
+              }
+            }
             if (burning) {
               // Char banding under each window row: seam-to-seam segments in two
               // soot tones so the line reads broken but continuous, then tapering
@@ -1113,6 +1152,12 @@ function buildChinooksRest(scene, colliders) {
     }
     for (const [x, z, w, h, d, burning] of TENS) tenement(x, z, w, h, d, burning);
   });
+  // Every boarded window in town rides one instanced batch with the shared
+  // plywood finish material — one plank per opening and no collider anywhere,
+  // so spawns, doorways and graph lanes cannot feel it.
+  if (boards.length) {
+    k.trim(scene, add => { for (const b of boards) add(b.x, b.y, b.z, b.w, b.h, b.d, b.col, b.rot); }, k.mat(PLY));
+  }
   // The lit panels and rising embers get their own instanced batches so that
   // updateSmoke can breathe colour into them each frame. They are not trim, cast
   // no shadows and never join the collider list or the nav graph.
