@@ -1948,6 +1948,86 @@ function buildChinooksRest(scene, colliders) {
   storey(545.4, 266.7, 569.4, 298, SHOP, [[door(552)], [win(557)], null, [door(290)]], { parapet: .3 });
   lamp(538, 285, H - .1); lamp(557, 283, H - .1);
 
+  // ---- door dressings. The gaps were clean voids with a sliver of casing; a
+  // sample of doors gets wooden frames and hinge straps, one leaf hangs off its
+  // lower hinge at the north shop, another stands open wedged by a crate at the
+  // corner store, and the southwest yard gate is boarded shut. Frames, hinges,
+  // leaves and the crate ride trim batches with no colliders, so spawns, doorways
+  // and graph lanes cannot feel them; only the boarded gate's planks are solid
+  // (a blocker across its opening), and the graph probe confirmed every lane
+  // survives without that passage.
+  const DW = 0x6a543a, DH = 0x2b2622, DLEAF = [0x7c6142, 0x8a7355, 0x6f5a40];
+  const dress = [], planks = [];
+  // dressDoor(centreAlong, lineAcross, axis, width, out): 'x' walls run along u at
+  // plan line v with the opening centred on u; 'z' walls mirror that. `out` is
+  // the exterior side (+1/-1) the leaf and straps face.
+  function dressDoor(cAlong, lAcross, axis, w, out, { hinges = true, bentHinge = false } = {}) {
+    const along = axis === 'x' ? p.x(cAlong) : p.z(cAlong), line = axis === 'x' ? p.z(lAcross) : p.x(lAcross);
+    const hw = w / 2;
+    const addD = (a, y, b, [sw, sh, sd], col, rot) => axis === 'x'
+      ? dress.push({ x: a, y, z: b, w: sw, h: sh, d: sd, col, rot })
+      : dress.push({ x: b, y, z: a, w: sd, h: sh, d: sw, col, rot });
+    // Jambs and head jamb sit proud of both faces and swallow the old casing.
+    for (const s of [-1, 1]) addD(along + s * (hw + .045), 1.17, line, [.09, 2.34, .40], DW);
+    addD(along, 2.245, line, [w + .19, .09, .40], DW);
+    if (!hinges) return { along, line, out, hw };
+    // Hinge straps: dark iron on the exterior face by one jamb. The bent-hinge
+    // variant keeps only the lower strap plus an upper one peeled off its screw.
+    const hx = along - hw - .03;
+    addD(hx, .38, line + out * .215, [.10, .17, .045], DH);
+    if (bentHinge) addD(hx, 1.62, line + out * .16, [.10, .17, .045], DH, [out * .9, 0, .5]);
+    else addD(hx, 1.72, line + out * .215, [.10, .17, .045], DH);
+    return { along, line, out, hw };
+  }
+  dressDoor(462, 161.7, 'x', 1.6, -1); // main building, crash-square face
+  dressDoor(196, 471.9, 'z', 1.6, 1);  // main building east
+  const shopD = dressDoor(377, 146, 'x', 1.6, 1, { bentHinge: true });
+  dressDoor(276, 245, 'z', 1.6, 1);    // corner store east, by the west spawns
+  dressDoor(300, 284, 'x', 1.6, -1);   // west house north
+  dressDoor(309, 350.6, 'z', 1.6, -1); // arcade west
+  dressDoor(545, 210.8, 'x', 1.6, 1);  // garage house south
+  dressDoor(312, 214.2, 'x', 1.6, -1); // shelled house north
+
+  // The shop's door came off its upper hinges: the leaf lies fallen on the sand,
+  // yawed across the doorway corner so half of it still hangs in the opening and
+  // the rest kicks out into the lane.
+  {
+    const { along, line, out } = shopD;
+    dress.push({ x: along - .45, y: .14, z: line + out * 1.28, w: 1.5, h: 2.08, d: .06,
+      col: DLEAF[1], rot: [1.5, -.45, .06] });
+  }
+  // The corner store's door stands open on its hinges, held by a crate wedged
+  // against the free edge: swung out into the street, bottom edge on the sand.
+  {
+    const along = p.z(276), line = p.x(245), hw = .8;
+    // Hinge end sits on the south jamb, free edge swung out into the street at
+    // about 110 degrees; the crate is wedged under that free edge.
+    dress.push({ x: line + .70, y: 1.06, z: along - hw - .28, w: .06, h: 2.08, d: 1.5,
+      col: DLEAF[0], rot: [0, 1.95, 0] });
+    // The crate's top corner lands under the door's free edge so the leaf is
+    // visibly held open by it instead of just standing near it.
+    dress.push({ x: line + 1.22, y: .27, z: along - 1.30, w: .56, h: .54, d: .56, col: CRATE, rot: [0, .35, 0] });
+    dress.push({ x: line + 1.22, y: .56, z: along - 1.30, w: .62, h: .05, d: .62, col: DW, rot: [0, .35, 0] });
+  }
+  // Board the southwest yard gate shut: boards across the opening plus one
+  // diagonal brace, and a solid blocker so nobody can walk through it. The probe
+  // showed the graph routes every lane around this gate without losing a point.
+  {
+    const cx = p.x(251.8), cz = p.z(299.2);
+    for (let i = 0; i < 6; i++) {
+      const tone = .72 + .1 * ((i * 31) % 3);
+      planks.push({ x: cx, y: .3 + i * .34, z: cz + .16, w: 2.02, h: .24, d: .05,
+        col: new THREE.Color(tone, tone, tone), rot: [((i * 7919) % 5 - 2) * .008, (i % 2 ? 1 : -1) * .035, 0] });
+    }
+    planks.push({ x: cx, y: 1.2, z: cz + .21, w: 2.3, h: .22, d: .05, col: new THREE.Color(.62, .62, .62), rot: [0, 0, .55] });
+    for (const y of [.55, 1.25, 1.95]) for (const s of [-1, 1])
+      planks.push({ x: cx + s * .82, y, z: cz + .245, w: .035, h: .035, d: .02, col: new THREE.Color(0x241f19) });
+    k.blocker(cx, 1.12, cz, 1.98, 2.24, .44);
+  }
+  k.trim(scene, add => { for (const d of dress) add(d.x, d.y, d.z, d.w, d.h, d.d, d.col, d.rot); });
+  k.trim(scene, add => { for (const b of planks) add(b.x, b.y, b.z, b.w, b.h, b.d, b.col, b.rot); }, k.mat(PLY));
+
+
   // ---- interior fit-out: every enterable building gets desks, cabinets and stock racks.
   // Racks are trim-only, so they dress the rooms without ever becoming a collider.
   const TAN = 0x6e6a5c, POST = 0x6b5238;
