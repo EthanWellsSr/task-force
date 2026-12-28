@@ -2084,6 +2084,198 @@ function buildChinooksRest(scene, colliders) {
   for (const [u, v, h] of [[611, 227.5, 7], [633.5, 282, 7.6], [618, 303, 6.6], [638, 313, 7.2], [610.6, 260.5, 6.8], [643, 244, 7.4]]) p.palm(p.x(u), p.z(v), h);
   for (const [u, v] of [[617, 236], [628, 262], [646, 292], [626, 312], [640, 262]]) p.shrub(p.x(u), p.z(v));
 
+  // ---- palm court dressing. The far-east court was six palms on bare sand;
+  // stone-rimmed planters take their bases, a slatted timber pergola throws shade
+  // over the middle of the court with one corner broken and canvas still hung
+  // from it, benches sit in that shade around a dry fountain, and the wind has
+  // left fronds, planks and pebbles scattered across everything. None of it
+  // carries a collider: props are low or strung overhead, so no spawn hull,
+  // doorway or graph lane can be pinched by the dressing — same rule as the
+  // drifts below.
+  {
+    let seedC = 20261228;
+    const rnd = () => ((seedC = (seedC * 16807) % 2147483647) / 2147483647);
+    // Instanced box batch that casts shadows, unlike the plain trim batches.
+    const shaded = pieces => {
+      const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(), k.mat(0xffffff), pieces.length);
+      const m = new THREE.Matrix4();
+      for (let i = 0; i < pieces.length; i++) {
+        const { x, y, z, w, h, d, c, rot } = pieces[i];
+        mesh.setMatrixAt(i, rot
+          ? m.compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rot[0], rot[1], rot[2], 'YXZ')), new THREE.Vector3(w, h, d))
+          : m.makeScale(w, h, d).setPosition(x, y, z));
+        mesh.setColorAt(i, new THREE.Color(c));
+      }
+      mesh.castShadow = mesh.receiveShadow = true;
+      scene.add(mesh);
+    };
+    const WOOD = [], STONE = [];
+    const wood = 0x8a7048, wood2 = 0x6e5836, stone = 0xb09c7c, soilC = 0x6f5a3e, stemC = 0x7d6a45;
+    // ---- pergola over the middle of the court: four posts, two beams on each
+    // axis, slats laid across them with holes where pieces have gone missing.
+    const post = (x, z, tilt) => WOOD.push({ x, y: 1.15, z, w: .2, h: 2.3, d: .2, c: wood2, rot: [0, 0, tilt] });
+    post(41.2, -.6, .05); post(46.6, -.6, -.03); post(41.2, 5.8, -.04);
+    WOOD.push({ x: 46.6, y: .5, z: 5.8, w: .2, h: 1.0, d: .2, c: wood2 });   // stump of the broken SE post
+    WOOD.push({ x: 47.9, y: .14, z: 7.0, w: .2, h: 1.5, d: 1.3, c: wood2, rot: [0, .8, 1.45] }); // its fallen top in the sand
+    WOOD.push({ x: 43.9, y: 2.32, z: -.6, w: 6.0, h: .16, d: .15, c: wood });  // beams north and south
+    WOOD.push({ x: 43.9, y: 2.3, z: 5.8, w: 6.0, h: .16, d: .15, c: wood });
+    WOOD.push({ x: 41.2, y: 2.28, z: 2.6, w: .15, h: .15, d: 6.7, c: wood });  // rafters west and east
+    WOOD.push({ x: 46.6, y: 2.26, z: 2.6, w: .15, h: .15, d: 6.7, c: wood, rot: [0, 0, .05] });
+    for (let z = -.3, i = 0; z < 6.1; z += .58, i++) {                       // slats across the beams
+      if (rnd() < .26 || (z > 4.7 && rnd() < .5)) continue;
+      WOOD.push({ x: 43.9 + (rnd() - .5) * .2, y: 2.42 + rnd() * .02, z, w: 5.6, h: .06, d: .3, c: i % 2 ? wood : wood2 });
+    }
+    // ---- benches in the shade, facing each other across the fountain; seat
+    // runs along x, dir puts the back on the -z (dir -1) or +z side.
+    const bench = (cx, cz, dir) => {
+      for (const e of [-.78, .78]) {
+        WOOD.push({ x: cx + e, y: .22, z: cz, w: .13, h: .44, d: .42, c: wood2 });
+        WOOD.push({ x: cx + e, y: .68, z: cz + dir * .27, w: .1, h: .52, d: .09, c: wood2 });
+      }
+      for (let j = 0; j < 3; j++)
+        WOOD.push({ x: cx, y: .47, z: cz + (j - 1) * .17, w: 1.86, h: .05, d: .15, c: wood });
+      for (let j = 0; j < 2; j++)
+        WOOD.push({ x: cx, y: .8 + j * .2, z: cz + dir * .3, w: 1.86, h: .11, d: .05, c: wood, rot: [-dir * .12, 0, 0] });
+    };
+    bench(43.0, -.1, -1); bench(42.9, 5.2, 1);
+    // one bench came apart; its slats lie where it fell by the broken post
+    WOOD.push({ x: 46.9, y: .06, z: -2.2, w: 1.8, h: .06, d: .16, c: wood, rot: [0, .5, .06] });
+    WOOD.push({ x: 46.5, y: .05, z: -2.7, w: 1.86, h: .05, d: .15, c: wood2, rot: [0, 1.2, -.1] });
+    WOOD.push({ x: 47.3, y: .2, z: -2.9, w: .13, h: .44, d: .42, c: wood2, rot: [0, .5, .3] });
+    // ---- scattered boards and crates' remains around the court edges
+    const planks = (x, z, n) => {
+      for (let i = 0; i < n; i++) {
+        const a = rnd() * 6.28, r = rnd() * .9;
+        WOOD.push({ x: x + Math.cos(a) * r, y: .04 + rnd() * .03, z: z + Math.sin(a) * r,
+          w: .7 + rnd() * .9, h: .05, d: .12 + rnd() * .06, c: rnd() < .5 ? wood : wood2,
+          rot: [(rnd() - .5) * .2, a, (rnd() - .5) * .3] });
+      }
+    };
+    planks(41.6, -1.8, 4); planks(45.9, 6.6, 3); planks(40.0, 8.0, 3); planks(48.8, 6.2, 3);
+    // ---- stone-rimmed planters around the palm bases; the one by the south-east
+    // palm cracked and spilled its soil when the rim gave way.
+    const planter = (x, z, broken) => {
+      STONE.push({ x, y: .2, z: z - 1.09, w: 2.34, h: .4, d: .16, c: stone });
+      STONE.push({ x, y: .2, z: z + 1.09, w: 2.34, h: .4, d: .16, c: stone });
+      if (!broken) STONE.push({ x: x - 1.09, y: .2, z, w: .16, h: .4, d: 2.02, c: stone });
+      STONE.push(broken
+        ? { x: x + 1.09, y: .09, z: z - .5, w: .16, h: .18, d: 1.0, c: stone }
+        : { x: x + 1.09, y: .2, z, w: .16, h: .4, d: 2.02, c: stone });
+      STONE.push({ x, y: broken ? .08 : .15, z, w: 1.9, h: broken ? .16 : .3, d: 1.9, c: soilC });
+      if (broken) {
+        STONE.push({ x: x + 1.7, y: .08, z: z + .5, w: .16, h: .4, d: .8, c: stone, rot: [0, .4, 1.5] }); // fallen rim piece
+        for (let i = 0; i < 3; i++)
+          WOOD.push({ x: x + 1.9 + rnd() * .8, y: .05, z: z + rnd() * .8 - .2, w: .06, h: .5 + rnd() * .4, d: .06, c: stemC, rot: [rnd() * .6 - .3, rnd() * 6.28, rnd() * .6 - .3] });
+      } else {
+        // a few dead stems left standing in the untouched soil
+        for (let i = 0, n = 2 + Math.floor(rnd() * 2); i < n; i++) {
+          const h = .45 + rnd() * .5;
+          WOOD.push({ x: x + (rnd() - .5) * 1.5, y: .26 + h / 2, z: z + (rnd() - .5) * 1.5, w: .05, h, d: .05, c: stemC, rot: [(rnd() - .5) * .6, rnd() * 6.28, (rnd() - .5) * .6] });
+        }
+      }
+    };
+    // the six palms get planters from the same plan coordinates they were planted at;
+    // the second one — by the mid-court palm — cracked and spilled when its rim gave way
+    const PALMS = [[611, 227.5], [633.5, 282], [618, 303], [638, 313], [610.6, 260.5], [643, 244]];
+    PALMS.forEach(([u, v], i) => planter(p.x(u), p.z(v), i === 1));
+    // ---- the dry fountain in the middle of the shade: a stone ring with a dry,
+    // stained floor and rubble the wind has blown into it over the years.
+    const basinMat = k.mat(0xa9997a).clone();
+    basinMat.side = THREE.DoubleSide;
+    const basin = new THREE.Mesh(new THREE.LatheGeometry(
+      [[0, 0], [1.35, 0], [1.35, .5], [1.05, .5], [1.05, .14], [0, .14]].map(([r, y]) => new THREE.Vector2(r, y)), 28), basinMat);
+    basin.position.set(43.2, 0, 2.6);
+    basin.castShadow = basin.receiveShadow = true;
+    scene.add(basin);
+    const stain = new THREE.Mesh(new THREE.CircleGeometry(1.02, 20).rotateX(-Math.PI / 2),
+      new THREE.MeshLambertMaterial({ color: 0x75604c }));
+    stain.position.set(43.2, .145, 2.6);
+    scene.add(stain);
+    for (let i = 0; i < 5; i++) {                                    // rubble inside the basin
+      const a = rnd() * 6.28, r = rnd() * .75;
+      STONE.push({ x: 43.2 + Math.cos(a) * r, y: .18 + rnd() * .08, z: 2.6 + Math.sin(a) * r,
+        w: .1 + rnd() * .16, h: .08 + rnd() * .1, d: .1 + rnd() * .14, c: stone, rot: [rnd() * .5 - .25, a, rnd() * .5 - .25] });
+    }
+    // ---- canvas still hung from the pergola lines: two flags fraying into ragged
+    // column ends, bowing slightly where the wind still finds them.
+    const cloth = new THREE.MeshLambertMaterial({ color: 0xcbb98f, side: THREE.DoubleSide });
+    const sagCloth = (fn, nu, nv) => {
+      const pos = [], uv = [], idx = [];
+      for (let i = 0; i <= nu; i++) for (let j = 0; j <= nv; j++) {
+        pos.push(...fn(i / nu, j / nv)); uv.push(i / nu, j / nv);
+      }
+      for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) {
+        const a = i * (nv + 1) + j;
+        idx.push(a, a + nv + 1, a + 1, a + 1, a + nv + 1, a + nv + 2);
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+      geo.setIndex(idx);
+      geo.computeVertexNormals();
+      return geo;
+    };
+    const flag = mesh => { mesh.castShadow = true; scene.add(mesh); };
+    // east flag hangs from the east rafter; its torn hem stays above head clearance
+    // so nobody sprints through it at eye level
+    flag(new THREE.Mesh(sagCloth((u, v) => {
+      const z = .3 + u * 2.8, len = .12 + .26 * Math.abs(Math.sin(u * 13.7));
+      return [46.45 + Math.sin(v * Math.PI) * .09 * Math.sin(u * 7 + 1) + v * v * .05, 2.18 - v * len, z];
+    }, 10, 6), cloth));
+    // north flag sags under the north beam between its hung ends
+    flag(new THREE.Mesh(sagCloth((u, v) => {
+      const x = 41.8 + u * 1.6, len = .12 + .24 * Math.abs(Math.sin(u * 11.3 + 2));
+      return [x, 2.25 - Math.sin(u * Math.PI) * .07 - v * len, -.42 + Math.sin(v * Math.PI) * .05];
+    }, 8, 6), cloth));
+    // ---- wind has piled the sand against everything standing in the court
+    const domeGeo = new THREE.SphereGeometry(1, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2);
+    const domes = [[40.7, -6.15, 1.5, .3], [42.4, 11.6, 1.3, .26], [47.1, 13.8, 1.3, .26],
+      [47.6, 8.7, 1.8, .36], [43.1, 1.35, 1.1, .2], [46.9, -2.0, 1.0, .2], [44.6, 6.9, 1.2, .2], [42.5, 4.5, 1.0, .14]];
+    const domeMesh = new THREE.InstancedMesh(domeGeo, k.mat(0xc4a172), domes.length);
+    const dm = new THREE.Matrix4();
+    for (let i = 0; i < domes.length; i++) {
+      const [x, z, rx, h] = domes[i];
+      domeMesh.setMatrixAt(i, dm.makeScale(rx, h, rx).setPosition(x, -.03, z));
+    }
+    domeMesh.receiveShadow = true;
+    scene.add(domeMesh);
+    // ---- dead fronds fallen from the crowns, lying where the wind dropped them
+    const frondDead = p.leaf.clone();
+    frondDead.color.setHex(0x9c8756);
+    const fallen = new THREE.InstancedMesh(p.frond, frondDead, 18);
+    const pose = new THREE.Object3D();
+    pose.rotation.order = 'YXZ';
+    let fi = 0;
+    for (const [u, v] of PALMS) {
+      for (let i = 0; i < 3; i++) {
+        const a = rnd() * 6.28, r = 1.6 + rnd() * 1.4;
+        pose.position.set(p.x(u) + Math.cos(a) * r, .12 + rnd() * .16, p.z(v) + Math.sin(a) * r);
+        pose.rotation.set(0, a + (rnd() - .5) * 1.6, -.2 + rnd() * .5);
+        pose.scale.setScalar(.38 + rnd() * .2);
+        pose.updateMatrix();
+        fallen.setMatrixAt(fi++, pose.matrix);
+      }
+    }
+    fallen.castShadow = true; fallen.frustumCulled = false;
+    scene.add(fallen);
+    // ---- pebbles the wind sorted out of the sand across the whole court
+    const pebs = [];
+    const pebC = [0x9b8c72, 0x8a7a62, 0xa99a80, 0x6e5f4a];
+    for (let i = 0; i < 64; i++) {
+      pebs.push({ x: 38.8 + rnd() * 12, y: .02 + rnd() * .04, z: -5.5 + rnd() * 20,
+        w: .07 + rnd() * .1, h: .04 + rnd() * .05, d: .07 + rnd() * .1, c: pebC[Math.floor(rnd() * pebC.length)],
+        rot: [rnd() * .4 - .2, rnd() * 6.28, rnd() * .4 - .2] });
+    }
+    // ---- one drum rolled clear of the depot runs and left on its rim
+    const drum = new THREE.Mesh(new THREE.CylinderGeometry(.37, .37, 1.05, 18), k.mat(0x8a4a35));
+    drum.position.set(39.9, .34, 4.9);
+    drum.rotation.order = 'YXZ';
+    drum.rotation.set(0, 1.2, Math.PI / 2);
+    drum.castShadow = drum.receiveShadow = true;
+    scene.add(drum);
+    shaded(WOOD); shaded(STONE); shaded(pebs);
+  }
+
   // ---- sand drifts: wind banks low mounds against every wall — both faces of
   // each tenement row, the inside of the boundary fence and a few deeper piles
   // where the town's corners trap it. One merged mesh, no colliders at all, so
