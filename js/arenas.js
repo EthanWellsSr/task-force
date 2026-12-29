@@ -396,8 +396,53 @@ class Blueprint {
     k.blocker(x, h / 2, z, .5, h, .5);
     this.crown(x, h - .05, z, 1, 20);
   }
+  // One snapped palm: a darkened stump with a splintered top, the torn-off
+  // upper section lying in the sand beside it under a crushed tan crown, and
+  // fronds scattered at the base. The collider is only the stump.
+  deadPalm(x, z) {
+    const k = this.k;
+    this.fronds();
+    if (!this.deadLeafMat)
+      this.deadLeafMat = new THREE.MeshLambertMaterial({ color: 0x9c8756, side: THREE.DoubleSide });
+    const pose = new THREE.Object3D();
+    pose.rotation.order = 'YXZ';
+    const stump = new THREE.Mesh(new THREE.CylinderGeometry(.17, .29, 1.7, 10), k.mat(0x584736));
+    stump.position.set(x, .85, z); stump.castShadow = stump.receiveShadow = true; k.scene.add(stump);
+    // splinters standing on the rim where the trunk tore
+    const splint = new THREE.InstancedMesh(new THREE.BoxGeometry(), k.mat(0x6b583f), 7);
+    for (let i = 0; i < 7; i++) {
+      const a = i * .95 + .4, hgt = .26 + ((i * 37) % 13) / 26;
+      pose.position.set(x + Math.cos(a) * .16, 1.64 + hgt / 2, z + Math.sin(a) * .16);
+      pose.rotation.set(Math.sin(a) * .35, a, -Math.cos(a) * .35);
+      pose.scale.set(.09, hgt, .09);
+      pose.updateMatrix(); splint.setMatrixAt(i, pose.matrix);
+    }
+    splint.castShadow = true; k.scene.add(splint);
+    // the broken-off top slants down into open sand with its crown crushed flat
+    const ca = Math.cos(.55), sa = Math.sin(.55);
+    const top = new THREE.Vector3(x + ca * .12, 1.45, z + sa * .12);
+    const end = new THREE.Vector3(x + ca * 3.6, .3, z + sa * 3.6);
+    const limb = new THREE.Mesh(new THREE.CylinderGeometry(.12, .21, top.distanceTo(end), 9), k.mat(0x63503a));
+    limb.position.copy(top).add(end).multiplyScalar(.5);
+    limb.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), end.clone().sub(top).normalize());
+    limb.castShadow = limb.receiveShadow = true; k.scene.add(limb);
+    this.crown(end.x, .45, end.z, .85, 14, this.deadLeafMat);
+    // dead fronds the break shook loose, lying around the stump
+    const scatter = new THREE.InstancedMesh(this.frond, this.deadLeafMat, 6);
+    for (let i = 0; i < 6; i++) {
+      const b = i * 1.05 + .8, r = 1.4 + ((i * 53) % 9) / 6;
+      pose.position.set(x + Math.cos(b) * r, .12 + (i % 3) * .04, z + Math.sin(b) * r);
+      pose.rotation.set(0, b + 1.2, -.15 - (i % 2) * .2);
+      pose.scale.setScalar(.4 + ((i * 29) % 7) / 30);
+      pose.updateMatrix(); scatter.setMatrixAt(i, pose.matrix);
+    }
+    scatter.castShadow = true; scatter.frustumCulled = false; k.scene.add(scatter);
+    k.blocker(x, .85, z, .55, 1.7, .5);
+  }
   shrub(x, z) { this.crown(x, .05, z, .42, 13); }
-  crown(x, y, z, size, count) {
+  // The frond geometry and leaf material are built once per blueprint and
+  // shared by every palm; dead variants pass their own tan material.
+  fronds() {
     if (!this.frond) {
       // One arched frond: a stem with overlapping, drooping leaflets.
       const xyz = [], index = [], n = 22;
@@ -412,7 +457,12 @@ class Blueprint {
       this.frond.setIndex(index); this.frond.computeVertexNormals();
       this.leaf = new THREE.MeshLambertMaterial({ color: 0x6d8a44, side: THREE.DoubleSide });
     }
-    const crown = new THREE.InstancedMesh(this.frond, this.leaf, count), pose = new THREE.Object3D();
+  }
+  // A palm crown: `count` fronds arched out from (x, y, z). mat defaults to the
+  // shared green leaf material; a dead crown passes its own tan one.
+  crown(x, y, z, size, count, mat) {
+    this.fronds();
+    const crown = new THREE.InstancedMesh(this.frond, mat || this.leaf, count), pose = new THREE.Object3D();
     pose.rotation.order = 'YXZ';
     for (let i = 0; i < count; i++) {
       const tier = i / count;
@@ -3985,7 +4035,9 @@ function buildChinooksRest(scene, colliders) {
   }
   k.box(p.x(415), .45, p.z(228), 2, .9, 1.4, 0x9a8a70); k.box(p.x(372), .4, p.z(204), 1.6, .8, 1.3, 0x9a8a70);
   k.sandbags(p.x(610), .5, p.z(300), 3, 1, .8, 0x9a8a62); k.sandbags(p.x(330), .5, p.z(304), 2.6, 1, .8, 0x9a8a62);
-  for (const [u, v, h] of [[611, 227.5, 7], [633.5, 282, 7.6], [618, 303, 6.6], [638, 313, 7.2], [610.6, 260.5, 6.8], [643, 244, 7.4]]) p.palm(p.x(u), p.z(v), h);
+  const PALMS = [[611, 227.5, 7], [633.5, 282, 7.6], [618, 303, 6.6], [638, 313, 7.2], [610.6, 260.5, 6.8], [643, 244, 7.4]];
+  // the mid-court palm snapped years ago; its cracked planter below tells the same story
+  PALMS.forEach(([u, v, h], i) => i === 1 ? p.deadPalm(p.x(u), p.z(v)) : p.palm(p.x(u), p.z(v), h));
   for (const [u, v] of [[617, 236], [628, 262], [646, 292], [626, 312], [640, 262]]) p.shrub(p.x(u), p.z(v));
 
   // ---- palm court dressing. The far-east court was six palms on bare sand;
@@ -4079,8 +4131,7 @@ function buildChinooksRest(scene, colliders) {
       }
     };
     // the six palms get planters from the same plan coordinates they were planted at;
-    // the second one — by the mid-court palm — cracked and spilled when its rim gave way
-    const PALMS = [[611, 227.5], [633.5, 282], [618, 303], [638, 313], [610.6, 260.5], [643, 244]];
+    // the second one — by the snapped mid-court palm — cracked and spilled when its rim gave way
     PALMS.forEach(([u, v], i) => planter(p.x(u), p.z(v), i === 1));
     // ---- the dry fountain in the middle of the shade: a stone ring with a dry,
     // stained floor and rubble the wind has blown into it over the years.
