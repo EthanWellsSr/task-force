@@ -3441,6 +3441,148 @@ function buildChinooksRest(scene, colliders) {
     k.trim(scene, add => { for (const t of tiles) add(...t); }, paveMat);
     k.trim(scene, add => { for (const d of drifts) add(...d); }, driftMat);
   }
+  // ---- street furniture on the square: benches, two dumpsters, a leaning news
+  // stand and four planters dressing the crash-side plaza edge and the sand strip
+  // along the arcade front, in the desert palette of the arena constants. The whole
+  // kit rides one shadowed instanced batch (a single draw call); every collider
+  // stays low - seat height for benches and planters, knee height for the skips -
+  // so no doorway, spawn hull or graph lane is pinched and nothing new reads on
+  // the minimap.
+  {
+    let fs = 31337;
+    const rnd = () => ((fs = (fs * 16807) % 2147483647) / 2147483647);
+    const WOOD = 0x9c7c52, WOODD = 0x6b4a30, IRON = 0x4a4438, STEEL = 0x5a6248,
+          PAPER = 0xcfc6ae, RUST = 0x7c4a33, SOIL = 0x6f5a3e, STRAW = 0xb09a62;
+    // Tone jitter: repeated slats, ribs and paper sheets sit at slightly
+    // different exposures so no two read as one printed copy.
+    const tone = (hex, f) => {
+      const c = v => Math.max(0, Math.min(255, Math.round(v * f)));
+      return (c(hex >> 16 & 255) << 16) | (c(hex >> 8 & 255) << 8) | c(hex & 255);
+    };
+    const FURN = [];
+    // Local metre frame -> world, the same transform plot() lays structures down:
+    // a prop's own +x is its long axis, its sitters face local +z.
+    const frame = (cx, cz, ry) => {
+      const c = Math.cos(ry), s = Math.sin(ry);
+      return (lx, y, lz, w, h, d, col, rot = null) => FURN.push({
+        x: cx + lx * c + lz * s, y, z: cz - lx * s + lz * c, w, h, d, c: col,
+        rot: rot ? [rot[0], ry + (rot[1] || 0), rot[2] || 0] : [0, ry, 0],
+      });
+    };
+    // Axis-aligned hull of a yawed rectangle, for the blockers below.
+    const hull = (ry, hl, hd) => {
+      const c = Math.abs(Math.cos(ry)), s = Math.abs(Math.sin(ry));
+      return [c * hl + s * hd, s * hl + c * hd];
+    };
+    // ---- benches: iron side frames carrying three wood seat slats and two back
+    // slats; the west pair faces the wreck line, the arcade pair sits in front of
+    // the colonnade with its backs to the columns.
+    const bench = (cx, cz, ry) => {
+      const F = frame(cx, cz, ry);
+      for (const e of [-.84, .84]) {
+        F(e, .23, .19, .05, .46, .07, IRON);                       // front leg
+        F(e, .49, -.2, .06, .98, .07, tone(IRON, 1.15 + rnd() * .2)); // back post
+      }
+      F(0, .43, 0, 1.74, .05, .07, IRON);                           // seat rail
+      for (let j = 0; j < 3; j++)
+        F(0, .475, (j - 1) * .16, 1.86, .05, .13, tone(WOOD, .92 + rnd() * .18));
+      for (let j = 0; j < 2; j++)
+        F(0, .74 + j * .19, -.27, 1.86, .12, .05, tone(WOOD, .92 + rnd() * .18), [-.1, 0, 0]);
+      const [hx, hz] = hull(ry, .95, .3);
+      k.blocker(cx, .25, cz, hx * 2, .5, hz * 2);
+    };
+    bench(-6.9, .9, -Math.PI / 2 + .05); bench(-6.6, -2.1, -Math.PI / 2 - .04);
+    bench(-5.2, 5.5, -.71); bench(-11.6, 4.2, -1.84);
+    // ---- dumpsters on the crash side: skid runners, a ribbed steel body with a
+    // dented lid and rust blooming up from the sand line. The hull stops at knee
+    // height so corridor rays glide over it even though the bin blocks bodies.
+    const skip = (cx, cz, ry) => {
+      const F = frame(cx, cz, ry);
+      for (const e of [-.33, .33]) F(0, .06, e, 1.82, .12, .16, IRON);   // skids
+      F(0, .53, 0, 1.7, .82, .88, tone(STEEL, .9 + rnd() * .1));          // body
+      for (const y of [.27, .47, .67]) for (const e of [-.45, .45])
+        F(0, y, e, 1.72, .05, .03, tone(STEEL, .78 + rnd() * .16));       // side ribs
+      for (const e of [-.85, .85]) F(e, .45, 0, .03, .6, .74, tone(STEEL, .8 + rnd() * .15));
+      F((rnd() - .5) * .08, .97, (rnd() - .5) * .06, 1.78, .06, .92,
+        tone(STEEL, 1.04 + rnd() * .1), [.04, 0, .03]);                    // dented lid
+      for (let i = 0; i < 6; i++) {                                        // rust blooms
+        const side = rnd() < .5 ? -.448 : .448;
+        F((rnd() - .5) * 1.5, .18 + rnd() * .58, side, .12 + rnd() * .2,
+          .08 + rnd() * .14, .02, tone(RUST, .75 + rnd() * .5), [0, 0, (rnd() - .5) * .3]);
+      }
+      const [hx, hz] = hull(ry, .93, .48);
+      k.blocker(cx, .3, cz, hx * 2, .6, hz * 2);
+    };
+    skip(-15.8, -4.2, .32); skip(-19.6, -7.6, -.55);
+    // ---- the leaning news stand on the soft sand at the crash-side plaza edge:
+    // wood sides and a counter, a tilted rack of papers over it, a plank sign hung
+    // crooked above, one roof plank slipped off and papers blown loose in front.
+    // It has settled into the sand at a tilt with drift mounds packed against its
+    // sunk corner; its hull stays low so no corridor ray clips it.
+    const kiosk = (cx, cz, ry) => {
+      const F0 = frame(cx, cz, ry), lean = -.1;
+      // Every piece leans with its height and sinks with its base, so the stand
+      // tips into soft sand rather than perching straight on it.
+      const F = (lx, y, lz, w, h, d, col, rot = null) =>
+        F0(lx, y - .05, lz + lean * y, w, h, d, col, rot ? [rot[0] + lean, rot[1], rot[2]] : [-lean, 0, 0]);
+      for (const e of [-.72, .72]) F(e, .62, -.04, .06, 1.24, .6, tone(WOODD, .9 + rnd() * .15));
+      F(0, .66, -.31, 1.5, 1.2, .05, tone(WOODD, 1.05 + rnd() * .1));      // back against the wall
+      F(0, .92, .1, 1.56, .05, .62, tone(WOOD, .95 + rnd() * .12));        // counter
+      F(0, .85, .4, 1.56, .1, .04, WOODD);                                 // counter lip
+      F(0, .3, -.04, 1.44, .05, .5, tone(WOODD, 1.1 + rnd() * .1));        // lower shelf
+      for (let i = 0; i < 3; i++)                                          // paper stacks on the counter
+        F((i - 1) * .5 + (rnd() - .5) * .1, .985 + i * .022, .16, .4, .045 + i * .008, .3,
+          tone(PAPER, .9 + rnd() * .15), [0, (rnd() - .5) * .5, 0]);
+      F(0, 1.24, -.06, 1.42, .04, .5, tone(WOODD, .95 + rnd() * .1), [.85, 0, 0]); // tilted rack
+      for (let r = 0; r < 3; r++) for (let cix = 0; cix < 6; cix++) {       // sheets on the rack
+        const t = -.17 + r * .16;
+        F((cix - 2.5) * .22 + (rnd() - .5) * .03, 1.24 + Math.cos(.85) * t + .035,
+          -.06 + Math.sin(.85) * t, .32, .015, .22, tone(PAPER, .86 + rnd() * .2), [.85, 0, (rnd() - .5) * .06]);
+      }
+      for (const e of [-.6, .6]) F(e, 1.55, .1, .04, .62, .04, WOODD);     // sign posts
+      F(0, 1.8, .1, 1.3, .3, .05, tone(WOODD, 1.1), [0, 0, .05]);          // crooked sign board
+      F(.02, 1.8, .135, 1.16, .2, .012, tone(PAPER, 1.05));                // its painted face
+      F(.95, .03, .75, 1.3, .05, .24, tone(WOODD, 1.15), [.05, 1.25, .06]); // roof plank slipped off
+      for (let i = 0; i < 6; i++)                                          // papers blown loose in front
+        F((rnd() - .5) * 1.9, .024, .55 + rnd() * .75, .3, .018, .22,
+          tone(PAPER, .88 + rnd() * .18), [rnd() * .08, rnd() * Math.PI, rnd() * .08]);
+      F(-.4, .1, .62, .3, .018, .22, tone(PAPER, 1.0), [-1.05, .5, 0]);    // one standing half-up
+      F0(-.45, .03, -.6, 1.1, .07, .4, tone(SAND, .8), [0, .1, 0]);        // drifts packed against the sunk corner
+      F0(.35, .025, -.68, .7, .06, .34, tone(SAND, .72), [0, -.2, 0]);
+      const [hx, hz] = hull(ry, .78, .45);
+      k.blocker(cx, .45, cz, hx * 2, .9, hz * 2);
+    };
+    kiosk(-7.2, -5.8, 1.72);
+    // ---- planters: stucco pots with a rim, dry soil and a tuft of wind-straight
+    // straw; the one by the west plaza edge has had its straw picked clean.
+    const planter = (cx, cz, bare) => {
+      FURN.push({ x: cx, y: .2, z: cz, w: .8, h: .4, d: .8, c: tone(BLDG, .92 + rnd() * .1), rot: [0, rnd(), 0] });
+      FURN.push({ x: cx, y: .43, z: cz, w: .92, h: .07, d: .92, c: tone(BLDG, 1.1 + rnd() * .08), rot: [0, rnd(), 0] });
+      FURN.push({ x: cx, y: .4, z: cz, w: .7, h: .05, d: .7, c: SOIL, rot: [0, rnd(), 0] });
+      if (!bare) for (let i = 0; i < 9; i++) {
+        const h = .4 + rnd() * .5;
+        FURN.push({ x: cx + (rnd() - .5) * .56, y: .42 + h / 2, z: cz + (rnd() - .5) * .56, w: .035, h, d: .035,
+          c: tone(STRAW, .75 + rnd() * .45), rot: [(rnd() - .5) * .8, rnd() * Math.PI, (rnd() - .5) * .8] });
+      }
+      k.blocker(cx, .25, cz, .92, .5, .92);
+    };
+    planter(-6.6, 3.4, false); planter(7.7, -6.4, false);
+    planter(1.6, 3.9, false); planter(-9.2, -4.6, true);
+    // One instanced batch for the whole kit: casts and receives shadow like the
+    // palm court dressing, and its instance colours carry every wood, steel and
+    // paper tone on the shared grain material.
+    const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(), k.mat(0xffffff), FURN.length);
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), eu = new THREE.Euler(),
+          pv = new THREE.Vector3(), sv = new THREE.Vector3();
+    for (let i = 0; i < FURN.length; i++) {
+      const f = FURN[i];
+      mesh.setMatrixAt(i, m4.compose(pv.set(f.x, f.y, f.z), q.setFromEuler(eu.set(f.rot[0], f.rot[1], f.rot[2], 'YXZ')), sv.set(f.w, f.h, f.d)));
+      mesh.setColorAt(i, new THREE.Color(f.c));
+    }
+    mesh.castShadow = mesh.receiveShadow = true;
+    mesh.frustumCulled = false; // instances span the square; cull on nothing
+    scene.add(mesh);
+  }
   // ---- arcade notices: weathered paper posted along the colonnade — market
   // days and prices on the shopfront shutters, water rations taped to two
   // column faces and one end of the block, so the walkways read as commerce.
