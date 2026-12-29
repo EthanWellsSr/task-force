@@ -431,9 +431,9 @@ class Blueprint {
     const scatter = new THREE.InstancedMesh(this.frond, this.deadLeafMat, 6);
     for (let i = 0; i < 6; i++) {
       const b = i * 1.05 + .8, r = 1.4 + ((i * 53) % 9) / 6;
-      pose.position.set(x + Math.cos(b) * r, .12 + (i % 3) * .04, z + Math.sin(b) * r);
-      pose.rotation.set(0, b + 1.2, -.15 - (i % 2) * .2);
-      pose.scale.setScalar(.4 + ((i * 29) % 7) / 30);
+      pose.position.set(x + Math.cos(b) * r, .16 + (i % 3) * .05, z + Math.sin(b) * r);
+      pose.rotation.set(0, b + 1.2, .3 + (i % 2) * .25);
+      pose.scale.setScalar(.45 + ((i * 29) % 7) / 22);
       pose.updateMatrix(); scatter.setMatrixAt(i, pose.matrix);
     }
     scatter.castShadow = true; scatter.frustumCulled = false; k.scene.add(scatter);
