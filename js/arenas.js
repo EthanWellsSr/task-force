@@ -981,6 +981,11 @@ function buildChinooksRest(scene, colliders) {
   // along the breeze each frame; declared here so the smoke clock can reach it.
   const dustSheets = [];
   let dustMesh = null, dustFadeAttr = null;
+  // Dust motes in the light shafts ride one additive Points batch that updateSmoke
+  // drifts inside each opening's volume. Tiny count and no colliders, so the
+  // batch adds a single draw call and can never block a doorway or spawn.
+  const motes = [];
+  let moteMesh = null;
   // The wreck's emergency strobe: unlit red lens that updateSmoke flashes on a
   // hard cycle, dark between. Emissive only — no light source, no collider.
   let beaconLens = null, beaconGlowMat = null;
@@ -1101,6 +1106,19 @@ function buildChinooksRest(scene, colliders) {
       }
       dustMesh.instanceMatrix.needsUpdate = true;
       dustFadeAttr.needsUpdate = true;
+    }
+    // Motes drift on the same clock: each bobs and wanders on its own detuned
+    // sines inside the shaft volume it was scattered through, so the air above
+    // every light opening stays alive. One buffer upload per frame, ~70 points.
+    if (moteMesh) {
+      const arr = moteMesh.geometry.attributes.position.array;
+      for (let i = 0; i < motes.length; i++) {
+        const m = motes[i], a = i * 3;
+        arr[a] = m.x + Math.sin(time * m.f1 + m.ph) * m.ax;
+        arr[a + 1] = m.y + Math.sin(time * m.f3 + m.ph * 2.1) * m.ay;
+        arr[a + 2] = m.z + Math.sin(time * m.f2 + m.ph * 1.3) * m.az;
+      }
+      moteMesh.geometry.attributes.position.needsUpdate = true;
     }
     // Emergency strobe: a narrow bright flash about every 1.4 s, then dark for
     // the rest of the cycle — an aircraft beacon that outlived its crew.
@@ -2453,6 +2471,81 @@ function buildChinooksRest(scene, colliders) {
     walk(239, 247.5, p.x(318) + .12 + .4, 'z');                                  // stub flank, gap side
     walk(239, 247.5, p.x(318) - .12 - .4, 'z');                                  // stub flank, other side
     k.trim(scene, add => { for (const d of drifts) add(d.x, d.y, d.z, d.w, d.h, d.d, d.col, d.rot); }, driftMat);
+  }
+
+  // ---- dust motes in the light shafts. Sunlight that reaches indoors should
+  // carry visible dust with it: three volumes — the ground stairwell under the
+  // `up` ceiling hole, the sunlit column falling through the `up2` roof opening
+  // onto the top-floor landing, and the open half of the shelled house where the
+  // missing slab lets the full sky down. The sun sits at [28,42,18], so every
+  // metre of drop leans a shaft (-.667, -.429) in (x,z); the volumes shear with
+  // it instead of hanging straight. One additive Points batch of ~70 tiny points,
+  // no colliders: nothing here can block a doorway, spawn or graph lane, and the
+  // minimap never sees it. updateSmoke drifts each mote on slow detuned sines.
+  {
+    let ms = 913377;
+    const rnd = () => ((ms = (ms * 16807) % 2147483647) / 2147483647);
+    const moteTint = new THREE.Color(0xffe8c4);
+    const add = (x, y, z, bright) => motes.push({
+      x, y, z, bright,
+      ax: .03 + rnd() * .07, ay: .05 + rnd() * .1, az: .03 + rnd() * .07,
+      f1: .22 + rnd() * .3, f2: .18 + rnd() * .26, f3: .16 + rnd() * .24,
+      ph: rnd() * 40,
+    });
+    // Stairwell under `up`: no sky straight above it — the second storey covers
+    // this hole — so these read as faint airborne dust around the first flight's
+    // lamps rather than a beam. Dimmer, but still catching the eye at head height.
+    for (let i = 0; i < 30; i++)
+      add(mx + .4 + rnd() * 5.6, .35 + rnd() * (F2 - .8), mz - .6 + rnd() * 2.9, .25 + rnd() * .25);
+    // The `up2` shaft: sky opening in the top roof, falling onto the F2 floor.
+    // Lerp each mote between the hole's footprint and its sun-sheared shadow,
+    // bright — this is the beam that should visibly carry dust.
+    for (let i = 0; i < 34; i++) {
+      const t = rnd();
+      const y = F3 - .25 - t * (F3 - .4 - F2);
+      const h = F3 - .25 - y; // metres fallen since the opening
+      add(mx2 - 4.95 + 3.2 * t - .667 * h + (rnd() - .5) * .5,
+        y,
+        mz2 - 1.7 + 1.58 * t - .429 * h + (rnd() - .5) * .5,
+        .55 + rnd() * .4);
+    }
+    // The shelled house: fill the open half's airspace under the missing slab,
+    // rejecting the two corners still roofed. Sky-light there reads full strength.
+    for (let i = 0; i < 38; i++) {
+      const u = 303 + rnd() * 28, v = 218 + rnd() * 40;
+      if ((u < 318.4 && v < 232.4) || (u > 321.6 && v > 239.6)) continue;
+      add(p.x(u), .3 + rnd() * (H - .55), p.z(v), .4 + rnd() * .45);
+    }
+    // Bake the scatter into one buffer: warm sun tint per mote with its strength
+    // baked into vertex colours, so additive points glow at different levels.
+    const pos = new Float32Array(motes.length * 3), col = new Float32Array(motes.length * 3);
+    for (let i = 0; i < motes.length; i++) {
+      const m = motes[i];
+      pos[i * 3] = m.x; pos[i * 3 + 1] = m.y; pos[i * 3 + 2] = m.z;
+      col[i * 3] = moteTint.r * m.bright;
+      col[i * 3 + 1] = moteTint.g * m.bright;
+      col[i * 3 + 2] = moteTint.b * m.bright;
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    let sprite = null;
+    if (typeof document !== 'undefined') { // headless map checks have no canvas
+      const cv = document.createElement('canvas'); cv.width = cv.height = 32;
+      const cx = cv.getContext('2d'), grad = cx.createRadialGradient(16, 16, 0, 16, 16, 16);
+      grad.addColorStop(0, 'rgba(255,255,255,1)');
+      grad.addColorStop(.5, 'rgba(255,255,255,.6)');
+      grad.addColorStop(1, 'rgba(255,255,255,0)');
+      cx.fillStyle = grad; cx.fillRect(0, 0, 32, 32);
+      sprite = new THREE.CanvasTexture(cv);
+    }
+    moteMesh = new THREE.Points(geo, new THREE.PointsMaterial({
+      size: .13, map: sprite, transparent: true, opacity: .85, vertexColors: true,
+      blending: THREE.AdditiveBlending, depthWrite: false, sizeAttenuation: true }));
+    // The three volumes sit in separate rooms of two buildings; never cull the batch.
+    moteMesh.frustumCulled = false;
+    moteMesh.name = 'shaftMotes';
+    scene.add(moteMesh);
   }
   // West house, its yard hut and the corner store.
   storey(268.6, 284, 315.6, 306.8, BLDG, [[door(300)], [door(282), win(303)], [win(295)], [door(301)]], { parapet: .4 });
