@@ -1817,6 +1817,152 @@ function buildChinooksRest(scene, colliders) {
     scourg.name = 'rotorScour';
     scene.add(scourg);
   }
+  // ---- Tire tracks leaving town. The last convoys ran for the boundary three
+  // ways: west out of the square across the open ground, south down the lane
+  // between the arcade and warehouse B1, and east along the lane past the palm
+  // court. What they left behind is two-track ruts pressed into the sand that
+  // bleach away with distance as the wind takes them, plus the spin-out arcs
+  // scrubbed near each mouth out of the square. Decals only — no collider, so
+  // the graph never sees it. Each impression sits at its own height above
+  // whatever ground it crosses (raw sand, a road strip or the plaza tile) so
+  // nothing sinks into a surface top. Plain arrays and a DataTexture, so the
+  // headless map checks can build this too.
+  {
+    const sh = n => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+    // Road strips and the plaza, in world units: five floor() rects plus the tile
+    // slab at .05. Grown a touch so quads straddling an edge still clear it.
+    const grown = .25;
+    const roads = [[326, 150, 348, 344], [472, 108, 497, 298], [497, 154, 608, 186],
+      [214, 312, 600, 334], [579, 186, 608, 334]].map(([u1, v1, u2, v2]) =>
+      [p.x(u1) - grown, p.z(v1) - grown, p.x(u2) + grown, p.z(v2) + grown]);
+    const plaza = [-6.1, -7.07, 10.6, 4.1];
+    const groundY = (x, z) => {
+      if (x > plaza[0] && x < plaza[2] && z > plaza[1] && z < plaza[3]) return .06;
+      for (const r of roads) if (x > r[0] && x < r[2] && z > r[1] && z < r[3]) return .03;
+      return .026;
+    };
+    // Rut polylines in world units: the west run, the lane south of the square,
+    // the east lane. Each starts at the square's edge and fades out before it
+    // reaches the boundary buildings.
+    const RUTS = [
+      [[-5, 1], [-12, 2], [-18, 2.6], [-24, 3], [-30, 5], [-37, 7.5], [-44, 9.5], [-49, 11]],
+      [[3, -7], [3.5, -2], [4, 4], [4, 10], [4, 16], [3.5, 18.5]],
+      [[9, -2], [15, 2], [22, 5], [29, 8], [36, 10], [43, 11], [49, 11.5]],
+    ];
+    // Spin-out arcs: center, radius, start angle and sweep (radians). One at the
+    // mouth of each run — a wide scrub off the west corner, a turn onto the south
+    // lane, and a handbrake arc in the open sand east of the square.
+    const ARCS = [
+      { cx: -16, cz: 1, r: 2.2, a0: -1.5, a1: .7 },
+      { cx: 4, cz: -10.4, r: 1.5, a0: -1.0, a1: 2.6 },
+      { cx: 24, cz: 22, r: 3.2, a0: .6, a1: 3.0 },
+    ];
+    // Tread map: one wheel impression — grooves across the width, grain everywhere,
+    // feathered at all four edges so overlapping segments blend instead of showing
+    // seams. Near-white rgb; instanceColor carries the scuff-to-wash tint.
+    const TW = 64, TH = 32, treadPx = new Uint8Array(TW * TH * 4);
+    for (let y = 0; y < TH; y++) for (let x = 0; x < TW; x++) {
+      const u = (x + .5) / TW, v = (y + .5) / TH;
+      const g = .8 + .4 * sh(x * 7 + y * 13);                       // sand grain
+      const bars = .88 + .12 * Math.cos(u * Math.PI * 8);            // tread blocks
+      const a = Math.pow(Math.sin(Math.PI * u), .5) * Math.pow(Math.sin(Math.PI * v), .45)
+        * g * bars;
+      treadPx.set([255 * g, 255 * g, 255 * g, 255 * a], (y * TW + x) * 4);
+    }
+    // Smear map for skids: the same tire scrubbed sideways — long soft lobes with a
+    // few longitudinal grooves, tapering to nothing at both ends of each stroke.
+    const SW = 64, SH = 32, smearPx = new Uint8Array(SW * SH * 4);
+    for (let y = 0; y < SH; y++) for (let x = 0; x < SW; x++) {
+      const u = (x + .5) / SW, v = (y + .5) / SH;
+      const g = .82 + .36 * sh(x * 11 + y * 29);
+      const grooves = .8 + .3 * Math.pow(Math.sin(v * Math.PI * 5), 2);
+      const a = Math.pow(Math.sin(Math.PI * u), .7) * Math.pow(Math.sin(Math.PI * v), .6)
+        * g * grooves;
+      smearPx.set([255 * g, 255 * g, 255 * g, 255 * a], (y * SW + x) * 4);
+    }
+    const mkMap = (px, w, h) => {
+      const t = new THREE.DataTexture(px, w, h, THREE.RGBAFormat);
+      t.magFilter = t.minFilter = THREE.LinearFilter;
+      t.needsUpdate = true;
+      return t;
+    };
+    const treadMap = mkMap(treadPx, TW, TH), smearMap = mkMap(smearPx, SW, SH);
+    // Fresh scuff at the square bleaching to wind-blown sand toward the boundary.
+    const scuffed = new THREE.Color(0x4a3826), washedC = new THREE.Color(0xc9ae84);
+    const _tc = new THREE.Color();
+    const ruts = [], skids = [];   // [x, z, yaw, len, wide, color]
+    const pushRut = (x, z, yaw, len, wide, fade) => {
+      ruts.push([x, z, yaw, len, wide,
+        _tc.copy(scuffed).lerp(washedC, fade).multiplyScalar(.85 + .3 * sh(x * 3 + z * 7)).clone()]);
+    };
+    // Walk a polyline with Catmull-Rom smoothing, dropping two wheel rows per
+    // station; fade rises along the run so the far end washes out.
+    const cr = (p0, p1, p2, p3, t) => .5 * ((2 * p1 + (-p0 + p2) * t +
+      (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (-p0 + 3 * p1 - 3 * p2 + p3) * t * t * t));
+    const runRoute = pts => {
+      let total = 0;
+      for (let i = 0; i < pts.length - 1; i++)
+        total += Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]);
+      let walked = 0;
+      for (let i = 0; i < pts.length - 1; i++) {
+        const [x0, z0] = pts[Math.max(0, i - 1)], [x1, z1] = pts[i],
+          [x2, z2] = pts[i + 1], [x3, z3] = pts[Math.min(pts.length - 1, i + 2)];
+        const segLen = Math.hypot(x2 - x1, z2 - z1);
+        const n = Math.max(1, Math.round(segLen / .8));
+        for (let k = 0; k < n; k++) {
+          const t = k / n;
+          const x = cr(x0, x1, x2, x3, t), z = cr(z0, z1, z2, z3, t);
+          walked += segLen / n;
+          // Tangent from the smoothed curve, wheel rows offset to either side.
+          const t2 = Math.min(1, t + .08);
+          const dx = cr(x0, x1, x2, x3, t2) - x, dz = cr(z0, z1, z2, z3, t2) - z;
+          const inv = 1 / (Math.hypot(dx, dz) || 1);
+          const fade = Math.min(1, .25 + walked / total * .95);
+          for (const s of [-.8, .8]) {
+            pushRut(x - dz * inv * s + (sh(i * 37 + k * 11) - .5) * .06,
+              z + dx * inv * s + (sh(i * 41 + k * 13) - .5) * .06,
+              Math.atan2(-dz, dx) + (sh(i * 47 + k) - .5) * .05,
+              1.15, .38 + .1 * sh(i * 53 + k * 3), fade);
+          }
+        }
+      }
+    };
+    for (const r of RUTS) runRoute(r);
+    // Skid arcs: one wide scrub band per station along the circle, darkest through
+    // the middle of the spin and tapering at both ends.
+    for (const [ai, arc] of ARCS.entries()) {
+      const span = arc.a1 - arc.a0, n = Math.max(4, Math.round(arc.r * Math.abs(span) / .55));
+      for (let k = 0; k <= n; k++) {
+        const a = arc.a0 + span * k / n, s = k / n;
+        const x = arc.cx + Math.cos(a) * arc.r, z = arc.cz + Math.sin(a) * arc.r;
+        const dx = -Math.sin(a), dz = Math.cos(a);       // tangent (ccw sweep)
+        skids.push([x, z, Math.atan2(-dz, dx), 1.5, 1.3 + .4 * sh(ai * 61 + k),
+          _tc.copy(scuffed).lerp(washedC, .55 + .45 * s)
+            .multiplyScalar(.75 + .5 * Math.sin(Math.PI * s)).clone()]);
+      }
+    }
+    const place = (list, map, opacity, name) => {
+      const m = new THREE.InstancedMesh(new THREE.PlaneGeometry(),
+        new THREE.MeshLambertMaterial({ map, transparent: true, opacity, depthWrite: false }),
+        list.length);
+      list.forEach(([x, z, yaw, len, wide, c], i) => {
+        patch.position.set(x, groundY(x, z), z);
+        patch.rotation.set(-Math.PI / 2, yaw, 0, 'YXZ');
+        patch.scale.set(len, wide, 1);
+        patch.updateMatrix();
+        m.setMatrixAt(i, patch.matrix);
+        m.setColorAt(i, c);
+      });
+      m.instanceMatrix.needsUpdate = true;
+      m.instanceColor.needsUpdate = true;
+      m.receiveShadow = true;
+      m.frustumCulled = false;
+      m.name = name;
+      scene.add(m);
+    };
+    place(ruts, treadMap, .85, 'tireRuts');
+    place(skids, smearMap, .9, 'tireSkids');
+  }
   plume(p.x(393), 2.6, p.z(222), 1);
 
   // ---- the debris field: torn skin panels, strut bars, seat fragments and
