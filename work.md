@@ -53,11 +53,6 @@ grounded, spawn-to-spawn LOS blocked), and `node checks/perf.cjs` stays in budge
 adds meshes or draw calls. New colliders must not block doorways or spawns; the minimap prints every
 collider of height 1.2+ (main.js `buildMinimapBg`), so keep new props low or accept the silhouette.
 
-34. **Tarps over the arcade.** The angled arcade (arenas.js:1213-1236) has bare columns and arches.
-    Stretch sagging tarp canopies between the arches — canvas-textured geometry or curved strips, one
-    torn with a flap hanging. Nothing may hang below head clearance in the walkable lane; verify in
-    `node checks/arenas.cjs` and Playwright.
-
 35. **Street furniture on the square.** Benches, dumpsters, a leaning news stand and a few planters around
     the crash-side square and arcade front, in the desert palette from arenas.js:931-933. Low colliders or
     purely decorative; lanes between waypoints must survive (`node checks/arenas.cjs`).
