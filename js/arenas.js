@@ -1282,6 +1282,117 @@ function buildChinooksRest(scene, colliders) {
     k.trim(scene, add => { for (const g of glassShards) add(g.x, g.y, g.z, g.w, g.h, g.d, g.col, g.rot); },
       new THREE.MeshPhongMaterial({ color: 0xffffff, shininess: 95, specular: new THREE.Color(0x92a6b8) }));
   }
+  // ---- Life on the roofs. Above the parapets the tenements stood empty, but a
+  // town that hauled water up and hung washing out would not leave its tops bare:
+  // slat tanks on skids with steel hoops, satellite dishes lifted on masts, tarps
+  // pinned flat under patch squares, and laundry racks with cloth still clipped to
+  // the bar. The burning roofs keep their fire instead — no prop rides a plume.
+  // Everything boxy rides one trim batch; tanks and hoops share one InstancedMesh
+  // and all dishes a second. No collider of any kind rises off the roofline, so
+  // doorways, spawns and graph lanes never feel it and the minimap stays clean.
+  {
+    const woodT = [0x8a6a48, 0x7c5f42, 0x937455];
+    // Tarp tones sit clearly apart from the plaster they lie on: pale dusted
+    // canvas, a faded blue tarp and olive drab, so each reads as fabric.
+    const tarpT = [0xcfc6b2, 0x7f8d94, 0x8a8a66];
+    const clothC = [0x7d8a92, 0xbfae91, 0x6a6e52, 0xcfc8b8, 0x9a5442];
+    const tint = (c, f) => new THREE.Color(c).multiplyScalar(f).getHex();
+    const bits = [], cyls = [], dishes = [];
+    for (let i = 0; i < TENS.length; i++) {
+      const [x, z, w, h, d, burning] = TENS[i];
+      if (burning) continue; // the fire owns this roof
+      const top = h + .12;   // parapet cap top
+      const rnd = n => sh(i * 71.3 + n * 13.7);
+      // Footprint guard in metres: a new prop may not land squarely on an earlier
+      // one, but standing shoulder to shoulder at the parapet is fine clutter.
+      const spots = [];
+      const free = (px, pz, r) => {
+        for (const [sx, sz, sr] of spots) if (Math.hypot(px - sx, pz - sz) < r + sr + .12) return false;
+        spots.push([px, pz, r]); return true;
+      };
+      // Water tank: slat drum on two skids, hoops at the quarter points.
+      if (rnd(1) < .62) {
+        const r = .6 + .4 * rnd(2), len = 1.3 + .9 * rnd(3);
+        const tx = x + (.24 + .06 * rnd(4)) * w, tz = z + (rnd(5) < .5 ? -.18 : .18) * d;
+        if (free(tx, tz, r + .3)) {
+          const skid = woodT[rnd(6) * 3 | 0];
+          for (const s of [-1, 1]) bits.push({ x: tx, y: top + .09, z: tz + s * r * .62, w: r * 1.8, h: .18, d: .26, col: skid });
+          cyls.push({ x: tx, y: top + .18 + len / 2, z: tz, r, len, col: woodT[rnd(7) * 3 | 0] });
+          for (const f of [.28, .74]) cyls.push({ x: tx, y: top + .18 + len * f, z: tz, r: r + .05, len: .1, col: 0x4d4d46 });
+        }
+      }
+      // Satellite dish on a mast near the parapet, tilted up at the sky.
+      if (rnd(8) < .5) {
+        const dx = x + (.04 + .2 * rnd(9)) * w, dz = z + (rnd(10) < .5 ? -.34 : .34) * d;
+        const r = .36 + .2 * rnd(11);
+        if (free(dx, dz, r + .25)) {
+          bits.push({ x: dx, y: top + .36, z: dz, w: .09, h: .72, d: .09, col: 0x443d34 });
+          bits.push({ x: dx, y: top + .74, z: dz, w: .18, h: .1, d: .18, col: 0x3a352e });
+          dishes.push({ x: dx, y: top + .9, z: dz, r, yaw: rnd(12) * Math.PI * 2, tilt: -1.0 - .5 * rnd(13) });
+        }
+      }
+      // Tarp pinned flat over whatever the roof had to hide, with patch squares.
+      // Three candidate corners so the sheet lands wherever the roof has room.
+      if (rnd(14) < .8) {
+        for (const [cu, cv] of [[.24, .30], [.06, -.32], [.32, .08], [.10, .40]]) {
+          const u = cu * w + (-.02 + .3 * rnd(15)) * .1 * w, v = cv * d;
+          const ex = Math.min(.9 + .7 * rnd(17), w / 2 + .04 - Math.abs(u)), ez = Math.min(.6 + .5 * rnd(18), d / 2 + .04 - Math.abs(v));
+          if (ex <= .35 || ez <= .3 || !free(x + u, z + v, Math.max(ex, ez) * .5)) continue;
+          const px = x + u, pz = z + v, yaw = (rnd(19) - .5) * .6;
+          const base = tarpT[rnd(20) * 3 | 0];
+          bits.push({ x: px, y: top + .035, z: pz, w: ex * 2, h: .04, d: ez * 2, col: base, rot: [0, yaw, 0] });
+          for (let q = 0; q < 1 + (rnd(21) * 2 | 0); q++) {
+            const pw = .3 + .4 * rnd(22 + q), ph = .25 + .3 * rnd(25 + q);
+            bits.push({ x: px + (rnd(28 + q) - .5) * ex, y: top + .06, z: pz + (rnd(31 + q) - .5) * ez,
+              w: pw, h: .04, d: ph, col: tint(base, rnd(34 + q) < .5 ? .82 : 1.18), rot: [0, yaw, 0] });
+          }
+          break;
+        }
+      }
+      // Laundry rack along the parapet with faded cloth still on the bar.
+      if (rnd(37) < .55) {
+        for (const [cu, cv] of [[.28, .28], [.06, -.30], [.10, .40]]) {
+          const rx = x + cu * w, rz = z + cv * d;
+          if (!free(rx, rz, 1.3)) continue;
+          const alongX = w >= d, L = 1.9, post = 0x6f5f3f;
+          for (const s of [-1, 1]) bits.push(alongX
+            ? { x: rx + s * L / 2, y: top + .75, z: rz, w: .08, h: 1.5, d: .08, col: post }
+            : { x: rx, y: top + .75, z: rz + s * L / 2, w: .08, h: 1.5, d: .08, col: post });
+          bits.push(alongX
+            ? { x: rx, y: top + 1.47, z: rz, w: L, h: .06, d: .06, col: post }
+            : { x: rx, y: top + 1.47, z: rz, w: .06, h: .06, d: L, col: post });
+          const n = 2 + (rnd(43) * 3 | 0);
+          for (let q = 0; q < n; q++) {
+            const cl = .5 + .4 * rnd(44 + q), cw = .3 + .18 * rnd(47 + q);
+            bits.push(alongX
+              ? { x: rx + (q / (n - 1) - .5) * L * .8, y: top + 1.42 - cl / 2, z: rz, w: cw, h: cl, d: .03, col: clothC[(i * 7 + q * 3) % 5] }
+              : { x: rx, y: top + 1.42 - cl / 2, z: rz + (q / (n - 1) - .5) * L * .8, w: .03, h: cl, d: cw, col: clothC[(i * 7 + q * 3) % 5] });
+          }
+        }
+      }
+    }
+    k.trim(scene, add => { for (const b of bits) add(b.x, b.y, b.z, b.w, b.h, b.d, b.col, b.rot); });
+    if (cyls.length) {
+      const mesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 1, 1, 20), k.mat(0xffffff), cyls.length);
+      const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), p3 = new THREE.Vector3(), s3 = new THREE.Vector3();
+      cyls.forEach((c, i) => {
+        mesh.setMatrixAt(i, m4.compose(p3.set(c.x, c.y, c.z), q.identity(), s3.set(c.r, c.len, c.r)));
+        mesh.setColorAt(i, new THREE.Color(c.col));
+      });
+      mesh.castShadow = mesh.receiveShadow = true;
+      scene.add(mesh);
+    }
+    if (dishes.length) {
+      const geo = new THREE.SphereGeometry(1, 16, 8, 0, Math.PI * 2, 0, Math.PI * .24);
+      const mesh = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ color: 0xa9ada6, side: THREE.DoubleSide }), dishes.length);
+      const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p3 = new THREE.Vector3(), s3 = new THREE.Vector3();
+      dishes.forEach((c, i) => {
+        mesh.setMatrixAt(i, m4.compose(p3.set(c.x, c.y, c.z), q.setFromEuler(e.set(c.tilt, c.yaw, 0, 'YXZ')), s3.setScalar(c.r)));
+      });
+      mesh.castShadow = mesh.receiveShadow = true;
+      scene.add(mesh);
+    }
+  }
   // ---- Crash damage on the walls turned down the wreck corridor: the twin-rotor
   // came down a few dozen metres from these tenements and everything facing it —
   // blast, hull strike and spinning blade tips — scored the plaster. Each impact
