@@ -53,10 +53,6 @@ grounded, spawn-to-spawn LOS blocked), and `node checks/perf.cjs` stays in budge
 adds meshes or draw calls. New colliders must not block doorways or spawns; the minimap prints every
 collider of height 1.2+ (main.js `buildMinimapBg`), so keep new props low or accept the silhouette.
 
-29. **Tire tracks leaving town.** Skid arcs and two-track ruts in the sand leading from the square
-    toward the boundary, fading with distance — the last vehicles out. Canvas-texture decal batch like
-    the soot at arenas.js:1097; decals only, no collider.
-
 30. **Wind-blown dust sheets.** A few long, low, semi-transparent quads streaming across open ground in
     one consistent direction (matching the plume drift at arenas.js:973) give the air movement the still
     sprites lack. Instanced, additive-free, perf-checked via `node checks/perf.cjs`.
