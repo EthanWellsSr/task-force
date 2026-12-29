@@ -53,10 +53,6 @@ grounded, spawn-to-spawn LOS blocked), and `node checks/perf.cjs` stays in budge
 adds meshes or draw calls. New colliders must not block doorways or spawns; the minimap prints every
 collider of height 1.2+ (main.js `buildMinimapBg`), so keep new props low or accept the silhouette.
 
-30. **Wind-blown dust sheets.** A few long, low, semi-transparent quads streaming across open ground in
-    one consistent direction (matching the plume drift at arenas.js:973) give the air movement the still
-    sprites lack. Instanced, additive-free, perf-checked via `node checks/perf.cjs`.
-
 31. **Dust motes in the light shafts.** Sparse additive points drifting inside the main building's stair
     well (the `up`/`up2` openings at arenas.js:1169-1170) and the shelled house's roofless half — sunlight
     through holes should carry visible dust. Tiny point count so `node checks/perf.cjs` stays flat.
