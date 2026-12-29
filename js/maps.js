@@ -437,14 +437,21 @@ class MapKit {
       else this.box(at, cy, mid, thick, h, len, color);
     }
   }
-  // Batch non-colliding trim separately from the gameplay hulls.
-  trim(parent, draw) {
+  // Batch non-colliding trim separately from the gameplay hulls. An eighth
+  // argument gives a piece an optional [rx, ry, rz] tilt so scattered debris
+  // can lie at real angles; callers that omit it keep axis-aligned boxes. A
+  // third argument swaps in one finish material for the whole batch, so every
+  // plank can carry a wood grain instead of the shared white tint.
+  trim(parent, draw, mat = null) {
     const pieces = [];
-    draw((x, y, z, w, h, d, color) => pieces.push({ x, y, z, w, h, d, color }));
-    const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(), this.mat(0xffffff), pieces.length);
+    draw((x, y, z, w, h, d, color, rot) => pieces.push({ x, y, z, w, h, d, color, rot }));
+    const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(), mat || this.mat(0xffffff), pieces.length);
     const matrix = new THREE.Matrix4();
-    pieces.forEach(({ x, y, z, w, h, d, color }, index) => {
-      mesh.setMatrixAt(index, matrix.makeScale(w, h, d).setPosition(x, y, z));
+    const quat = new THREE.Quaternion(), euler = new THREE.Euler(), pos = new THREE.Vector3(), scale = new THREE.Vector3();
+    pieces.forEach(({ x, y, z, w, h, d, color, rot }, index) => {
+      if (rot) matrix.compose(pos.set(x, y, z), quat.setFromEuler(euler.set(rot[0], rot[1], rot[2], 'YXZ')), scale.set(w, h, d));
+      else matrix.makeScale(w, h, d).setPosition(x, y, z);
+      mesh.setMatrixAt(index, matrix);
       mesh.setColorAt(index, new THREE.Color(color));
     });
     mesh.receiveShadow = true;
@@ -704,7 +711,7 @@ class MapKit {
       else this.blocker(at, H / 2, mid, 0.16, H, len);
     }
   }
-  barrel(cx, cz, color = 0x8a4a35) {
+    barrel(cx, cz, color = 0x8a4a35, { block = true } = {}) {
     // Revolve the rolled steel lip and ribs as one continuous drum.
     const profile = [[0,0],[.4,0],[.4,.03],[.383,.046],
       [.383,.31],[.4,.33],[.4,.368],[.383,.383],
@@ -725,7 +732,7 @@ class MapKit {
     m.castShadow = true; m.receiveShadow = true;
     m.userData.drum = color;
     this.scene.add(m);
-    this.blocker(cx, 0.55, cz, 0.8, 1.1, 0.8);
+    if (block) this.blocker(cx, 0.55, cz, 0.8, 1.1, 0.8);
   }
 }
 

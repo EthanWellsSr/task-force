@@ -90,6 +90,8 @@ const Aftermath = (() => {
             if(m.instanceColor) m.getColorAt(i,tint);
           } else if(color) tint.fromBufferAttribute(color,i);
           point.applyMatrix4(m.matrixWorld);
+          // A zero or uninitialized instance matrix turns points into NaN; drop them.
+          if(!Number.isFinite(point.x) || !Number.isFinite(point.y) || !Number.isFinite(point.z)) continue;
           const dx=point.x-origin.x,dz=point.z-origin.z;
           const distance=Math.hypot(dx,dz);
           if(point.y<1.2 || distance>height*.64 || distance<.1) continue;

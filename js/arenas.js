@@ -271,10 +271,10 @@ class Blueprint {
     }
     k.blocker(x, r + .18, z, r * 2, r * 2 + .35, len);
   }
-  wheels(group, list, r, width) {
+  wheels(group, list, r, width, { hub = 0x77756c } = {}) {
     const tyre = new THREE.CylinderGeometry(r, r, width, 20).rotateZ(Math.PI / 2);
-    const hub = new THREE.CylinderGeometry(r * .55, r * .55, width + .03, 14).rotateZ(Math.PI / 2);
-    for (const [geo, color] of [[tyre, 0x17191a], [hub, 0x77756c]]) {
+    const hubGeo = new THREE.CylinderGeometry(r * .55, r * .55, width + .03, 14).rotateZ(Math.PI / 2);
+    for (const [geo, color] of [[tyre, 0x17191a], [hubGeo, hub]]) {
       const set = new THREE.InstancedMesh(geo, this.k.mat(color), list.length);
       list.forEach(([x, z], i) => set.setMatrixAt(i, new THREE.Matrix4().setPosition(x, r, z)));
       set.castShadow = set.receiveShadow = true;
@@ -296,35 +296,35 @@ class Blueprint {
     });
     this.wheels(g, [-2.9, 1.7, 3].flatMap(v => [[-1.08, v], [1.08, v]]), .5, .32);
   }
-  cabinet(x, z, w, d, color, h = 1.95) {
-    this.k.box(x, h / 2, z, w, h, d, color);
+  cabinet(x, z, w, d, color, h = 1.95, y0 = 0) {
+    this.k.box(x, h / 2 + y0, z, w, h, d, color);
     this.k.trim(this.k.scene, add => {
       const alongX = w > d, span = Math.max(w, d), n = Math.round(span / .5);
       for (const s of [-1, 1]) for (let i = 0; i < n; i++) {
         const u = ((i + .5) / n - .5) * span, off = s * (Math.min(w, d) / 2 + .012);
-        const at = (du, y, a, b, c, tint) => alongX ? add(x + u + du, y, z + off, a, b, c, tint) : add(x + off, y, z + u + du, c, b, a, tint);
+        const at = (du, y, a, b, c, tint) => alongX ? add(x + u + du, y + y0, z + off, a, b, c, tint) : add(x + off, y + y0, z + u + du, c, b, a, tint);
         at(0, h / 2, span / n - .03, h - .1, .03, 0x566661); at(.14, h * .52, .04, .2, .06, 0x202726);
         for (let j = 0; j < 4; j++) at(0, h - .3 - j * .06, .27, .02, .04, 0x262c2a);
       }
     });
   }
-  desk(x, z, w, d, computer = false) {
+  desk(x, z, w, d, computer = false, y0 = 0) {
     const h = .95, k = this.k;
-    k.box(x, h / 2, z, w - .08, h, d - .08, 0x3a332d);
-    if (computer) k.box(x, h + .22, z, .46, .44, .42, 0xb8b09a);
+    k.box(x, h / 2 + y0, z, w - .08, h, d - .08, 0x3a332d);
+    if (computer) k.box(x, h + .22 + y0, z, .46, .44, .42, 0xb8b09a);
     k.trim(k.scene, add => {
-      add(x, h - .03, z, w, .06, d, 0x8a7558);
+      add(x, h - .03 + y0, z, w, .06, d, 0x8a7558);
       const alongX = w > d, span = Math.max(w, d), off = Math.min(w, d) / 2 - .02;
       for (const s of [-1, 1]) for (const e of [-1, 1]) for (let i = 0; i < 3; i++) {
-        const u = e * (span / 2 - .36), y = .2 + i * .25;
+        const u = e * (span / 2 - .36), y = y0 + .2 + i * .25;
         alongX ? add(x + u, y, z + s * off, .56, .22, .03, 0x79776e) : add(x + s * off, y, z + u, .03, .22, .56, 0x79776e);
       }
-      add(x + (alongX ? .55 : .1), h + .01, z + (alongX ? .1 : .6), .32, .01, .24, 0xd0cab8);
+      add(x + (alongX ? .55 : .1), h + .01 + y0, z + (alongX ? .1 : .6), .32, .01, .24, 0xd0cab8);
       if (computer) {
         // Face the operator across the short dimension of the desk.
         const detail = (u, y, v, width, height, depth, color) => {
-          if (alongX) add(x + u, h + y, z + v, width, height, depth, color);
-          else add(x + v, h + y, z - u, depth, height, width, color);
+          if (alongX) add(x + u, h + y + y0, z + v, width, height, depth, color);
+          else add(x + v, h + y + y0, z - u, depth, height, width, color);
         };
         const face = alongX ? .21 : .23;
         detail(0, .238, face, .38, .31, .024, 0x524f44);
@@ -347,24 +347,48 @@ class Blueprint {
     this.turnedBox((x1 + x2) / 2, (z1 + z2) / 2, len, h, t, yaw, color);
     if (sealed) this.turned((x1 + x2) / 2, (z1 + z2) / 2, len, t, yaw, 10, h);
   }
-  // Parked car at any angle, burnt out, with a hull that follows its yaw.
-  car(x, z, yaw, color) {
+  // Parked car at any angle, with a hull that follows its yaw. opts.burnt turns
+  // the paint into a fire-blackened hulk: soot-shaded shell, sagging and torn
+  // roof, open window frames over a shadowed cabin and blacked-out lamps. The
+  // colliders stay where wheels and body still stand; only the cabin box drops
+  // to meet the sagged roofline.
+  car(x, z, yaw, color, { burnt = false } = {}) {
     this.turned(x, z, 1.8, 4.2, yaw, 1.05, 0, .55);
-    this.turned(x + .15 * Math.sin(yaw), z + .15 * Math.cos(yaw), 1.6, 2, yaw, .65, 1.05, .6);
+    this.turned(x + .15 * Math.sin(yaw), z + .15 * Math.cos(yaw), 1.6, 2, yaw, burnt ? .4 : .65, 1.05, .6);
     const g = new THREE.Group();
-    g.userData.vehicleHeight=1.68;
+    g.userData.vehicleHeight=burnt ? 1.42 : 1.68;
     g.position.set(x, 0, z); g.rotation.y = yaw; this.k.scene.add(g);
+    // Seeded per-panel shuffle so neighbouring hulks never read as copies.
+    let seed = (Math.imul(Math.round(x * 16), 2654435761) ^ Math.imul(Math.round(z * 16), 40503)) >>> 0;
+    const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
+    const soot = [0x28211a, 0x1f1b16, 0x2e261d, 0x181512];
     this.k.trim(g, add => {
-      add(0, .62, 0, 1.78, .56, 4.16, color); add(0, .95, -1.35, 1.66, .12, 1.3, color); add(0, .95, 1.6, 1.66, .12, .84, color);
-      add(0, 1.28, .2, 1.5, .62, 1.86, 0x1d2325); add(0, 1.62, .24, 1.56, .07, 1.5, color);
-      for (const s of [-1, 1]) {
-        for (const v of [-.66, .22, 1.1]) add(s * .77, 1.28, v, .06, .66, .09, color);
-        add(0, .45, s * 2.1, 1.8, .16, .12, 0x45433d); add(s * .62, .74, -2.09, .32, .18, .05, 0xd8cfaa); add(s * .66, .74, 2.09, .28, .18, .05, 0x8a2c22);
-        add(s * .9, .72, 0, .02, .05, 3.9, 0x45433d); for (const v of [-.62, .24, 1.05]) add(s * .9, .72, v, .012, .5, .02, 0x24211d);
+      const C = () => burnt ? soot[Math.floor(rnd() * soot.length)] : color;
+      add(0, .62, 0, 1.78, .56, 4.16, C()); add(0, .95, -1.35, 1.66, .12, 1.3, C()); add(0, .95, 1.6, 1.66, .12, .84, C());
+      if (burnt) {
+        // Hollow where the glass was: a shadowed interior box behind open
+        // frames, so every side reads into the burnt cabin. The roof folds
+        // forward onto the dash with the rear half torn away and hanging off
+        // one corner; a buckled hood panel lifts where the fire cooked it.
+        add(0, 1.27, .2, 1.36, .58, 1.72, 0x131210);
+        add(0, 1.4, -.42, 1.5, .06, .95, C(), [.62, 0, .05]);
+        add(.36, 1.34, .78, .9, .05, .6, C(), [.12, .5, .5]);
+        add(-.2, .99, -1.32, .72, .05, .86, 0x33291f, [.16, .22, .08]);
+        for (const s of [-1, 1]) add(s * .97, .5, .72, .04, .74, 1.16, C(), [s * .3, s * 1.25, s * .12]);
+      } else {
+        add(0, 1.28, .2, 1.5, .62, 1.86, 0x1d2325); add(0, 1.62, .24, 1.56, .07, 1.5, color);
       }
-      add(0, .7, -2.09, .84, .2, .05, 0x24211d);
+      for (const s of [-1, 1]) {
+        for (const v of [-.66, .22, 1.1])
+          burnt && v > .9 ? add(s * .71, 1.24, v, .06, .66, .09, C(), [0, 0, s * .4]) : add(s * .77, 1.28, v, .06, .66, .09, C());
+        add(0, .45, s * 2.1, 1.8, .16, .12, burnt ? 0x3a3229 : 0x45433d);
+        add(s * .62, .74, -2.09, .32, .18, .05, burnt ? 0x1c1a17 : 0xd8cfaa);
+        add(s * .66, .74, 2.09, .28, .18, .05, burnt ? 0x1d1915 : 0x8a2c22);
+        add(s * .9, .72, 0, .02, .05, 3.9, burnt ? 0x3b342c : 0x45433d); for (const v of [-.62, .24, 1.05]) add(s * .9, .72, v, .012, .5, .02, burnt ? 0x312a23 : 0x24211d);
+      }
+      add(0, .7, -2.09, .84, .2, .05, burnt ? 0x1b1814 : 0x24211d);
     });
-    this.wheels(g, [-1.35, 1.3].flatMap(v => [[-.83, v], [.83, v]]), .36, .2);
+    this.wheels(g, [-1.35, 1.3].flatMap(v => [[-.83, v], [.83, v]]), .36, .2, { hub: burnt ? 0x2e2a24 : undefined });
   }
   palm(x, z, h) {
     const k = this.k, trunk = new THREE.Mesh(new THREE.CylinderGeometry(.16, .28, h, 10), k.mat(0x7a5f42));
@@ -372,8 +396,53 @@ class Blueprint {
     k.blocker(x, h / 2, z, .5, h, .5);
     this.crown(x, h - .05, z, 1, 20);
   }
+  // One snapped palm: a darkened stump with a splintered top, the torn-off
+  // upper section lying in the sand beside it under a crushed tan crown, and
+  // fronds scattered at the base. The collider is only the stump.
+  deadPalm(x, z) {
+    const k = this.k;
+    this.fronds();
+    if (!this.deadLeafMat)
+      this.deadLeafMat = new THREE.MeshLambertMaterial({ color: 0x9c8756, side: THREE.DoubleSide });
+    const pose = new THREE.Object3D();
+    pose.rotation.order = 'YXZ';
+    const stump = new THREE.Mesh(new THREE.CylinderGeometry(.17, .29, 1.7, 10), k.mat(0x584736));
+    stump.position.set(x, .85, z); stump.castShadow = stump.receiveShadow = true; k.scene.add(stump);
+    // splinters standing on the rim where the trunk tore
+    const splint = new THREE.InstancedMesh(new THREE.BoxGeometry(), k.mat(0x6b583f), 7);
+    for (let i = 0; i < 7; i++) {
+      const a = i * .95 + .4, hgt = .26 + ((i * 37) % 13) / 26;
+      pose.position.set(x + Math.cos(a) * .16, 1.64 + hgt / 2, z + Math.sin(a) * .16);
+      pose.rotation.set(Math.sin(a) * .35, a, -Math.cos(a) * .35);
+      pose.scale.set(.09, hgt, .09);
+      pose.updateMatrix(); splint.setMatrixAt(i, pose.matrix);
+    }
+    splint.castShadow = true; k.scene.add(splint);
+    // the broken-off top slants down into open sand with its crown crushed flat
+    const ca = Math.cos(.55), sa = Math.sin(.55);
+    const top = new THREE.Vector3(x + ca * .12, 1.45, z + sa * .12);
+    const end = new THREE.Vector3(x + ca * 3.6, .3, z + sa * 3.6);
+    const limb = new THREE.Mesh(new THREE.CylinderGeometry(.12, .21, top.distanceTo(end), 9), k.mat(0x63503a));
+    limb.position.copy(top).add(end).multiplyScalar(.5);
+    limb.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), end.clone().sub(top).normalize());
+    limb.castShadow = limb.receiveShadow = true; k.scene.add(limb);
+    this.crown(end.x, .45, end.z, .85, 14, this.deadLeafMat);
+    // dead fronds the break shook loose, lying around the stump
+    const scatter = new THREE.InstancedMesh(this.frond, this.deadLeafMat, 6);
+    for (let i = 0; i < 6; i++) {
+      const b = i * 1.05 + .8, r = 1.4 + ((i * 53) % 9) / 6;
+      pose.position.set(x + Math.cos(b) * r, .16 + (i % 3) * .05, z + Math.sin(b) * r);
+      pose.rotation.set(0, b + 1.2, .3 + (i % 2) * .25);
+      pose.scale.setScalar(.45 + ((i * 29) % 7) / 22);
+      pose.updateMatrix(); scatter.setMatrixAt(i, pose.matrix);
+    }
+    scatter.castShadow = true; scatter.frustumCulled = false; k.scene.add(scatter);
+    k.blocker(x, .85, z, .55, 1.7, .5);
+  }
   shrub(x, z) { this.crown(x, .05, z, .42, 13); }
-  crown(x, y, z, size, count) {
+  // The frond geometry and leaf material are built once per blueprint and
+  // shared by every palm; dead variants pass their own tan material.
+  fronds() {
     if (!this.frond) {
       // One arched frond: a stem with overlapping, drooping leaflets.
       const xyz = [], index = [], n = 22;
@@ -388,7 +457,12 @@ class Blueprint {
       this.frond.setIndex(index); this.frond.computeVertexNormals();
       this.leaf = new THREE.MeshLambertMaterial({ color: 0x6d8a44, side: THREE.DoubleSide });
     }
-    const crown = new THREE.InstancedMesh(this.frond, this.leaf, count), pose = new THREE.Object3D();
+  }
+  // A palm crown: `count` fronds arched out from (x, y, z). mat defaults to the
+  // shared green leaf material; a dead crown passes its own tan one.
+  crown(x, y, z, size, count, mat) {
+    this.fronds();
+    const crown = new THREE.InstancedMesh(this.frond, mat || this.leaf, count), pose = new THREE.Object3D();
     pose.rotation.order = 'YXZ';
     for (let i = 0; i < count; i++) {
       const tier = i / count;
@@ -6063,20 +6137,60 @@ function buildChinooksRest(scene, colliders) {
   const W = 53.4, D = 34.2, H = 3;
   const WALL = 0xb8a070, BLDG = 0xb09876, SHOP = 0xa8905e, YARD = 0x9c8660, ARC = 0xc0ac82,
         RUIN = 0x8f7a5c, CRATE = 0x6f5f3f, OLIVE = 0x5a6248, OLIVE2 = 0x525a42,
-        SAND = 0xc9a97c, ROAD = 0x9a8a6c, CEIL = 0xb7a88c, ROOF = 0x9a8562;
+        SAND = 0xc9a97c, ROAD = 0x9a8a6c, CEIL = 0xb7a88c, ROOF = 0x9a8562, PLY = 0xb08a50;
   const ns = { solid: false }, nsf = { solid: false, shadow: false };
   scene.background = new THREE.Color(0xdcc49a);
   scene.fog = new THREE.Fog(0xdcc49a, 65, 150);
   k.finish('sand', SAND, 0xb59767, ROAD); k.finish('corrugated', 0x6d7a78, 0x8a5a44);
   k.finish('stucco', WALL, BLDG, SHOP, YARD, ARC, RUIN, CEIL, ROOF);
   k.finish('tile', 0xa39478);
+  k.finish('plywood', PLY);
   k.box(0, -.55, 0, 1200, 1, 1200, 0xb08c5f, nsf);
   k.box(0, -.5, 0, W * 2 + 8, 1, D * 2 + 8, SAND);
   const floor = (u1, v1, u2, v2, color, y = .024) => p.block(u1, v1, u2, v2, y, color, nsf);
   floor(326, 150, 348, 344, ROAD, .016); floor(472, 108, 497, 298, ROAD, .016); floor(497, 154, 608, 186, ROAD, .02);
   floor(214, 312, 600, 334, ROAD, .02); floor(579, 186, 608, 334, ROAD, .016);
 
-  const plumes = [];
+  const fires = [];
+  // Burning facades keep their lit panels and rising embers in separate instanced
+  // batches so updateSmoke can breathe colour into them every frame; the char itself
+  // rides the ordinary trim batches and never becomes a collider.
+  const glows = [], embers = [];
+  // Hanging cloth rides its own instanced batch that updateSmoke swings each
+  // frame; declared here so the smoke clock can reach it.
+  const cloths = [];
+  let clothMesh = null;
+  // Wind-blown dust sheets ride one instanced batch that updateSmoke drifts
+  // along the breeze each frame; declared here so the smoke clock can reach it.
+  const dustSheets = [];
+  let dustMesh = null, dustFadeAttr = null;
+  // Dust motes in the light shafts ride one additive Points batch that updateSmoke
+  // drifts inside each opening's volume. Tiny count and no colliders, so the
+  // batch adds a single draw call and can never block a doorway or spawn.
+  const motes = [];
+  let moteMesh = null;
+  // The wreck's emergency strobe: unlit red lens that updateSmoke flashes on a
+  // hard cycle, dark between. Emissive only — no light source, no collider.
+  let beaconLens = null, beaconGlowMat = null;
+  const beaconCards = [];
+  const _beaconWp = new THREE.Vector3();
+  const beaconDim = new THREE.Color(0x3d0f07), beaconHot = new THREE.Color(0xff4526);
+  const hash = n => {
+    n = (n << 13) ^ n;
+    return ((n * (n * n * 15731 + 789221) + 1376312589) & 0x7fffffff) / 0x7fffffff;
+  };
+  // Flicker palette: each lit panel breathes between a dying-ember tone and the
+  // original burn colour; embers cool to red as they climb out of the smoke.
+  const glassCold = new THREE.Color(0x5c2410), glassHot = new THREE.Color(0xe8722a);
+  const flameCold = new THREE.Color(0x93380f), flameHot = new THREE.Color(0xffb33b);
+  const emberBase = new THREE.Color(0xffa63c), emberTip = new THREE.Color(0x6e1c06);
+  const _glowC = new THREE.Color(), _embC = new THREE.Color(), _embM = new THREE.Matrix4();
+  const _cA = new THREE.Matrix4(), _cB = new THREE.Matrix4(), _cM = new THREE.Matrix4();
+  const _dP = new THREE.Vector3(), _dQ = new THREE.Quaternion(), _dE = new THREE.Euler(), _dS = new THREE.Vector3(), _dM = new THREE.Matrix4();
+  // The breeze: east with a hair of south — the same drift the wreck's smoke
+  // takes (its puffs ran +x four times as fast as +z), so dust and smoke read
+  // as one weather system. normalize(4, .8):
+  const DUST_WX = .98059, DUST_WZ = .19612, DUST_YAW = Math.atan2(-DUST_WZ, DUST_WX);
   const smokePixels = new Uint8Array(128 * 128 * 4);
   const grain = surfaceGrain.image.data;
   for (let i = 0; i < 128*128; i++) {
@@ -6090,25 +6204,136 @@ function buildChinooksRest(scene, colliders) {
   const smokeMap = new THREE.DataTexture(smokePixels,128,128,THREE.RGBAFormat);
   smokeMap.magFilter = THREE.LinearFilter;
   smokeMap.needsUpdate = true;
+  // A burning site is two staggered Plume volumes sharing one burn cycle: while
+  // the older column cools and fades out, the younger one ignites and rises, so
+  // smoke curls upward and thins instead of cycling eight sprite phases.
   function plume(x,y,z,scale) {
-    for (let i = 0; i < 8; i++) {
-      const puff = new THREE.Sprite(new THREE.SpriteMaterial({
-        map:smokeMap, transparent:true, depthWrite:false,
-      }));
-      scene.add(puff);
-      plumes.push({ puff, x, y, z, scale, phase:i/8 });
+    for (let i = 0; i < 2; i++) {
+      const volume = Plume.build(scale*4.5, false);
+      volume.position.set(x, y, z);
+      scene.add(volume);
+      fires.push({ volume, phase: i/2 });
     }
   }
   function updateSmoke(time) {
-    for (const { puff, x, y, z, scale, phase } of plumes) {
-      const age = (time*.13 + phase) % 1;
-      const size = scale * (1.6 + age*4);
-      puff.position.set(x + scale*age*age*4, y + age*scale*7, z + age*scale*.8);
-      puff.scale.set(size,size,1);
-      puff.material.rotation = phase*13 + age;
-      puff.material.opacity = .65 * Math.min(1,age*10) * (1-age);
+    for (const { volume, phase } of fires) {
+      const age = (time + phase*13) % 13;
+      // Stay dark through the pale steam ignition, fade up once the column is
+      // glowing, then ease out before the reset; the staggered sibling keeps
+      // the site covered across every crossfade.
+      const rise = Math.min(1, Math.max(0, (age - 1) / 1.6));
+      const fall = Math.min(1, Math.max(0, (13 - age) / 3));
+      volume.material.uniforms.age.value = age;
+      volume.material.uniforms.fade.value = rise * fall;
+    }
+    // Lit windows breathe: three detuned sines per panel give an ember flicker
+    // that never repeats the same way twice, and embers climb and cool above
+    // each burning roofline on the same clock.
+    for (let i = 0; i < glows.length; i++) {
+      const g = glows[i];
+      const n = Math.sin(time*2.3 + g.ph*9) + .6*Math.sin(time*4.1 + g.ph*17 + 1.9)
+        + .35*Math.sin(time*7.9 + g.ph*29);
+      const b = (n + 1.95) / 3.9;
+      _glowC.lerpColors(g.kind ? flameCold : glassCold, g.kind ? flameHot : glassHot, b)
+        .multiplyScalar(.8 + .45*b);
+      glowMesh.setColorAt(i, _glowC);
+    }
+    if (glowMesh) glowMesh.instanceColor.needsUpdate = true;
+    if (emberMesh) {
+      for (let i = 0; i < embers.length; i++) {
+        const e = embers[i];
+        const t01 = ((time + e.phase) % e.L) / e.L;
+        const sc = e.size * (1 - .8*t01);
+        _embM.makeScale(sc, sc, sc).setPosition(
+          e.x + Math.sin(time*1.3 + e.sway)*.3*t01,
+          e.y + t01*e.rise,
+          e.z + Math.cos(time*.9 + e.sway + 2)*.22*t01);
+        emberMesh.setMatrixAt(i, _embM);
+        emberMesh.setColorAt(i, _embC.lerpColors(emberBase, emberTip, t01).multiplyScalar(1 - .5*t01));
+      }
+      emberMesh.instanceMatrix.needsUpdate = true;
+      emberMesh.instanceColor.needsUpdate = true;
+    }
+    // Sheets swing on the same clock: a slow pendulum about the rope axis plus a
+    // faster flutter about vertical, both detuned per cloth so the row never
+    // breathes in unison. The pins stay put; only the leaf below them moves.
+    if (clothMesh) {
+      for (let i = 0; i < cloths.length; i++) {
+        const c = cloths[i];
+        _cA.makeRotationAxis(c.d, .05 * Math.sin(time * .85 + c.ph) + .028 * Math.sin(time * 2.13 + c.ph * 1.7));
+        _cB.makeRotationY(c.psi * Math.sin(time * 1.31 + c.ph * 2.3));
+        _cM.makeTranslation(c.x, c.y, c.z);
+        _cM.multiply(_cA).multiply(_cB).multiply(c.rest);
+        clothMesh.setMatrixAt(i, _cM);
+      }
+      clothMesh.instanceMatrix.needsUpdate = true;
+    }
+    // Dust sheets drift downwind on the same clock: a steady glide along the
+    // breeze plus a slow lateral wander and yaw wobble, detuned per sheet so
+    // no two track in step. Each fades up as it forms upwind and away as it
+    // spends itself, so the wrap never pops.
+    if (dustMesh) {
+      for (let i = 0; i < dustSheets.length; i++) {
+        const s = dustSheets[i];
+        const t = (time / s.period + s.ph) % 1;
+        const wander = Math.sin(time * .4 + s.sw) * s.wa;
+        _dQ.setFromEuler(_dE.set(0, DUST_YAW + Math.sin(time * .3 + s.sw) * .05, 0));
+        _dM.compose(_dP.set(s.x + DUST_WX * (s.run * t) - DUST_WZ * wander,
+          s.y + Math.sin(time * .62 + s.sw) * .07,
+          s.z + DUST_WZ * (s.run * t) + DUST_WX * wander), _dQ,
+          _dS.set(s.len * (1 + .06 * Math.sin(time * .5 + s.sw)),
+            s.h * (1 + .12 * Math.sin(time * .44 + s.sw * 2)), 1));
+        dustMesh.setMatrixAt(i, _dM);
+        const env = Math.min(1, t / .16) * Math.min(1, (1 - t) / .16);
+        dustFadeAttr.array[i] = env * env * (3 - 2 * env);
+      }
+      dustMesh.instanceMatrix.needsUpdate = true;
+      dustFadeAttr.needsUpdate = true;
+    }
+    // Motes drift on the same clock: each bobs and wanders on its own detuned
+    // sines inside the shaft volume it was scattered through, so the air above
+    // every light opening stays alive. One buffer upload per frame, ~70 points.
+    if (moteMesh) {
+      const arr = moteMesh.geometry.attributes.position.array;
+      for (let i = 0; i < motes.length; i++) {
+        const m = motes[i], a = i * 3;
+        arr[a] = m.x + Math.sin(time * m.f1 + m.ph) * m.ax;
+        arr[a + 1] = m.y + Math.sin(time * m.f3 + m.ph * 2.1) * m.ay;
+        arr[a + 2] = m.z + Math.sin(time * m.f2 + m.ph * 1.3) * m.az;
+      }
+      moteMesh.geometry.attributes.position.needsUpdate = true;
+    }
+    // Emergency strobe: a narrow bright flash about every 1.4 s, then dark for
+    // the rest of the cycle — an aircraft beacon that outlived its crew.
+    if (beaconLens) {
+      const c = time % 1.4;
+      const b = c < .26 ? Math.pow(Math.sin(Math.PI * c / .26), 2.5) : 0;
+      beaconLens.material.color.lerpColors(beaconDim, beaconHot, b);
+      if (beaconGlowMat) {
+        beaconGlowMat.opacity = b;
+        // Stretch the halo with camera range: from the spawn clusters the base
+        // card is only a few pixels against the stucco, so grow it until the
+        // pulse reads, capped so walking up to the wreck never washes the view.
+        if (typeof G !== 'undefined' && G.camera) {
+          const d = G.camera.position.distanceTo(beaconLens.getWorldPosition(_beaconWp));
+          const s = Math.max(1, Math.min(2.6, d / 28));
+          for (const card of beaconCards) card.scale.setScalar(s);
+        }
+      }
     }
   }
+  const TENS = [[-22, -40, 14, 9, 6], [2, -41, 12, 11, 7, true], [22, -46, 16, 14, 8], [44, -40, 14, 9, 8],
+    [60, -26, 8, 12, 12], [62, -2, 8, 9, 10, true], [61, 20, 8, 11, 14], [40, 32, 14, 9, 8], [18, 30, 16, 12, 9], [-40, -10, 10, 9, 14, true],
+    [-42, -32, 12, 13, 8], [-62, 4, 8, 10, 14], [-62, 26, 8, 12, 12], [-30, 42, 14, 8, 8]];
+  // Boarded-window specs gathered inside the tenement pass, then drawn as one
+  // instanced batch carrying the plywood finish — no mesh per panel.
+  const boards = [];
+  // Glass shards littering the sand under every boarded opening ride their own
+  // glossy instanced batch (the trim call after the tenement pass draws them).
+  const glassShards = [];
+  // Local scatter: the shared hash() wraps through 32-bit ints and degenerates
+  // at the larger seeds a per-window pick needs.
+  const sh = n => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
   k.trim(scene, add => {
     function tenement(x,z,w,h,d,burning=false) {
       const plaster = burning ? 0x514338 : [0xae9981,0xb9afa1,0xa0896f,0xad8971][Math.abs(x+z)%4];
@@ -6132,19 +6357,527 @@ function buildChinooksRest(scene, colliders) {
             const u = length*((i+.5)/n-.5);
             const hot = burning && (i+Math.floor(y))%3!==0;
             panel(u,y,.036,1.21,1.56,.08,frame);
-            panel(u,y,.083,1.05,1.37,.034,hot?0xd35c23:(i+Math.floor(y)+x)%3===0?0x535454:0x302e2a);
-            if (hot) panel(u,y-.36,.108,.92,.54,.032,0xffb33b);
+            if (!hot) panel(u,y,.083,1.05,1.37,.034,(i+Math.floor(y)+x)%3===0?0x535454:0x302e2a);
+            else {
+              // Lit glass and the flame block under it breathe with the fire, so
+              // they live in their own instanced batch instead of the trim.
+              glows.push({ x: face ? x+sign*(w/2+.083) : x+u, y, z: face ? z+u : z+sign*(d/2+.083),
+                sx: face ? .034 : 1.05, sy: 1.37, sz: face ? 1.05 : .034, kind: 0,
+                ph: hash(x*97+z*61+y*13+i*29) });
+              glows.push({ x: face ? x+sign*(w/2+.108) : x+u, y: y-.36, z: face ? z+u : z+sign*(d/2+.108),
+                sx: face ? .032 : .92, sy: .54, sz: face ? .92 : .032, kind: 1,
+                ph: hash(x*97+z*61+y*13+i*29+7) });
+            }
             panel(u,y,.123,.065,1.42,.05,frame);
             panel(u,y-.756,.138,1.39,.093,.32,plaster);
+            // Board up about a third of the intact windows with one diagonal
+            // plywood plank each: freshly nailed, weathered or pried loose off
+            // its nails. Specs only — the shared batch below draws them all.
+            if (!burning) {
+              const s = (x*97 ^ z*61 ^ face*37 ^ Math.round(y*13)*7 ^ i*29)|0;
+              if (sh(s+3) < .34) {
+                const len = 1.7 + .55*sh(s+17), wide = .24 + .1*sh(s+11);
+                const pried = sh(s+31) > .8;
+                let ang = (sh(s+23)<.5?-1:1)*(.3 + .6*sh(s+29));
+                if (pried) ang += (sh(s+37)-.5)*.6; // pried boards hang at a wilder angle
+                const off = .2 + .02*sh(s+41) + (pried ? .06 : 0);
+                const cx = face ? x+sign*(w/2+off) : x+u, cz = face ? z+u : z+sign*(d/2+off);
+                // Face-0 planks run along x and tilt about z; face-1 planks run
+                // along z and tilt about x. Prying tips the top edge off the wall.
+                const rot = face ? [ang, 0, pried ? -sign*.2 : 0] : [pried ? sign*.2 : 0, 0, ang];
+                const tone = pried ? .6 + .06*sh(s+43) : sh(s+47)<.45 ? 1.0 + .08*sh(s+49) : .76 + .1*sh(s+43);
+                boards.push({ x: cx, y, z: cz, w: face ? .05 : len, h: wide, d: face ? len : .05,
+                  col: new THREE.Color(tone,tone,tone), rot });
+                if (!pried) {
+                  // Nail heads near both ends of the plank, set into its outer face.
+                  const si = Math.sin(ang), co = Math.cos(ang), ax = co*len*.42, ay = si*len*.42;
+                  for (const e of [-1, 1]) for (const v of [-1, 1]) {
+                    if (sh(s+53+(e+2)*7+v) > .82) continue; // a head pulled or missing now and then
+                    boards.push(face
+                      ? { x: cx + e*ax - v*.05*si, y: y + e*ay + v*.05*co, z: cz + sign*.034,
+                          w: .035, h: .035, d: .018, col: new THREE.Color(0x241f19) }
+                      : { x: cx + sign*.034, y: y - e*ay + v*.05*co, z: cz + e*ax + v*.05*si,
+                          w: .018, h: .035, d: .035, col: new THREE.Color(0x241f19) });
+                  }
+                }
+                // Glass under this opening: a scatter of small dark slivers on the
+                // sand at the foot of the wall. Pried boards threw more panes; nailed
+                // ones still spilled some when the glass gave way behind them. All
+                // trim — nothing rises off the ground plane, so no collider, spawn,
+                // doorway or graph lane ever feels it.
+                const cnt = pried ? 7 + (sh(s+149)*4|0) : 3 + (sh(s+149)*3|0);
+                for (let q = 0; q < cnt; q++) {
+                  const bounce = sh(s+89+q*5) < .13; // a shard that skated clear of the wall
+                  const o = .35 + Math.pow(sh(s+73+q*7), 1.5)*(pried ? 1.4 : 1.0)
+                    + (bounce ? .5 + sh(s+91+q)*.6 : 0);
+                  const t = (sh(s+77+q*3)-.5)*(len+.9);
+                  glassShards.push({
+                    x: face ? x + sign*(w/2+o) : x + u + t,
+                    y: .015 + sh(s+83+q*11)*.015,
+                    z: face ? z + u + t : z + sign*(d/2+o),
+                    w: .10 + .16*sh(s+97+q), h: .006 + .008*sh(s+103+q), d: .07 + .12*sh(s+101+q),
+                    col: new THREE.Color([0x374249, 0x2f3a38, 0x3e4c52, 0x2b353b][sh(s+127+q)*4|0])
+                      .multiplyScalar(.7 + .55*sh(s+131+q)),
+                    rot: [(sh(s+157+q)-.5)*.4, sh(s+161+q)*Math.PI, (sh(s+167+q)-.5)*.4],
+                  });
+                }
+              }
+            }
+            if (burning) {
+              // Char banding under each window row: seam-to-seam segments in two
+              // soot tones so the line reads broken but continuous, then tapering
+              // soot columns running down from every opening, further and darker
+              // where the fire behind it burns hottest. All trim, no colliders.
+              const s = (x*73856093 ^ z*19349663 ^ i*83492791 ^ Math.floor(y*97))|0;
+              panel(u, y-1.1-.05*hash(s+1), .02+.008*hash(s+9), length/n*1.1, .3+.2*hash(s+2), .05,
+                hash(s)<.5?0x272019:0x1f1a15);
+              const run = hot ? 2+1.5*hash(s+5) : .5+.8*hash(s+5);
+              const wTop = .3+.24*hash(s+6), dx = (hash(s+7)-.5)*.3;
+              panel(u+dx, y-.84-run*.28, .03, wTop, run*.56, .042, hot?0x201a15:0x2c231b);
+              panel(u+dx+(hash(s+8)-.5)*.16, y-.84-run*.78, .03, wTop*.7, run*.44, .04, 0x1d1712);
+            }
           }
         }
       }
-      if (burning) plume(x,h-.35,z,1.6);
+      if (burning) {
+        plume(x,h-.35,z,1.6);
+        for (let i=0;i<7;i++) {
+          const s = (x*31 ^ z*17 ^ i*101)|0;
+          embers.push({ x: x+(hash(s)-.5)*w*1.1, y: h+.05+hash(s+1)*.6, z: z+(hash(s+2)-.5)*d*1.1,
+            rise: 2.5+3.5*hash(s+3), L: 4+3*hash(s+4), phase: hash(s+5)*7, sway: hash(s+6)*6.28,
+            size: .12+.14*hash(s+7) });
+        }
+      }
     }
-    for (const [x, z, w, h, d, burning] of [[-22, -40, 14, 9, 6], [2, -41, 12, 11, 7, true], [22, -46, 16, 14, 8], [44, -40, 14, 9, 8],
-      [60, -26, 8, 12, 12], [62, -2, 8, 9, 10, true], [61, 20, 8, 11, 14], [40, 32, 14, 9, 8], [18, 30, 16, 12, 9], [-40, -10, 10, 9, 14, true],
-      [-42, -32, 12, 13, 8], [-62, 4, 8, 10, 14], [-62, 26, 8, 12, 12], [-30, 42, 14, 8, 8]]) tenement(x, z, w, h, d, burning);
+    for (const [x, z, w, h, d, burning] of TENS) tenement(x, z, w, h, d, burning);
   });
+  // Every boarded window in town rides one instanced batch with the shared
+  // plywood finish material — one plank per opening and no collider anywhere,
+  // so spawns, doorways and graph lanes cannot feel it.
+  if (boards.length) {
+    k.trim(scene, add => { for (const b of boards) add(b.x, b.y, b.z, b.w, b.h, b.d, b.col, b.rot); }, k.mat(PLY));
+  }
+  // The glass that fell from those boarded openings: one glossy instanced batch
+  // of dark slivers lying flat on the sand at each wall foot. Phong specular is
+  // what makes them catch the sun where a facet tips into the light; no collider
+  // anywhere in it, so nothing walks, shoots or paths around these.
+  if (glassShards.length) {
+    k.trim(scene, add => { for (const g of glassShards) add(g.x, g.y, g.z, g.w, g.h, g.d, g.col, g.rot); },
+      new THREE.MeshPhongMaterial({ color: 0xffffff, shininess: 95, specular: new THREE.Color(0x92a6b8) }));
+  }
+  // ---- Life on the roofs. Above the parapets the tenements stood empty, but a
+  // town that hauled water up and hung washing out would not leave its tops bare:
+  // slat tanks on skids with steel hoops, satellite dishes lifted on masts, tarps
+  // pinned flat under patch squares, and laundry racks with cloth still clipped to
+  // the bar. The burning roofs keep their fire instead — no prop rides a plume.
+  // Everything boxy rides one trim batch; tanks and hoops share one InstancedMesh
+  // and all dishes a second. No collider of any kind rises off the roofline, so
+  // doorways, spawns and graph lanes never feel it and the minimap stays clean.
+  {
+    const woodT = [0x8a6a48, 0x7c5f42, 0x937455];
+    // Tarp tones sit clearly apart from the plaster they lie on: pale dusted
+    // canvas, a faded blue tarp and olive drab, so each reads as fabric.
+    const tarpT = [0xcfc6b2, 0x7f8d94, 0x8a8a66];
+    const clothC = [0x7d8a92, 0xbfae91, 0x6a6e52, 0xcfc8b8, 0x9a5442];
+    const tint = (c, f) => new THREE.Color(c).multiplyScalar(f).getHex();
+    const bits = [], cyls = [], dishes = [];
+    for (let i = 0; i < TENS.length; i++) {
+      const [x, z, w, h, d, burning] = TENS[i];
+      if (burning) continue; // the fire owns this roof
+      const top = h + .12;   // parapet cap top
+      const rnd = n => sh(i * 71.3 + n * 13.7);
+      // Footprint guard in metres: a new prop may not land squarely on an earlier
+      // one, but standing shoulder to shoulder at the parapet is fine clutter.
+      const spots = [];
+      const free = (px, pz, r) => {
+        for (const [sx, sz, sr] of spots) if (Math.hypot(px - sx, pz - sz) < r + sr + .12) return false;
+        spots.push([px, pz, r]); return true;
+      };
+      // Water tank: slat drum on two skids, hoops at the quarter points.
+      if (rnd(1) < .62) {
+        const r = .6 + .4 * rnd(2), len = 1.3 + .9 * rnd(3);
+        const tx = x + (.24 + .06 * rnd(4)) * w, tz = z + (rnd(5) < .5 ? -.18 : .18) * d;
+        if (free(tx, tz, r + .3)) {
+          const skid = woodT[rnd(6) * 3 | 0];
+          for (const s of [-1, 1]) bits.push({ x: tx, y: top + .09, z: tz + s * r * .62, w: r * 1.8, h: .18, d: .26, col: skid });
+          cyls.push({ x: tx, y: top + .18 + len / 2, z: tz, r, len, col: woodT[rnd(7) * 3 | 0] });
+          for (const f of [.28, .74]) cyls.push({ x: tx, y: top + .18 + len * f, z: tz, r: r + .05, len: .1, col: 0x4d4d46 });
+        }
+      }
+      // Satellite dish on a mast near the parapet, tilted up at the sky.
+      if (rnd(8) < .5) {
+        const dx = x + (.04 + .2 * rnd(9)) * w, dz = z + (rnd(10) < .5 ? -.34 : .34) * d;
+        const r = .36 + .2 * rnd(11);
+        if (free(dx, dz, r + .25)) {
+          bits.push({ x: dx, y: top + .36, z: dz, w: .09, h: .72, d: .09, col: 0x443d34 });
+          bits.push({ x: dx, y: top + .74, z: dz, w: .18, h: .1, d: .18, col: 0x3a352e });
+          dishes.push({ x: dx, y: top + .9, z: dz, r, yaw: rnd(12) * Math.PI * 2, tilt: -1.0 - .5 * rnd(13) });
+        }
+      }
+      // Tarp pinned flat over whatever the roof had to hide, with patch squares.
+      // Three candidate corners so the sheet lands wherever the roof has room.
+      if (rnd(14) < .8) {
+        for (const [cu, cv] of [[.24, .30], [.06, -.32], [.32, .08], [.10, .40]]) {
+          const u = cu * w + (-.02 + .3 * rnd(15)) * .1 * w, v = cv * d;
+          const ex = Math.min(.9 + .7 * rnd(17), w / 2 + .04 - Math.abs(u)), ez = Math.min(.6 + .5 * rnd(18), d / 2 + .04 - Math.abs(v));
+          if (ex <= .35 || ez <= .3 || !free(x + u, z + v, Math.max(ex, ez) * .5)) continue;
+          const px = x + u, pz = z + v, yaw = (rnd(19) - .5) * .6;
+          const base = tarpT[rnd(20) * 3 | 0];
+          bits.push({ x: px, y: top + .035, z: pz, w: ex * 2, h: .04, d: ez * 2, col: base, rot: [0, yaw, 0] });
+          for (let q = 0; q < 1 + (rnd(21) * 2 | 0); q++) {
+            const pw = .3 + .4 * rnd(22 + q), ph = .25 + .3 * rnd(25 + q);
+            bits.push({ x: px + (rnd(28 + q) - .5) * ex, y: top + .06, z: pz + (rnd(31 + q) - .5) * ez,
+              w: pw, h: .04, d: ph, col: tint(base, rnd(34 + q) < .5 ? .82 : 1.18), rot: [0, yaw, 0] });
+          }
+          break;
+        }
+      }
+      // Laundry rack along the parapet with faded cloth still on the bar.
+      if (rnd(37) < .55) {
+        for (const [cu, cv] of [[.28, .28], [.06, -.30], [.10, .40]]) {
+          const rx = x + cu * w, rz = z + cv * d;
+          if (!free(rx, rz, 1.3)) continue;
+          const alongX = w >= d, L = 1.9, post = 0x6f5f3f;
+          for (const s of [-1, 1]) bits.push(alongX
+            ? { x: rx + s * L / 2, y: top + .75, z: rz, w: .08, h: 1.5, d: .08, col: post }
+            : { x: rx, y: top + .75, z: rz + s * L / 2, w: .08, h: 1.5, d: .08, col: post });
+          bits.push(alongX
+            ? { x: rx, y: top + 1.47, z: rz, w: L, h: .06, d: .06, col: post }
+            : { x: rx, y: top + 1.47, z: rz, w: .06, h: .06, d: L, col: post });
+          const n = 2 + (rnd(43) * 3 | 0);
+          for (let q = 0; q < n; q++) {
+            const cl = .5 + .4 * rnd(44 + q), cw = .3 + .18 * rnd(47 + q);
+            bits.push(alongX
+              ? { x: rx + (q / (n - 1) - .5) * L * .8, y: top + 1.42 - cl / 2, z: rz, w: cw, h: cl, d: .03, col: clothC[(i * 7 + q * 3) % 5] }
+              : { x: rx, y: top + 1.42 - cl / 2, z: rz + (q / (n - 1) - .5) * L * .8, w: .03, h: cl, d: cw, col: clothC[(i * 7 + q * 3) % 5] });
+          }
+        }
+      }
+    }
+    k.trim(scene, add => { for (const b of bits) add(b.x, b.y, b.z, b.w, b.h, b.d, b.col, b.rot); });
+    if (cyls.length) {
+      const mesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 1, 1, 20), k.mat(0xffffff), cyls.length);
+      const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), p3 = new THREE.Vector3(), s3 = new THREE.Vector3();
+      cyls.forEach((c, i) => {
+        mesh.setMatrixAt(i, m4.compose(p3.set(c.x, c.y, c.z), q.identity(), s3.set(c.r, c.len, c.r)));
+        mesh.setColorAt(i, new THREE.Color(c.col));
+      });
+      mesh.castShadow = mesh.receiveShadow = true;
+      scene.add(mesh);
+    }
+    if (dishes.length) {
+      const geo = new THREE.SphereGeometry(1, 16, 8, 0, Math.PI * 2, 0, Math.PI * .24);
+      const mesh = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ color: 0xa9ada6, side: THREE.DoubleSide }), dishes.length);
+      const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p3 = new THREE.Vector3(), s3 = new THREE.Vector3();
+      dishes.forEach((c, i) => {
+        mesh.setMatrixAt(i, m4.compose(p3.set(c.x, c.y, c.z), q.setFromEuler(e.set(c.tilt, c.yaw, 0, 'YXZ')), s3.setScalar(c.r)));
+      });
+      mesh.castShadow = mesh.receiveShadow = true;
+      scene.add(mesh);
+    }
+  }
+  // ---- Crash damage on the walls turned down the wreck corridor: the twin-rotor
+  // came down a few dozen metres from these tenements and everything facing it —
+  // blast, hull strike and spinning blade tips — scored the plaster. Each impact
+  // site gets a spall cluster (chips flaked off to expose the darker lath-and-
+  // mortar underlayer), a shallow crater dent pressed into the wall with chips
+  // heaved around its rim, soot streaks running down from the hit and leaning
+  // south-east with the same breeze that carries the wreck's smoke, and faint
+  // grime mottling where the runs settle. The burning facades are already charred
+  // through, so they take dent scars only — fresh soot there would be invisible.
+  // One instanced batch of thin proud boxes: no collider anywhere near it, so no
+  // doorway, spawn or graph lane ever feels a thing.
+  {
+    const dents = [];
+    const mixc = (hex, f) => {
+      const c = new THREE.Color(hex);
+      const cl = v => Math.max(0, Math.min(255, Math.round(v * 255)));
+      return cl(c.r * f) << 16 | cl(c.g * f) << 8 | cl(c.b * f);
+    };
+    // Same plaster tones tenement() picks, so every chip matches its own wall.
+    const plasterOf = (x, z) => [0xae9981, 0xb9afa1, 0xa0896f, 0xad8971][Math.abs(x + z) % 4];
+    // What shows through when plaster spalls: warm mid-browns of sun-bleached
+    // lath and mortar. Clearly darker than the plaster above them, but not
+    // near-black — at this lighting anything darker sinks into a hole rather
+    // than reading as a different material under the skin.
+    const MID = [0x8a7663, 0x7b6956, 0x97826a, 0x837058];
+    const DARK = [0x66543f, 0x584838, 0x6f5c46, 0x5e4d3b];
+    // put() drops one proud box on a wall face: 'x' faces run along z at a fixed
+    // x plane (outward +x), 'z' faces run along x at a fixed z plane (outward +z).
+    // `off` is how far the box stands off the wall and `thick` how much material
+    // it has — sills, boards and frames all sit up to ~0.3m proud of the plaster,
+    // so scorch marks ride at board height while chips stay near the surface.
+    const put = (face, plane, u, y, wu, hy, off, thick, col, rot) => dents.push(face === 'x'
+      ? { x: plane + off, y, z: u, w: thick, h: hy, d: wu, col, rot }
+      : { x: u, y, z: plane + off, w: wu, h: hy, d: thick, col, rot });
+    // A soot run: heavy-overlapping tapered segments from just under the hit to
+    // the sand, so the column reads as one continuous streak; only the width
+    // narrows and a gentle along-wall drift bends it toward the south-east breeze.
+    const streak = (face, plane, u0, yTop, seed, scale, plaster) => {
+      const span = yTop - .4;
+      if (span < .5) return; // hit too low to leave a run worth drawing
+      const n = Math.max(2, Math.round(span / .6));
+      const w0 = (.24 + .1 * sh(seed)) * scale;
+      for (let i = 0; i < n; i++) {
+        // Soot doesn't coat evenly: now and then a band of plaster stays clean,
+        // so the column stutters instead of reading as one painted bar. The wide
+        // segment overlap hides any gap between the segments that do draw.
+        if (i > 0 && i < n - 1 && sh(seed + i * 23) < .2) continue;
+        const t = i / (n - 1); // 0 at the hit, 1 at the sand
+        const y = span * (1 - t) + .16 * t;
+        const w = (.22 + .09 * sh(seed)) * scale * (.75 + .5 * sh(seed + i * 11)) * (1 - .6 * t);
+        // The run leans with the same south-east breeze that hangs over the wreck:
+        // a third of its length in drift, so the column visibly bends as it falls.
+        const u = u0 + (sh(seed + i * 7) - .5) * .08 + .3 * t * span;
+        const col = [0x6e5d4b, 0x5f503f, 0x514335, 0x453a2e][(sh(seed + i * 13) * 4) | 0];
+        // A sliver of in-plane tilt per segment so the column's edges waver like
+        // real staining instead of tracing two dead-straight beam lines.
+        const jit = (sh(seed + i * 29) - .5) * .22;
+        // Nearly flush: where a sill or board crosses the run it occludes a few
+        // segments, and that broken column reads far better than a beam hovering.
+        put(face, plane, u, y, w, span / n * 2.6, .05 + (sh(seed + i * 3) - .5) * .015, .04, col,
+          face === 'x' ? [jit, 0, 0] : [0, 0, jit]);
+      }
+      // Grime wash where the run settles into the wall foot.
+      put(face, plane, u0 + .3, .3, w0 * 3.2, .6, .03, .014, mixc(plaster, .6));
+    };
+    // One impact: dent core + rim chips + spall satellites + soot. `burnt` swaps
+    // the palette for a charred facade and skips the fresh soot entirely.
+    const impact = (face, plane, u, y, seed, scale, burnt, plaster) => {
+      const rc = .32 * scale;
+      // The dent: a shallow mid-tone centre with an offset lobe and one deeper
+      // accent, ringed by chips heaved up around the rim so the hit reads as
+      // spalled plaster rather than a hole punched through. Chips sit just clear
+      // of the wall so sills and boards nearby never swallow them.
+      put(face, plane, u, y, rc * 1.8, rc * 1.5, .06, .035, burnt ? 0x241d17 : MID[seed % 4]);
+      put(face, plane, u + (sh(seed + 2) - .5) * rc, y - rc * .35, rc * 1.2, rc * .95, .05, .03,
+        burnt ? 0x1c1613 : MID[(seed + 1) % 4]);
+      put(face, plane, u + (sh(seed + 3) - .5) * rc * .7, y + (sh(seed + 4) - .5) * rc * .5,
+        rc * .8, rc * .6, .08, .04, burnt ? 0x17120e : DARK[(seed + 2) % 4]);
+      const m = 4 + (sh(seed + 1) * 3 | 0);
+      for (let i = 0; i < m; i++) {
+        const a = i / m * Math.PI * 2 + sh(seed + 30 + i) * .8;
+        const r = rc * (1.2 + .5 * sh(seed + 40 + i));
+        const chip = .12 + .2 * sh(seed + 50 + i);
+        // Mostly plaster flakes in both tone directions; only the occasional
+        // darker chip lets the underlayer show through.
+        const col = burnt ? mixc(0x514338, 1.15 + .45 * sh(seed + 60 + i))
+          : sh(seed + 60 + i) < .62 ? mixc(plaster, .82 + .42 * sh(seed + 70 + i)) : MID[(seed + i) % 4];
+        put(face, plane, u + Math.cos(a) * r, Math.max(.3, y + Math.sin(a) * r * .8), chip * 1.5, chip,
+          .08 + .06 * sh(seed + 80 + i), .04, col,
+          face === 'x' ? [sh(seed + 90 + i) * .3 - .15, 0, 0] : [0, 0, sh(seed + 90 + i) * .3 - .15]);
+      }
+      // One or two lifted flakes at the lower rim — plaster peeling outward and
+      // hanging for a moment before it falls. They stand off the wall noticeably.
+      const fl = 1 + (sh(seed + 5) * 2 | 0);
+      for (let i = 0; i < fl; i++) {
+        put(face, plane, u + (sh(seed + 6 + i) - .5) * rc * 2.4, y - rc * (1.1 + .5 * sh(seed + 7 + i)),
+          .22 + .16 * sh(seed + 8 + i), .09 + .06 * sh(seed + 9 + i), .08, .03,
+          burnt ? mixc(0x514338, 1.3) : mixc(plaster, .92 + .16 * sh(seed + 10 + i)),
+          face === 'x' ? [(sh(seed + 11 + i) - .5) * .9, 0, 0] : [0, 0, (sh(seed + 11 + i) - .5) * .9]);
+      }
+      // Spall satellites nearby: underlayer patches with a plaster flap still
+      // hanging off one edge — the wall losing skin in waves around the main hit.
+      // The scatter stays within about a metre of the hit; blasts spall local,
+      // and anything wider reads as confetti pasted across the facade.
+      const sp = 1 + Math.round(scale * .8);
+      for (let i = 0; i < sp; i++) {
+        const pu = u + (sh(seed + 100 + i) - .5) * 2.4 * scale;
+        const py = Math.max(.6, y + (sh(seed + 110 + i) - .5) * 1.6 * scale);
+        const pw = .28 + .3 * sh(seed + 120 + i), ph = .24 + .26 * sh(seed + 130 + i);
+        put(face, plane, pu, py, pw, ph, .05, .03, burnt ? 0x2a221b : MID[(seed + 2 + i) % 4]);
+        if (sh(seed + 140 + i) < .6)
+          put(face, plane, pu + (sh(seed + 150 + i) - .5) * pw * .6, py + ph * .4, pw * .75, ph * .35, .08, .04,
+            burnt ? mixc(0x514338, 1.25) : mixc(plaster, .95 + .15 * sh(seed + 160 + i)),
+            face === 'x' ? [.12, 0, (sh(seed + 170 + i) - .5) * .5] : [(sh(seed + 170 + i) - .5) * .5, 0, .12]);
+      }
+      if (!burnt) {
+        const runs = scale >= 1 ? 2 : 1;
+        for (let i = 0; i < runs; i++)
+          streak(face, plane, u + (i - (runs - 1) / 2) * (.4 + .2 * sh(seed + 200 + i)) * scale,
+            y - rc * 1.9, seed + 300 + i * 17, scale, plaster);
+        // Faint weathering: small overlapping tone-shifted chips so the blast
+        // mottled the plaster around each hit without pasting on rectangles.
+        for (let i = 0; i < 3; i++)
+          put(face, plane, u + (sh(seed + 400 + i) - .5) * 2.6 * scale, Math.max(.7, y + (sh(seed + 410 + i) - .5) * 1.4),
+            .4 + .4 * sh(seed + 420 + i), .3 + .3 * sh(seed + 430 + i), .02, .01,
+            mixc(plaster, .93 + .12 * sh(seed + 440 + i)));
+      }
+    };
+    // Site table: [face, plane coordinate, position along the wall, height, seed,
+    // scale, burnt?]. Buildings and faces chosen by hand so every cluster sits on
+    // plaster looking down the corridor at the wreck — #1 south face plus the
+    // north end of its east face, #11 east face with one wrap round the corner,
+    // and #10 (already burning) dent scars only. Chip heights dodge the window
+    // bands; soot runs ride over sills and boards on their way to the sand, like
+    // real blast staining running across a boarded opening.
+    const P1 = plasterOf(-22, -40), P11 = plasterOf(-42, -32);
+    impact('z', -37, -16.6, 2.4, 11, 1.25, false, P1);   // #1 south face, crash-side corner
+    impact('z', -37, -19.4, 5.7, 23, .8, false, P1);     // #1 south face, between windows
+    impact('z', -37, -15.4, 1.9, 37, .7, false, P1);     // #1 south face, low east end
+    impact('x', -15, -41.8, 3.6, 51, .95, false, P1);    // #1 east face, north corner wrap
+    impact('x', -15, -38.2, 5.7, 67, .6, false, P1);     // #1 east face, small high hit
+    impact('x', -36, -29.2, 4.9, 79, 1.15, false, P11);  // #11 east face, main hit
+    impact('x', -36, -32.0, 7.6, 83, .8, false, P11);    // #11 east face, high streaking run
+    impact('x', -36, -30.4, 2.2, 97, .7, false, P11);    // #11 east face, low chip cluster
+    impact('z', -28, -37.6, 2.3, 103, .75, false, P11);  // #11 south corner wrap
+    impact('x', -35, -7.6, 6.1, 113, .9, true, 0);       // #10 (burning) dent only
+    impact('x', -35, -12.6, 3.3, 127, .8, true, 0);      // #10 dent at the base band
+    impact('x', -35, -4.4, 2.6, 139, .6, true, 0);       // #10 small dent
+    k.trim(scene, add => { for (const d of dents) add(d.x, d.y, d.z, d.w, d.h, d.d, d.col, d.rot); });
+  }
+  // The lit panels and rising embers get their own instanced batches so that
+  // updateSmoke can breathe colour into them each frame. They are not trim, cast
+  // no shadows and never join the collider list or the nav graph.
+  let glowMesh = null, emberMesh = null;
+  if (glows.length) {
+    glowMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(), k.mat(0xffffff), glows.length);
+    const m = new THREE.Matrix4();
+    for (let i = 0; i < glows.length; i++) {
+      const g = glows[i];
+      m.makeScale(g.sx, g.sy, g.sz).setPosition(g.x, g.y, g.z);
+      glowMesh.setMatrixAt(i, m);
+      glowMesh.setColorAt(i, new THREE.Color(0xd35c23));
+    }
+    glowMesh.frustumCulled = false;
+    scene.add(glowMesh);
+  }
+  if (embers.length) {
+    emberMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(), k.mat(0xffffff), embers.length);
+    for (let i = 0; i < embers.length; i++) emberMesh.setColorAt(i, new THREE.Color(0xffa63c));
+    emberMesh.frustumCulled = false;
+    scene.add(emberMesh);
+  }
+
+  // ---- clotheslines: twine strung wall-to-wall across every alley notch in the
+  // tenement ring and down the gaps of both side rows, sheets still pinned to
+  // them. The residents left mid-departure; from inside town the lines read
+  // against the sky notches over the 3.1 m boundary. Ropes and pegs ride one
+  // merged vertex-colored mesh and the cloth an instanced batch updateSmoke
+  // swings, so the whole scatter costs two draw calls and zero colliders: every
+  // anchor sits proud of a wall face in open air, the lowest pin stays above
+  // head height after sag, and no graph lane passes under any span.
+  {
+    // [anchor on the first wall face, anchor on the second, cloth count]; each
+    // anchor sits just clear of a window band so the rope reads as tied between
+    // storeys rather than across glass.
+    const LINES = [
+      [[-14.9, 5.9, -40.0], [-4.1, 5.5, -41.2], 4],   // north notch A-B
+      [[8.1, 5.6, -41.0], [13.9, 6.0, -44.6], 2],     // north notch B-C
+      [[30.1, 6.0, -44.5], [36.9, 5.6, -42.0], 3],    // north notch C-D
+      [[55.9, 6.5, -20.5], [57.9, 6.3, -6.5], 4],     // east column gap E-F
+      [[57.9, 6.1, 6.0], [56.9, 5.5, 13.5], 2],       // east column gap F-G
+      [[-57.9, 6.9, 10.5], [-57.9, 6.8, 20.5], 3],    // west column gap L-M
+      [[-40.0, 6.1, -17.1], [-41.0, 4.9, -27.9], 4],  // interior alley J-K
+      [[26.1, 6.5, 29.5], [32.9, 6.1, 31.0], 2],      // south notch I-H
+    ];
+    let seed = 815;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    const up = new THREE.Vector3(0, 1, 0);
+    const parts = [];
+    const col = new THREE.Color();
+    for (const [A, B, n] of LINES) {
+      const d = new THREE.Vector3(B[0] - A[0], B[1] - A[1], B[2] - A[2]);
+      const span = d.length();
+      d.normalize();
+      const sag = Math.min(.5, .045 * span) + rnd() * .06;
+      // Point on the parabola: endpoints exact, midspan pulled down by 4*sag.
+      const P = t => [A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t - sag * 4 * t * (1 - t), A[2] + (B[2] - A[2]) * t];
+      // Parabolic twine with the same ring construction as utility conductors.
+      const N = 18, RAD = 4, ROPE = .024;
+      const pos = [], idx = [];
+      for (let i = 0; i <= N; i++) {
+        const t = i / N;
+        const a = P(Math.max(0, i - 1) / N), b = P(Math.min(N, i + 1) / N);
+        const dy = b[1] - a[1], dz = b[2] - a[2], tl = Math.hypot(dy, dz) || 1;
+        const by = -dz / tl, bz = dy / tl;
+        for (let j = 0; j < RAD; j++) {
+          const th = Math.PI * 2 * j / RAD;
+          pos.push(A[0] + (B[0] - A[0]) * t + ROPE * Math.cos(th),
+            A[1] + (B[1] - A[1]) * t - sag * 4 * t * (1 - t) + ROPE * Math.sin(th) * by,
+            A[2] + (B[2] - A[2]) * t + ROPE * Math.sin(th) * bz);
+        }
+      }
+      for (let i = 0; i < N; i++) for (let j = 0; j < RAD; j++) {
+        const r0 = i * RAD + j, r1 = i * RAD + (j + 1) % RAD;
+        idx.push(r0, r0 + RAD, r1 + RAD, r0, r1 + RAD, r1);
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      geo.setIndex(idx);
+      geo.computeVertexNormals();
+      parts.push({ g: geo, c: 0x635542 });
+      // Sheets pinned along the line, hanging straight down from their pin.
+      for (let i = 0; i < n; i++) {
+        const t = Math.min(.9, Math.max(.1, (i + .5) / n + (rnd() - .5) * .14));
+        const [x, y, z] = P(t);
+        cloths.push({ x, y: y - .02, z, ph: rnd() * 6.28, psi: .04 + rnd() * .05, d,
+          rest: new THREE.Matrix4().makeBasis(d, up, new THREE.Vector3().crossVectors(d, up).normalize())
+            .multiply(new THREE.Matrix4().makeScale(.65 + rnd() * .6, 1.0 + rnd() * .7, 1)) });
+        parts.push({ g: new THREE.BoxGeometry(.055, .12, .04)
+          .applyMatrix4(new THREE.Matrix4().makeRotationY(Math.atan2(-d.z, d.x)).setPosition(x, y + .03, z)), c: 0x4a3826 });
+      }
+    }
+    // Merge the tubes and pegs into one mesh carrying vertex colors.
+    const mp = [], mn = [], mc = [], mi = [];
+    let vc = 0;
+    for (const { g, c } of parts) {
+      col.setHex(c);
+      const pa = g.attributes.position.array, na = g.attributes.normal.array, ga = g.index.array;
+      for (let i = 0; i < pa.length; i += 3) {
+        mp.push(pa[i], pa[i + 1], pa[i + 2]); mn.push(na[i], na[i + 1], na[i + 2]);
+        mc.push(col.r, col.g, col.b);
+      }
+      for (let i = 0; i < ga.length; i++) mi.push(ga[i] + vc);
+      vc += pa.length / 3;
+    }
+    const lineGeo = new THREE.BufferGeometry();
+    lineGeo.setAttribute('position', new THREE.Float32BufferAttribute(mp, 3));
+    lineGeo.setAttribute('normal', new THREE.Float32BufferAttribute(mn, 3));
+    lineGeo.setAttribute('color', new THREE.Float32BufferAttribute(mc, 3));
+    lineGeo.setIndex(mi);
+    const lineMesh = new THREE.Mesh(lineGeo, new THREE.MeshLambertMaterial({ vertexColors: true }));
+    lineMesh.name = 'laundry-lines';
+    // Ropes are too thin to shadow anything real; casting them drops hairline
+    // bands on the cloth underneath every pin.
+    lineMesh.castShadow = false;
+    scene.add(lineMesh);
+    // Cloth shading built from plain arrays so headless map checks can build it
+    // too: fold streaks down the grain, creases across it, a sun-bleached top
+    // and a wind-torn hem cut out by alpha test.
+    const TW = 48, TH = 64, texPx = new Uint8Array(TW * TH * 4);
+    for (let y = 0; y < TH; y++) for (let x = 0; x < TW; x++) {
+      const u = x / (TW - 1), v = y / (TH - 1);
+      let s = .8 + .09 * Math.sin(u * Math.PI * 5 + .7) + .05 * Math.sin(u * 11 + 2.1) + .04 * Math.sin(v * 26 + u * 3);
+      if (y % 9 === 4) s *= .9;
+      if (v < .1) s *= 1.1;
+      const hem = .84 + .13 * sh(x * 7 + 3);
+      if (v > hem - .16) s *= .82;
+      // Clamp: the bleach boost can push s past 1.0 and raw bytes would wrap
+      // mod 256 into near-black blue texels along the top edge of every sheet.
+      const lum = Math.min(255, s * 250 | 0), bleached = Math.min(255, s * 244 | 0);
+      texPx.set([lum, lum, bleached, v > hem ? 0 : 255], (y * TW + x) * 4);
+    }
+    const clothTex = new THREE.DataTexture(texPx, TW, TH, THREE.RGBAFormat);
+    // flipY brings texel row 0 (v=1, the rope end of the quad) to the top of
+    // each sheet, so the torn hem cuts out along the bottom edge.
+    clothTex.flipY = true;
+    clothTex.magFilter = THREE.LinearFilter;
+    clothTex.needsUpdate = true;
+    const FABRIC = [0xb9b3a4, 0x9aa8b2, 0xb08a5a, 0x7d8a6a, 0xc2b7a0, 0x9c5a44];
+    clothMesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).translate(0, -.5, 0),
+      new THREE.MeshLambertMaterial({ map: clothTex, side: THREE.DoubleSide, alphaTest: .4 }), cloths.length);
+    for (let i = 0; i < cloths.length; i++) {
+      const c = cloths[i];
+      clothMesh.setMatrixAt(i, new THREE.Matrix4().makeTranslation(c.x, c.y, c.z).multiply(c.rest));
+      clothMesh.setColorAt(i, new THREE.Color(FABRIC[i % FABRIC.length]).multiplyScalar(.9 + .25 * sh(i * 13 + 5)));
+    }
+    // Instances stretch far past the unit quad's bounds and this build culls an
+    // InstancedMesh by its base geometry alone, so keep it on screen always.
+    clothMesh.frustumCulled = false;
+    clothMesh.receiveShadow = true;
+    scene.add(clothMesh);
+  }
 
   // ---- the wreck: forward fuselage pointing north, tail torn away behind it
   const wreck = (u, v, dir) => {
@@ -6152,6 +6885,164 @@ function buildChinooksRest(scene, colliders) {
     g.position.set(p.x(u), 0, p.z(v)); g.rotation.y = dir;
     scene.add(g);
     return g;
+  };
+  // One rotor blade as a lofted airfoil instead of a plain slab: the section
+  // washes out in pitch from root to tip, the chord tapers, and the last
+  // stretch rounds off rather than ending in a square cut. bend folds the
+  // outer span down so a broken blade can lie on the sand. Origin sits at the
+  // root with +x running out toward the tip; the result is a geometry ready
+  // to be rotated around the mast and merged with its siblings.
+  const rotorBlade = (len, rootC, tipC, thick, { twist = .07, bend = 0 } = {}) => {
+    const R = 13, M = 10, hp = Math.PI / 2;
+    const pos = [], idx = [];
+    // Centerline and its slope: straight until the fold takes hold past
+    // mid-span, then curving down harder as it goes.
+    const at = t => {
+      const s = Math.max(0, (t - .34) / .66);
+      return [t * len, -bend * Math.pow(s, 1.7),
+        bend ? -Math.atan(bend * 1.7 * Math.pow(s, .7) / (.66 * len)) : 0];
+    };
+    for (let i = 0; i < R; i++) {
+      const t = i / (R - 1), [cx, cy, ca] = at(t);
+      const u = Math.min(1, Math.max(0, (t - .86) / .14));
+      const sc = Math.cos(u * hp); // rounded-off tip only in the last stretch
+      const hc = (rootC + (tipC - rootC) * t) / 2 * sc;
+      const ht = thick / 2 * (1 - .25 * t) * sc;
+      const th = twist * (1 - t) - .03 * t, ct = Math.cos(th), st = Math.sin(th);
+      for (let j = 0; j < M; j++) {
+        const ph = hp * 2 * j / M, sy = Math.sin(ph), cz = Math.cos(ph);
+        // Flat-ish faces with rounded leading and trailing edges, spun by the
+        // pitch washout about the span, then laid onto the folded centerline.
+        const yl = sy * ht * (.5 + .5 * Math.abs(sy)), zl = cz * hc;
+        const y = (yl * ct - zl * st), z = (yl * st + zl * ct);
+        pos.push(cx - y * Math.sin(ca), cy + y * Math.cos(ca), z);
+      }
+    }
+    // Stitch the rings with both triangles of each cell wound outward along
+    // the root-to-tip diagonal, then cap both ends so nothing shows an open cut.
+    for (let i = 0; i < R - 1; i++)
+      for (let j = 0; j < M; j++) {
+        const a = i * M + j, b = i * M + (j + 1) % M;
+        idx.push(a, b + M, b, a, a + M, b + M);
+      }
+    const capRoot = pos.length / 3;
+    pos.push(...at(0).slice(0, 2), 0);
+    for (let j = 0; j < M; j++) idx.push(capRoot, (j + 1) % M, j);
+    const capTip = pos.length / 3;
+    pos.push(...at(1).slice(0, 2), 0);
+    const last = (R - 1) * M;
+    for (let j = 0; j < M; j++) idx.push(capTip, last + (j + 1) % M, last + j);
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setIndex(idx);
+    geo.computeVertexNormals();
+    return geo;
+  };
+  // Weld the blades of one hub into a single mesh so three of them cost one
+  // draw call instead of three.
+  const weldBlades = (geos, color) => {
+    const p = [], n = [], I = [];
+    for (const g of geos) {
+      const off = p.length / 3;
+      p.push(...g.attributes.position.array);
+      n.push(...g.attributes.normal.array);
+      for (const i of g.index.array) I.push(i + off);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3));
+    geo.setIndex(I);
+    geo.computeVertexNormals();
+    const mesh = new THREE.Mesh(geo, k.mat(color));
+    mesh.castShadow = mesh.receiveShadow = true;
+    return mesh;
+  };
+  // ---- airframe paint. The hulls are bevelled boxes of flat colour; a real
+  // transport helicopter carries unit flash, stencils and riveted seams, so
+  // each flank gets one canvas stencil laid as a cut-out quad across the flat
+  // middle band — pale squadron stripe with a faded star roundel, serial and
+  // door stencils, chipped through by the shared surface grain the same way
+  // cargo lettering weathers. Panel seams and belly rivets ride the trim
+  // batches beside them; neither adds a collider or a shadow.
+  const hullMark = (group, w, h, cy, zOff, side, draw) => {
+    if (typeof document === 'undefined') return; // headless map checks have no canvas
+    const canvas = document.createElement('canvas');
+    canvas.width = 1024;
+    canvas.height = Math.round(1024 * h / w);
+    const ctx = canvas.getContext('2d');
+    draw(ctx, canvas.width, canvas.height);
+    const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    const grain = surfaceGrain.image.data;
+    for (let i = 0; i < img.data.length; i += 4) {
+      if (grain[i % grain.length] < 214) img.data[i + 3] = 0;
+    }
+    ctx.putImageData(img, 0, 0);
+    const map = new THREE.CanvasTexture(canvas);
+    map.anisotropy = 4;
+    const face = new THREE.Mesh(new THREE.PlaneGeometry(w, h),
+      new THREE.MeshLambertMaterial({ map, alphaTest: .35 }));
+    face.position.set(0, cy, side * zOff);
+    face.rotation.y = side > 0 ? 0 : Math.PI;
+    group.add(face);
+  };
+  const PALE = '#b5ae96', INK = '#31362a';
+  // Five-point star inside a worn ring: the squadron mark, sun-bleached.
+  const roundel = (ctx, x, y, r) => {
+    ctx.strokeStyle = PALE;
+    ctx.lineWidth = r * .22;
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = PALE;
+    ctx.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * .38 : r * .82;
+      if (i) ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
+      else ctx.moveTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
+    }
+    ctx.closePath(); ctx.fill();
+  };
+  // Faded squadron flash running the flank: pale band with dark pinstripes
+  // and a sand-coloured unit block toward the tail end of the stripe.
+  const stripe = (ctx, w, h, from, to) => {
+    const top = h * .42, band = h * .3;
+    ctx.fillStyle = '#3d4236';
+    ctx.fillRect(from, top - h * .05, to - from, h * .04);
+    ctx.fillRect(from, top + band + h * .01, to - from, h * .04);
+    ctx.fillStyle = PALE;
+    ctx.fillRect(from, top, to - from, band);
+    ctx.fillStyle = '#a59061';
+    ctx.fillRect(to - w * .12, top + h * .03, w * .11, band - h * .06);
+  };
+  const paintNose = (ctx, w, h) => {
+    stripe(ctx, w, h, w * .02, w * .97);
+    roundel(ctx, w * .16, h * .57, h * .34);
+    ctx.fillStyle = PALE;
+    ctx.font = 'bold 24px monospace';
+    ctx.fillText('NO STEP', w * .03, h * .2);
+    ctx.fillText('RESCUE', w * .36, h * .2);
+    ctx.fillStyle = INK;
+    ctx.font = 'bold 46px monospace';
+    ctx.fillText('TFXU 470219', w * .52, h * .86);
+  };
+  const paintTail = (ctx, w, h) => {
+    // The tear shears this section's paint away at the forward end: a ragged
+    // notch out of the stripe before the grain pass gets it.
+    stripe(ctx, w, h, 0, w * .97);
+    ctx.globalCompositeOperation = 'destination-out';
+    let seed = 61;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    for (let y = 0; y <= h; y += h / 9) ctx.lineTo(w * (.05 + rnd() * .09), y);
+    ctx.lineTo(0, h);
+    ctx.closePath(); ctx.fill();
+    ctx.globalCompositeOperation = 'source-over';
+    roundel(ctx, w * .17, h * .57, h * .26);
+    ctx.fillStyle = PALE;
+    ctx.font = 'bold 30px monospace';
+    ctx.fillText('RESCUE', w * .34, h * .2);
+    ctx.fillStyle = INK;
+    ctx.font = 'bold 68px monospace';
+    ctx.fillText('TFXU 470219', w * .3, h * .87);
   };
   {
     const HLEN = 7.7, g = wreck(389.4, 201.5, -1.349);
@@ -6161,9 +7052,9 @@ function buildChinooksRest(scene, colliders) {
       g.add(m); return m;
     };
     add(7.6, 2.42, 2.8, .2, 1.27, 0, OLIVE);
-    add(1.67, 1.91, 2.32, -3.68, 1.04, 0, OLIVE2);
-    add(1.59, 1.01, 2.38, -3.73, 1.59, 0, 0x222e34);
-    add(.1, 1.12, 2.39, -3.94, 1.56, 0, OLIVE2).rotation.z = -.22;
+    // Cockpit tub: a short solid lower band; the canopy cage above it is built
+    // from sharp trim so nothing floats around the bevelled rounding below.
+    add(1.67, .95, 2.32, -3.68, .56, 0, OLIVE2);
     add(4.6,.68,1.6,.4,2.45,0,0x4a523c);
     add(1.5,1.3,1.3,3.32,2.5,0,OLIVE2);
     add(.9,.65,.9,-2.6,2.62,0,0x3a4034);
@@ -6195,17 +7086,67 @@ function buildChinooksRest(scene, colliders) {
         panel(-.91,1.96,side*1.405,1.52,.066,.05,0x282e23);
         for (let i=0; i<25; i++) panel(-3+i*.263,1.07,side*1.413,.031,.031,.03,0x2c3327);
         for (let i=0; i<7; i++) panel(3.12+i*.073,1.53,side*1.4,.044,.25,.03,0x242b21);
+        // Frame stations down the flank and a rivet seam hugging the belly
+        // curve below the paint band; both stay proud of the decal plane.
+        for (const x of [-2.85,-1.75,-.65,.45,1.55,2.65]) panel(x,1.27,side*1.432,.034,.84,.022,0x2c3327);
+        for (let i=0; i<12; i++) panel(-2.9+i*.53,.3,side*1.19,.032,.032,.042,0x2c3327);
       }
+      // Cockpit cage: corner posts and rails carry the glazing above a solid
+      // lower fuselage band, so the interior reads through clear panes from
+      // every side while staying inside the old block footprint.
+      const FABRIC = 0x83936e, FRAME = 0x252921;
+      panel(-3.72,1.08,0,1.60,.07,2.30,0x3a4038);           // cabin floor
+      for (const px of [-4.44,-3.02]) for (const side of [-1,1])
+        panel(px,1.53,side*1.10,.09,1.06,.09,FRAME);        // corner posts
+      for (const side of [-1,1]) {
+        panel(-3.72,1.30,side*1.14,1.50,.24,.07,OLIVE2);    // opaque sill band under the glass
+        panel(-3.72,2.06,side*1.11,1.50,.05,.06,FRAME);     // torn-roof rim rail
+        panel(-3.90,1.17,side*.55,.62,.12,.48,FABRIC);      // seat cushion
+        panel(-3.60,1.50,side*.55,.07,.62,.44,FABRIC,[0,0,.18]); // reclined back
+        panel(-3.55,1.92,side*.55,.06,.10,.30,FABRIC);      // headrest bar
+        for (const pz of [.41,.69]) panel(-4.10,1.15,side*pz,.10,.07,.11,0x333931); // rudder pedals
+      }
+      panel(-4.47,1.19,0,.08,.62,2.30,OLIVE2);              // solid nose skin below the windscreen
+      panel(-3.00,1.45,0,.07,.90,2.24,0x2e342c);            // bulkhead at the hull face
+      panel(-4.42,1.50,0,.08,.09,2.30,FRAME);               // windscreen sill
+      for (const side of [-1,1]) panel(-4.40,1.80,side*1.10,.05,.60,.05,FRAME,[0,0,-.22]); // mullions
+      panel(-4.30,2.09,0,.06,.05,2.30,FRAME,[0,0,-.22]);    // windscreen top rail
+      panel(-3.02,2.06,0,.09,.05,2.28,FRAME);               // rear rim rail
+      // Instrument panel leaning back off the floor; gauges protrude both ways
+      // so they read as a cluster through the glazing from any side.
+      panel(-3.94,1.45,0,.06,.60,1.86,0x49504a,[0,0,-.30]);
+      panel(-3.86,1.72,0,.06,.06,1.90,0x2f352e,[0,0,-.30]); // glare shield
+      for (const z of [-.66,-.36,-.06,.24,.54]) panel(-3.92,1.50,z,.12,.08,.08,0x232823,[0,0,-.30]);
+      for (const z of [-.51,.39]) panel(-3.91,1.50,z,.12,.13,.16,0x79c096,[0,0,-.30]); // lit screens
+      // Control column between the seats with its grip bar.
+      panel(-4.02,1.30,0,.05,.40,.05,0x4a5148);
+      panel(-4.02,1.52,0,.05,.05,.34,0x4a5148);
     });
+    // Transparent glazing: raked windscreen plus side panes. Own material so
+    // the opaque trim cache stays clean; glass must not cast shadows.
+    const glazing = new THREE.MeshLambertMaterial({ color: 0xbfd4da, transparent: true, opacity: .22, depthWrite: false });
+    {
+      const ws = new THREE.Mesh(new THREE.BoxGeometry(.03,.60,2.28), glazing);
+      ws.position.set(-4.40,1.80,0); ws.rotation.z = -.22; g.add(ws);
+      for (const side of [-1,1]) {
+        const pane = new THREE.Mesh(new THREE.BoxGeometry(1.44,.60,.02), glazing);
+        pane.position.set(-3.72,1.74,side*1.155); g.add(pane);
+      }
+    }
+    for (const side of [-1,1]) hullMark(g, 5.9, .84, 1.27, 1.425, side, paintNose);
     // The aft rotor is still attached to the torn-off tail.
     tube(.16,.52,-2.6,2.91,0,0x313832);
     tube(.375,.16,-2.6,3.1,0,0x272b2d);
-    for (const ang of [.5, 2.6, 4.7]) {
-      const blade = add(5.6, .07, .42, 0, 0, 0, 0x2e3230);
-      blade.position.set(-2.6 + 2.6 * Math.cos(ang), 3.1 - 2.6 * Math.tan(.07), -2.6 * Math.sin(ang));
-      blade.rotation.order = 'YXZ';
-      blade.rotation.y = ang;
-      blade.rotation.z = -.07;
+    {
+      const blades = [], frame = new THREE.Matrix4();
+      for (const [ang, bend] of [[.5, 0], [2.6, 0], [4.7, 2.9]]) {
+        const geo = rotorBlade(5, .5, .3, .062, { twist: .12, bend });
+        // Root on the mast; each blade fans out around it at its own angle.
+        frame.makeTranslation(-2.6, 2.98, 0).multiply(new THREE.Matrix4().makeRotationY(ang));
+        geo.applyMatrix4(frame);
+        blades.push(geo);
+      }
+      g.add(weldBlades(blades, 0x2e3230));
     }
     p.turned(p.x(389.4), p.z(201.5), HLEN + .5, 2.95, -1.349, 2.6);
     p.turned(p.x(389.8), p.z(203.5), 3.2, 3.6, -1.349, 1.1);
@@ -6216,17 +7157,104 @@ function buildChinooksRest(scene, colliders) {
       m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; g.add(m); return m;
     };
     add(4.8, 2.1, 2.3, 0, 1.05, 0, OLIVE); add(2.6, 1.7, 1, .9, 2.7, 0, OLIVE2); add(.16, 1.8, 2, -2.42, 1, 0, 0x1d211c);
-    for (const a of [.4, 2.5, 4.6]) {
-      const b = add(5.2, .07, .4, .9 + 2.4 * Math.cos(a), 3.62, -2.4 * Math.sin(a), 0x2e3230);
-      b.position.y -= 2.4 * Math.tan(.08);
-      b.rotation.y = a; b.rotation.z = -.08;
+    {
+      const blades = [], frame = new THREE.Matrix4();
+      for (const a of [.4, 2.5, 4.6]) {
+        const geo = rotorBlade(4.7, .42, .26, .058, { twist: .1 });
+        // Root under the tail cap; each blade fans out around it at its own angle.
+        frame.makeTranslation(.9, 3.46, 0).multiply(new THREE.Matrix4().makeRotationY(a));
+        geo.applyMatrix4(frame);
+        blades.push(geo);
+      }
+      // Two snapped-off sections of the same rotor lie in the sand by the tear,
+      // their broken ends facing the sheared tail.
+      for (const [x, z, yaw] of [[-3.8, 2.1, .9], [-4.6, -1.4, -.5]]) {
+        const geo = rotorBlade(1.7, .4, .27, .058);
+        frame.makeRotationY(yaw).setPosition(x, .09, z);
+        geo.applyMatrix4(frame);
+        blades.push(geo);
+      }
+      g.add(weldBlades(blades, 0x2e3230));
+      // Shrapnel from the tear: thin bent strips, crumpled chunks and a couple
+      // of long rails fanned over the sand around the broken tail. One trim
+      // batch keeps the whole scatter at a single draw call.
+      let seed = 11;
+      const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+      k.trim(g, add => {
+        for (let i = 0; i < 36; i++) {
+          const r = 1.6 + rnd() * 5.4, a = rnd() * Math.PI * 2;
+          let x = -2 + r * Math.cos(a), z = r * Math.sin(a);
+          // Keep the strips out from under the hull they peeled off.
+          if (Math.abs(z) < 1.5 && x > -2.8 && x < 3) z = (z < 0 ? -1 : 1) * (1.7 + rnd() * 1.6);
+          const kind = rnd(), tint = [0x3c423a, 0x454a42, 0x584e3d, 0x2f3530][i % 4];
+          if (kind < .5) add(x, .03 + rnd() * .02, z, .5 + rnd() * 1.9, .02 + rnd() * .03, .08 + rnd() * .3, tint);
+          else if (kind < .8) { const c = .12 + rnd() * .2; add(x, c / 2, z, c, c, c * (.6 + rnd()), tint); }
+          else add(x, .04, z, 1.6 + rnd(), .04, .1, tint);
+          // Panel seams down the tail flanks and rivets on their belly curve,
+          // riding the same batch as the shrapnel.
+          for (const side of [-1,1]) {
+            for (const x of [-1.4,-.5,.4]) add(x,1.05,side*1.172,.03,.9,.024,0x2c3327);
+            for (let i=0; i<8; i++) add(-1.6+i*.46,.3,side*1.075,.03,.03,.04,0x2c3327);
+          }
+        }
+      });
+    }
+    for (const side of [-1,1]) hullMark(g, 3.6, .9, 1.05, 1.175, side, paintTail);
+    // An emergency strobe outlived its crew: a bent whip antenna staked into the
+    // sheared tail carries a dark housing and an unlit red lens that updateSmoke
+    // flashes, dark between. The cap alone sat too low — every sp spawn looks
+    // through tenement rows at ground level — so the mast lifts the lens to about
+    // 6 m, where several spawns in both clusters have clear sight lines. Emissive
+    // only: no light source, no collider, and no trim per part beyond a base plate.
+    k.trim(g, add => add(.95, 3.6, 0, .34, .2, .34, 0x2a2e27));
+    const mast = new THREE.Mesh(new THREE.CylinderGeometry(.042, .058, 2.35, 8), k.mat(0x31352d));
+    mast.position.set(.95, 4.68, 0); mast.rotation.z = -.1; g.add(mast);
+    beaconLens = new THREE.Mesh(new THREE.SphereGeometry(.08, 10, 8),
+      new THREE.MeshBasicMaterial({ color: 0x3d0f07 }));
+    beaconLens.position.set(1.07, 6.02, 0);
+    g.add(beaconLens);
+    if (typeof document !== 'undefined') {
+      const cv = document.createElement('canvas'); cv.width = cv.height = 64;
+      const cx = cv.getContext('2d'), grad = cx.createRadialGradient(32, 32, 0, 32, 32, 32);
+      grad.addColorStop(0, 'rgba(255,64,30,1)');
+      grad.addColorStop(.34, 'rgba(255,48,20,1)');
+      grad.addColorStop(.7, 'rgba(255,40,16,.4)');
+      grad.addColorStop(1, 'rgba(255,36,14,0)');
+      cx.fillStyle = grad; cx.fillRect(0, 0, 64, 64);
+      // Solid core with a soft edge so the pulse paints red over stucco and smoke
+      // instead of blending into salmon against warm walls. Double-sided because
+      // a front-side card vanishes to an edge-on sliver from some halves of the
+      // map, which is exactly how the far spawns first saw the beacon.
+      beaconGlowMat = new THREE.MeshBasicMaterial({
+        map: new THREE.CanvasTexture(cv), transparent: true, depthWrite: false, opacity: 0,
+        side: THREE.DoubleSide });
+      // Two crossed cards so one face always shows the gradient; updateSmoke
+      // stretches them with camera range so the pulse still reads from the far
+      // spawn clusters without flaring up close.
+      for (const yaw of [0, Math.PI / 2]) {
+        const m = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 1.8), beaconGlowMat);
+        m.rotation.y = yaw; m.position.copy(beaconLens.position); g.add(m);
+        beaconCards.push(m);
+      }
     }
     p.turned(p.x(397.9), p.z(245.5), 4.8, 2.3, -1.234, 2.1); p.turned(p.x(398.7), p.z(248.5), 2.6, 1, -1.234, 1.5, 2);
   }
+  // Pooled aviation fuel still burns where the tail sheared off: a low site at
+  // ground level licks at the broken end instead of standing in a column, and
+  // its scorch splashed outward in a ring that rides the soot batch below.
+  const poolUV = [395.6, 239.8];
+  plume(p.x(poolUV[0]), .3, p.z(poolUV[1]), 1);
   // Blend soot into the sand with the same grain as the airborne smoke.
   // A single batch follows the wreck, with narrower streaks between impacts.
   const burns = [[386,190,4.2,5,.2], [392,208,4.8,5.8,-.35], [391,224,3.4,4.7,.45],
     [398,245,4.4,5.3,.3], [404,258,2.8,3.9,-.15], [389,218,.7,5,.12], [397,230,.5,6,.26]];
+  // The pooled fuel spattered scorch in a ring around its pool: same grain, same
+  // batch, so the splash costs no extra draw call.
+  for (let i = 0; i < 10; i++) {
+    const a = i / 10 * Math.PI * 2 + (hash(i * 31 + 7) - .5) * .6, r = 11 + hash(i * 17 + 3) * 9;
+    burns.push([poolUV[0] + Math.cos(a) * r, poolUV[1] + Math.sin(a) * r,
+      1.8 + hash(i * 13 + 5) * 1.2, 1.8 + hash(i * 29 + 11) * 1.2, a + Math.PI / 2]);
+  }
   const soot = new THREE.InstancedMesh(new THREE.PlaneGeometry(),
     new THREE.MeshLambertMaterial({ map: smokeMap, color: 0x796b60, transparent: true, depthWrite: false }),
     burns.length);
@@ -6239,9 +7267,599 @@ function buildChinooksRest(scene, colliders) {
     soot.setMatrixAt(i, patch.matrix);
   });
   soot.receiveShadow = true;
+  // The patches stretch well past the mesh origin, and this three.js build
+  // culls an InstancedMesh by its base geometry's bounding sphere alone — so
+  // without this the whole batch pops out of existence whenever the view
+  // leaves the map centre. glowMesh and emberMesh disable culling for the
+  // same reason.
+  soot.frustumCulled = false;
   scene.add(soot);
+  // Road strips and the plaza, in world units: five floor() rects plus the tile
+  // slab at .05. Grown a touch so quads straddling an edge still clear it.
+  // Shared by every decal batch below that has to sit on whichever ground top
+  // its segments cross, so nothing sinks into a surface.
+  const grown = .25;
+  const roads = [[326, 150, 348, 344], [472, 108, 497, 298], [497, 154, 608, 186],
+    [214, 312, 600, 334], [579, 186, 608, 334]].map(([u1, v1, u2, v2]) =>
+    [p.x(u1) - grown, p.z(v1) - grown, p.x(u2) + grown, p.z(v2) + grown]);
+  const plaza = [-6.1, -7.07, 10.6, 4.1];
+  const groundY = (x, z) => {
+    if (x > plaza[0] && x < plaza[2] && z > plaza[1] && z < plaza[3]) return .06;
+    for (const r of roads) if (x > r[0] && x < r[2] && z > r[1] && z < r[3]) return .03;
+    return .026;
+  };
+  // ---- Rotor-wash scour under the forward hub. The nose section came down with
+  // its rotor still turning and one blade whipped over onto the sand; the strike
+  // dragged a radial pattern out from that impact — darker scuffed grooves
+  // pointing away from the hit, thinning to nothing at the rim of the wash. One
+  // instanced decal batch: no collider, so the graph never sees it.
+  {
+    // A local scatter instead of the shared hash(): that one wraps through 32-bit
+    // ints, and at these input sizes the cube term overflows into a degenerate
+    // pattern — most draws collapse to near-zero and the fan bunched into a blob.
+    const sh = n => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+    // Ground contact of the folded blade: rotorBlade(5,...) with bend 2.9 on the
+    // hub at local (-2.6, 2.98), yawed 4.7 rad inside the nose wreck frame —
+    // same matrix math as Blueprint.plot's out().
+    const fold = 4.7;
+    const tipX = 5 * Math.cos(fold) - 2.6, tipZ = -5 * Math.sin(fold);
+    const yaw = -1.349, cw = Math.cos(yaw), sw = Math.sin(yaw);
+    const cx = p.x(389.4) + tipX * cw + tipZ * sw;
+    const cz = p.z(201.5) - tipX * sw + tipZ * cw;
+    // One soft-edged streak shared by every groove: alpha tapers along the length
+    // and across the width, so an instance reads as dragged sand rather than a
+    // painted plank. Plain arrays only, so headless map checks can build it too.
+    const SW = 64, SH = 32, streakPx = new Uint8Array(SW * SH * 4);
+    for (let y = 0; y < SH; y++) for (let x = 0; x < SW; x++) {
+      const u = (x + .5) / SW, v = (y + .5) / SH;
+      streakPx.set([255, 255, 255,
+        255 * Math.pow(Math.sin(Math.PI * u), .5) * Math.pow(Math.sin(Math.PI * v), 1.2)],
+        (y * SW + x) * 4);
+    }
+    const streakMap = new THREE.DataTexture(streakPx, SW, SH, THREE.RGBAFormat);
+    streakMap.magFilter = streakMap.minFilter = THREE.LinearFilter;
+    streakMap.needsUpdate = true;
+    const scouredDark = new THREE.Color(0x453221), washed = new THREE.Color(0xc9ae84);
+    const _scC = new THREE.Color();
+    const NG = 176;
+    const scourg = new THREE.InstancedMesh(new THREE.PlaneGeometry(),
+      new THREE.MeshLambertMaterial({ map: streakMap, transparent: true, opacity: .8, depthWrite: false }),
+      NG + 1);
+    for (let i = 0; i < NG; i++) {
+      const beta = i / NG * Math.PI * 2 + (sh(i * 97 + 5) - .5) * .9;   // jittered angles
+      const r = 1 + 10.5 * Math.pow(sh(i * 31 + 11), 1.3);                // spread into open sand
+      const len = Math.min(8, .7 + r * .55 * (.75 + .55 * sh(i * 13 + 3)));
+      // Wide churn right at the bite, narrowing to a drag mark at the rim.
+      const wide = (.6 + .5 * sh(i * 17 + 7)) * (1 - .45 * Math.min(1, r / 7))
+        * (1 + .6 * Math.max(0, 1 - r / 3));
+      const dx = Math.cos(beta), dz = Math.sin(beta), lat = (sh(i * 19 + 2) - .5) * .7;
+      patch.position.set(cx + dx * (r + len / 2) - dz * lat, .02, cz + dz * (r + len / 2) + dx * lat);
+      // Long axis points away from the impact, with a curl of jitter per groove.
+      patch.rotation.set(-Math.PI / 2, -beta + (sh(i * 29 + 4) - .5) * .18, 0, 'YXZ');
+      patch.scale.set(len, wide, 1);
+      patch.updateMatrix();
+      scourg.setMatrixAt(i, patch.matrix);
+      scourg.setColorAt(i, _scC.copy(scouredDark).lerp(washed, Math.min(1, r / 11))
+        .multiplyScalar(.9 + .2 * sh(i * 23 + 19)));
+    }
+    // The strike itself: churned, darkest sand right where the blade bit in.
+    patch.position.set(cx + .3, .021, cz - .2);
+    patch.rotation.set(-Math.PI / 2, sh(7) * Math.PI, 0, 'YXZ');
+    patch.scale.set(3.2, 2.2, 1);
+    patch.updateMatrix();
+    scourg.setMatrixAt(NG, patch.matrix);
+    scourg.setColorAt(NG, _scC.copy(scouredDark).multiplyScalar(.7));
+    scourg.instanceMatrix.needsUpdate = true;
+    scourg.instanceColor.needsUpdate = true;
+    scourg.receiveShadow = true;
+    scourg.frustumCulled = false;
+    scourg.name = 'rotorScour';
+    scene.add(scourg);
+  }
+  // ---- Tire tracks leaving town. The last convoys ran for the boundary three
+  // ways: west out of the square across the open ground, south down the lane
+  // between the arcade and warehouse B1, and east along the lane past the palm
+  // court. What they left behind is two-track ruts pressed into the sand that
+  // bleach away with distance as the wind takes them, plus the spin-out arcs
+  // scrubbed near each mouth out of the square. Decals only — no collider, so
+  // the graph never sees it. Each impression sits at its own height above
+  // whatever ground it crosses (raw sand, a road strip or the plaza tile) so
+  // nothing sinks into a surface top. Plain arrays and a DataTexture, so the
+  // headless map checks can build this too.
+  {
+    const sh = n => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+    // Rut polylines in world units: the west run, the lane south of the square,
+    // the east lane. Each starts at the square's edge and fades out before it
+    // reaches the boundary buildings.
+    const RUTS = [
+      [[-5, 1], [-12, 2], [-18, 2.6], [-24, 3], [-30, 5], [-37, 7.5], [-44, 9.5], [-49, 11]],
+      [[3, -7], [3.5, -2], [4, 4], [4, 10], [4, 16], [3.5, 18.5]],
+      [[9, -2], [15, 2], [22, 5], [29, 8], [36, 10], [43, 11], [49, 11.5]],
+    ];
+    // Spin-out arcs: center, radius, start angle and sweep (radians). One at the
+    // mouth of each run — a wide scrub off the west corner, a turn onto the south
+    // lane, and a handbrake arc in the open sand east of the square.
+    const ARCS = [
+      { cx: -16, cz: 1, r: 2.2, a0: -1.5, a1: .7 },
+      { cx: 4, cz: -10.4, r: 1.5, a0: -1.0, a1: 2.6 },
+      { cx: 24, cz: 22, r: 3.2, a0: .6, a1: 3.0 },
+    ];
+    // Tread map: one wheel impression — grooves across the width, grain everywhere,
+    // feathered at all four edges so overlapping segments blend instead of showing
+    // seams. Near-white rgb; instanceColor carries the scuff-to-wash tint.
+    const TW = 64, TH = 32, treadPx = new Uint8Array(TW * TH * 4);
+    for (let y = 0; y < TH; y++) for (let x = 0; x < TW; x++) {
+      const u = (x + .5) / TW, v = (y + .5) / TH;
+      const g = .8 + .4 * sh(x * 7 + y * 13);                       // sand grain
+      const bars = .88 + .12 * Math.cos(u * Math.PI * 8);            // tread blocks
+      const a = Math.pow(Math.sin(Math.PI * u), .5) * Math.pow(Math.sin(Math.PI * v), .45)
+        * g * bars;
+      treadPx.set([255 * g, 255 * g, 255 * g, 255 * a], (y * TW + x) * 4);
+    }
+    // Smear map for skids: the same tire scrubbed sideways — long soft lobes with a
+    // few longitudinal grooves, tapering to nothing at both ends of each stroke.
+    const SW = 64, SH = 32, smearPx = new Uint8Array(SW * SH * 4);
+    for (let y = 0; y < SH; y++) for (let x = 0; x < SW; x++) {
+      const u = (x + .5) / SW, v = (y + .5) / SH;
+      const g = .82 + .36 * sh(x * 11 + y * 29);
+      const grooves = .8 + .3 * Math.pow(Math.sin(v * Math.PI * 5), 2);
+      const a = Math.pow(Math.sin(Math.PI * u), .7) * Math.pow(Math.sin(Math.PI * v), .6)
+        * g * grooves;
+      smearPx.set([255 * g, 255 * g, 255 * g, 255 * a], (y * SW + x) * 4);
+    }
+    const mkMap = (px, w, h) => {
+      const t = new THREE.DataTexture(px, w, h, THREE.RGBAFormat);
+      t.magFilter = t.minFilter = THREE.LinearFilter;
+      t.needsUpdate = true;
+      return t;
+    };
+    const treadMap = mkMap(treadPx, TW, TH), smearMap = mkMap(smearPx, SW, SH);
+    // Fresh scuff at the square bleaching to wind-blown sand toward the boundary.
+    const scuffed = new THREE.Color(0x4a3826), washedC = new THREE.Color(0xc9ae84);
+    const _tc = new THREE.Color();
+    const ruts = [], skids = [];   // [x, z, yaw, len, wide, color]
+    const pushRut = (x, z, yaw, len, wide, fade) => {
+      ruts.push([x, z, yaw, len, wide,
+        _tc.copy(scuffed).lerp(washedC, fade).multiplyScalar(.85 + .3 * sh(x * 3 + z * 7)).clone()]);
+    };
+    // Walk a polyline with Catmull-Rom smoothing, dropping two wheel rows per
+    // station; fade rises along the run so the far end washes out.
+    const cr = (p0, p1, p2, p3, t) => .5 * ((2 * p1 + (-p0 + p2) * t +
+      (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (-p0 + 3 * p1 - 3 * p2 + p3) * t * t * t));
+    const runRoute = pts => {
+      let total = 0;
+      for (let i = 0; i < pts.length - 1; i++)
+        total += Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]);
+      let walked = 0;
+      for (let i = 0; i < pts.length - 1; i++) {
+        const [x0, z0] = pts[Math.max(0, i - 1)], [x1, z1] = pts[i],
+          [x2, z2] = pts[i + 1], [x3, z3] = pts[Math.min(pts.length - 1, i + 2)];
+        const segLen = Math.hypot(x2 - x1, z2 - z1);
+        const n = Math.max(1, Math.round(segLen / .8));
+        for (let k = 0; k < n; k++) {
+          const t = k / n;
+          const x = cr(x0, x1, x2, x3, t), z = cr(z0, z1, z2, z3, t);
+          walked += segLen / n;
+          // Tangent from the smoothed curve, wheel rows offset to either side.
+          const t2 = Math.min(1, t + .08);
+          const dx = cr(x0, x1, x2, x3, t2) - x, dz = cr(z0, z1, z2, z3, t2) - z;
+          const inv = 1 / (Math.hypot(dx, dz) || 1);
+          const fade = Math.min(1, .25 + walked / total * .95);
+          for (const s of [-.8, .8]) {
+            pushRut(x - dz * inv * s + (sh(i * 37 + k * 11) - .5) * .06,
+              z + dx * inv * s + (sh(i * 41 + k * 13) - .5) * .06,
+              Math.atan2(-dz, dx) + (sh(i * 47 + k) - .5) * .05,
+              1.15, .38 + .1 * sh(i * 53 + k * 3), fade);
+          }
+        }
+      }
+    };
+    for (const r of RUTS) runRoute(r);
+    // Skid arcs: one wide scrub band per station along the circle, darkest through
+    // the middle of the spin and tapering at both ends.
+    for (const [ai, arc] of ARCS.entries()) {
+      const span = arc.a1 - arc.a0, n = Math.max(4, Math.round(arc.r * Math.abs(span) / .55));
+      for (let k = 0; k <= n; k++) {
+        const a = arc.a0 + span * k / n, s = k / n;
+        const x = arc.cx + Math.cos(a) * arc.r, z = arc.cz + Math.sin(a) * arc.r;
+        const dx = -Math.sin(a), dz = Math.cos(a);       // tangent (ccw sweep)
+        skids.push([x, z, Math.atan2(-dz, dx), 1.5, 1.3 + .4 * sh(ai * 61 + k),
+          _tc.copy(scuffed).lerp(washedC, .55 + .45 * s)
+            .multiplyScalar(.75 + .5 * Math.sin(Math.PI * s)).clone()]);
+      }
+    }
+    const place = (list, map, opacity, name) => {
+      const m = new THREE.InstancedMesh(new THREE.PlaneGeometry(),
+        new THREE.MeshLambertMaterial({ map, transparent: true, opacity, depthWrite: false }),
+        list.length);
+      list.forEach(([x, z, yaw, len, wide, c], i) => {
+        patch.position.set(x, groundY(x, z), z);
+        patch.rotation.set(-Math.PI / 2, yaw, 0, 'YXZ');
+        patch.scale.set(len, wide, 1);
+        patch.updateMatrix();
+        m.setMatrixAt(i, patch.matrix);
+        m.setColorAt(i, c);
+      });
+      m.instanceMatrix.needsUpdate = true;
+      m.instanceColor.needsUpdate = true;
+      m.receiveShadow = true;
+      m.frustumCulled = false;
+      m.name = name;
+      scene.add(m);
+    };
+    place(ruts, treadMap, .85, 'tireRuts');
+    place(skids, smearMap, .9, 'tireSkids');
+  }
+  // ---- Worn paths between destinations. What everyone actually walks — stalls to
+  // spawns, cars to doors — presses a slightly different colour of dirt into the
+  // ground: trodden narrow where crowds funnel through the same patch and darkest
+  // at door and spawn mouths where people stand and wait. The polylines are the
+  // map's own nav-graph lanes between those landmarks, traced so every trail
+  // follows a route an NPC really takes — including the plaza run's zigzag around
+  // the news-stand cluster and planter on the way to the southwest spawn. Decals
+  // only, no colliders, so the graph never sees it; each station sits at its own
+  // ground height like the tire ruts above. One instanced batch, +1 draw call.
+  // Plain arrays and a DataTexture, so the headless map checks can build this too.
+  {
+    const sh = n => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+    // World-space routes traced from the nav graph: plaza to each spawn, each car
+    // to its habitual door, and the side trips between them.
+    const ROUTES = [
+      [[4.05,-1.35],[-1.35,-4.05],[1.35,-4.05],[-4.05,1.35],[-4.05,6.75],[-12.15,4.05],
+       [-20.25,1.35],[-22.95,6.75],[-21.21,14.27],[-28.35,17.55],[-35.85,18.72],[-39.15,17.55]],
+      [[4.05,-1.35],[9.45,-4.05],[15.42,-2.34],[22.99,-3.74],[22.95,-1.35],[27.61,-1.25],
+       [27.61,.65],[26.27,8.42],[30.93,9.83],[36.45,6.75],[44.55,4.05]],
+      [[-31.05,17.55],[-39.15,17.55]],
+      [[28.35,-17.55],[28.59,-22.05],[33.75,-20.25],[36.45,-17.55],[39.15,-9.45],
+       [39.15,-1.35],[44.55,4.05]],
+      [[-22.95,20.25],[-31.05,17.55],[-35.85,18.72],[-36.32,12.81],[-32.10,9.37],
+       [-32.10,7.47],[-34.68,5.15],[-40.40,5.62],[-44.02,6.55]],
+      [[-22.95,20.25],[-28.35,17.55],[-21.21,14.27],[-25.65,9.45],[-25.32,2.26],
+       [-24.86,-5.15],[-29.30,-6.96],[-29.30,-8.86]],
+      [[12.15,-9.45],[17.23,-11.70],[9.45,-12.15]],
+      [[-14.85,-1.35],[-12.15,1.35],[-20.25,1.35],[-25.65,6.75],[-31.05,4.05],[-32.10,7.47]],
+      [[1.35,-1.35],[0.89,-7.81],[-0.75,-12.15],[4.87,-12.15],[4.05,-17.55],[-3.66,-15.91],
+       [-9.45,-14.85],[-12.15,-20.25],[-14.09,-22.92]],
+      [[1.35,-1.35],[0.89,-7.81],[-0.75,-12.15],[4.87,-12.15],[4.87,-14.05],[6.75,-14.85],
+       [5.80,-21.14]],
+      [[13.60,3.28],[9.45,-4.05],[4.05,-1.35]],
+      [[14.47,-2.34],[9.45,-6.75],[9.07,-12.17],[9.45,-12.15]],
+    ];
+    // Foot-scuff map for the quads: soft on all four edges so end-to-end overlap
+    // blends, mottled grain like the sand itself, and faint drag grooves running
+    // along the path. Near-white rgb; instanceColor carries the trodden tint.
+    const FW = 64, FH = 32, scuffPx = new Uint8Array(FW * FH * 4);
+    for (let y = 0; y < FH; y++) for (let x = 0; x < FW; x++) {
+      const u = (x + .5) / FW, v = (y + .5) / FH;
+      const g = .86 + .28 * sh(x * 7 + y * 13);
+      const grooves = .87 + .13 * Math.pow(Math.sin(v * Math.PI * 5), 2);
+      const a = Math.pow(Math.sin(Math.PI * u), .7) * Math.pow(Math.sin(Math.PI * v), .8)
+        * g * grooves;
+      scuffPx.set([255 * g, 255 * g, 255 * g, 255 * a], (y * FW + x) * 4);
+    }
+    const scuffMap = new THREE.DataTexture(scuffPx, FW, FH, THREE.RGBAFormat);
+    scuffMap.magFilter = scuffMap.minFilter = THREE.LinearFilter;
+    // Mipmaps keep the grain from aliasing into dots when a trail is viewed from
+    // across the square; distant paths blur to a soft trodden band instead.
+    scuffMap.generateMipmaps = true;
+    scuffMap.minFilter = THREE.LinearMipmapLinearFilter;
+    scuffMap.needsUpdate = true;
+    // Trodden-earth tints per ground top: a shade darker and browner than the sand,
+    // road or tile each trail presses into.
+    const sandT = new THREE.Color(0xb8996f), roadT = new THREE.Color(0x8c7e63),
+      tileT = new THREE.Color(0x95866c);
+    const groundTone = (x, z) => {
+      if (x > plaza[0] && x < plaza[2] && z > plaza[1] && z < plaza[3]) return tileT;
+      for (const r of roads) if (x > r[0] && x < r[2] && z > r[1] && z < r[3]) return roadT;
+      return sandT;
+    };
+    // How many other routes pass within 2.4 m of a point: the crowd-traffic measure
+    // that pinches and darkens the trail where people concentrate.
+    const traffic = (ri, x, z) => {
+      let c = 0;
+      for (let j = 0; j < ROUTES.length; j++) {
+        if (j === ri) continue;
+        for (const [vx, vz] of ROUTES[j])
+          if ((vx - x) * (vx - x) + (vz - z) * (vz - z) < 5.76) c++;
+      }
+      return Math.min(2, c) / 2;
+    };
+    const cr = (p0, p1, p2, p3, t) => .5 * ((2 * p1 + (-p0 + p2) * t +
+      (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (-p0 + 3 * p1 - 3 * p2 + p3) * t * t * t));
+    const runs = [];   // [x, z, yaw, len, wide, color]
+    const _wc = new THREE.Color();
+    const runRoute = (ri, pts) => {
+      let total = 0;
+      for (let i = 0; i < pts.length - 1; i++)
+        total += Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]);
+      let walked = 0;
+      for (let i = 0; i < pts.length - 1; i++) {
+        const [x0, z0] = pts[Math.max(0, i - 1)], [x1, z1] = pts[i],
+          [x2, z2] = pts[i + 1], [x3, z3] = pts[Math.min(pts.length - 1, i + 2)];
+        const segLen = Math.hypot(x2 - x1, z2 - z1);
+        const n = Math.max(1, Math.round(segLen / .58));
+        for (let k = 0; k < n; k++) {
+          const t = k / n;
+          const x = cr(x0, x1, x2, x3, t), z = cr(z0, z1, z2, z3, t);
+          walked += segLen / n;
+          // Tangent from the smoothed curve, then a small lateral wander so the
+          // trail is never a ruler-straight groove.
+          const t2 = Math.min(1, t + .08);
+          const dx = cr(x0, x1, x2, x3, t2) - x, dz = cr(z0, z1, z2, z3, t2) - z;
+          const inv = 1 / (Math.hypot(dx, dz) || 1);
+          const tN = traffic(ri, x, z);
+          const off = (sh(i * 37 + k * 11) - .5) * .32;
+          const px = x - dz * inv * off, pz = z + dx * inv * off;
+          // Within ~2.5 m of either end the trail sits at a mouth and presses down.
+          const mouth = Math.max(Math.max(0, 1 - walked / 2.5),
+            Math.max(0, 1 - (total - walked) / 2.5));
+          runs.push([px, pz, Math.atan2(-dz, dx) + (sh(i * 47 + k) - .5) * .08,
+            1.05, (.55 + .26 * sh(i * 41 + k * 13)) * (1 - .16 * tN),
+            _wc.copy(groundTone(px, pz))
+              .multiplyScalar((.92 + .16 * sh(i * 53 + k * 3))
+                * (1 - .3 * tN) * (1 - .2 * mouth)).clone()]);
+        }
+      }
+    };
+    for (let ri = 0; ri < ROUTES.length; ri++) runRoute(ri, ROUTES[ri]);
+    const worn = new THREE.InstancedMesh(new THREE.PlaneGeometry(),
+      new THREE.MeshLambertMaterial({ map: scuffMap, transparent: true, opacity: .72, depthWrite: false }),
+      runs.length);
+    runs.forEach(([x, z, yaw, len, wide, c], i) => {
+      patch.position.set(x, groundY(x, z), z);
+      patch.rotation.set(-Math.PI / 2, yaw, 0, 'YXZ');
+      patch.scale.set(len, wide, 1);
+      patch.updateMatrix();
+      worn.setMatrixAt(i, patch.matrix);
+      worn.setColorAt(i, c);
+    });
+    worn.instanceMatrix.needsUpdate = true;
+    worn.instanceColor.needsUpdate = true;
+    worn.receiveShadow = true;
+    worn.frustumCulled = false;
+    worn.name = 'wornPaths';
+    scene.add(worn);
+  }
   plume(p.x(393), 2.6, p.z(222), 1);
 
+  // ---- the debris field: torn skin panels, strut bars, seat fragments and
+  // slivers fanned around both wreck groups and strung between them where the
+  // helicopter came apart. One trim batch carries every piece at a single draw
+  // call; pieces skip any footprint already held by a collider so nothing ends
+  // up standing inside a wall or planter. The two cargo containers placed in
+  // this block are the only new colliders here, and both sit against the
+  // wreckage where they merge with its hull instead of pinching a lane.
+  {
+    let seed = 29;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    const nose = [p.x(389.4), p.z(201.5)], tail = [p.x(397.9), p.z(245.5)];
+    const held = (x, z) => colliders.some(c => {
+      const min = c.min || c, max = c.max || c;
+      if (!min || (max.y ?? 0) < .5) return false;   // ground planes don't count
+      return x > min.x - .3 && x < max.x + .3 && z > min.z - .3 && z < max.z + .3;
+    });
+    const tints = [0x4b523c, 0x525a42, 0x3c423a, 0x2f3530, 0x494c40, 0x383e36,
+      0x62665c, 0x6d7168];   // bare alloy where the skin tore away
+    // Cargo remnants from the hold: one container blown open south of the nose,
+    // one section sheared low against the torn tail. Quarter-turned yaw keeps
+    // the cargo stencils on their long faces for paintCargo to letter. Placed
+    // before the scatter so its footprints are in colliders and no panel lands
+    // inside them.
+    p.container(p.x(376.5), p.z(175.8), 0, 0x5f6650, { hollow: true, len: 4.4 });
+    p.container(p.x(398.7), p.z(236.9), HALF_TURN, 0x8a5a40, { len: 3.6, h: 1.5 });
+    const field = [];
+    for (let i = 0; i < 170; i++) {
+      const pick = rnd();
+      let x, z;
+      if (pick < .4) {                                // fan around the nose tear
+        const a = rnd() * Math.PI * 2, r = 2.6 + Math.pow(rnd(), .7) * 7.5;
+        x = nose[0] + Math.cos(a) * r * .85; z = nose[1] + Math.sin(a) * r;
+      } else if (pick < .7) {                         // ring of the sheared tail
+        const a = rnd() * Math.PI * 2, r = 2.2 + Math.pow(rnd(), .7) * 6;
+        x = tail[0] + Math.cos(a) * r * .85; z = tail[1] + Math.sin(a) * r;
+      } else {                                        // the separation path between
+        const t = .1 + rnd() * .8, lat = (rnd() * 2 - 1) * (1.6 + rnd() * 4.5);
+        x = nose[0] + (tail[0] - nose[0]) * t + lat;
+        z = nose[1] + (tail[1] - nose[1]) * t + lat * .25;
+      }
+      if (held(x, z)) continue;
+      field.push([x, z]);
+    }
+    k.trim(scene, add => {
+      for (const [x, z] of field) {
+        const tint = tints[Math.floor(rnd() * tints.length)];
+        const kind = rnd(), yaw = rnd() * Math.PI;
+        if (kind < .34) {                             // hull skin panels
+          const w = .6 + rnd() * 1.3, d = 1 + rnd() * 1.6;
+          add(x, .05, z, w, .035, d, tint, [(rnd() - .5) * .5, yaw, (rnd() - .5) * .4]);
+        } else if (kind < .62) {                      // bent strut and rail bars
+          const len = 1.2 + rnd() * 2.2;
+          add(x, .07, z, .07 + rnd() * .05, .08, len, tint, [
+            (rnd() - .5) * .3, yaw + (rnd() - .5) * .8, (rnd() - .5) * .25]);
+        } else if (kind < .78 && field.length > 2) {  // seat fragments in pairs
+          const pan = rnd() * Math.PI;
+          add(x, .09, z, .5, .06, .48, 0x3f4a3e, [rnd() * .5 - .25, pan, (rnd() - .5) * .3]);
+          add(x + Math.sin(pan) * .3, .16, z + Math.cos(pan) * .3, .5, .46, .05, 0x44504a,
+            [1.9 + rnd() * .5, pan + Math.PI, (rnd() - .5) * .3]);
+        } else {                                      // slivers and crumpled chunks
+          const c = .1 + rnd() * .26;
+          add(x, c * .4, z, c, c * .7, c * (.7 + rnd()), tint,
+            [(rnd() - .5) * .8, rnd() * Math.PI, (rnd() - .5) * .8]);
+        }
+      }
+    });
+    k.paintCargo();
+  }
+
+  // ---- cargo spilled from the ramp: the forward fuselage tore its stern open
+  // on impact, so pallets and crates tumbled out across the sand behind it. One
+  // container landed half-open in the spill path with both end doors hanging,
+  // strapped crates of varied sizes scattered along the fan toward the open
+  // ground east of the wreck, and deck boards, stringers and slat fans fanned
+  // from the mouth with the density thickest at the ramp and thinning out as
+  // the cargo ran away. Every crate stays under the minimap silhouette height;
+  // all colliders sit in open sand clear of doorways, spawns and graph lanes,
+  // and one trim batch carries every pallet fragment in a single draw call.
+  {
+    const mx = p.x(389.4), mz = p.z(201.5);              // forward fuselage plan origin
+    const ax = Math.cos(-1.349), az = -Math.sin(-1.349); // its aft (ramp) axis
+    let seed = 97;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    // Torn-open container: set down across the spill southeast of the mouth so
+    // cargo runs out past both ends into the sand.
+    p.container(mx + 5.79, mz + 3.48, 1.45, 0x7d6c4e, { hollow: true, len: 4.0 });
+    const tints = [0x7a6a4a, 0x6f5f3f, 0x8a7a52, 0x75663f, 0x5c6248];
+    // Strapped crates: a cluster hard by the mouth where the load fell first,
+    // then a scatter wrapping around the container's west and south flanks;
+    // varied sizes, none over the 1.2m minimap silhouette line.
+    const crates = [
+      [-9.1, -5.4, .9], [-8.5, -6.4, 1.05], [-8.9, -4.4, .8], [-8.1, -5.9, .6],
+      [-9.6, -4.4, .7], [-7.9, -6.9, .85], [-7.6, -8.1, .8], [-8.6, -8.4, .95],
+      [-4.6, -9.4, .8], [-4.0, -9.3, .7],
+    ];
+    crates.forEach(([x, z, s], i) => k.crate(x, z, s, tints[i % tints.length]));
+    // Pallet debris: boards and stringers fan out of the mouth and bend east
+    // into the sand; a couple lean against the hull end while slat clusters
+    // mark pallets that collapsed under their own load.
+    k.trim(scene, add => {
+      const wood = [0x9c8a64, 0x8a7a52, 0x7a6a4a, 0x6b5c3e, 0xa4855e];
+      // The container's own footprint and every existing wreck collider are kept
+      // clear so no board ends up standing inside a wall or the sheared hold.
+      const inCont = (x, z) => {
+        const dx = x - (mx + 5.79), dz = z - (mz + 3.48);
+        const c = Math.cos(1.45), s = Math.sin(1.45);
+        return Math.abs(dx * c - dz * s) < 1.5 && Math.abs(dx * s + dz * c) < 2.35;
+      };
+      const held = (x, z) => colliders.some(cd => {
+        const min = cd.min || cd, max = cd.max || cd;
+        if (!min || (max.y ?? 0) < .5) return false;
+        return x > min.x - .3 && x < max.x + .3 && z > min.z - .3 && z < max.z + .3;
+      });
+      for (let i = 0; i < 44; i++) {
+        // Fan starts just past the ramp mouth and curves east into the court,
+        // bending around the sheared hold instead of through it.
+        const s = .8 + (i / 42) * 5.6, bend = Math.pow(s / 6.4, 1.5) * 4.2;
+        const cx = mx + ax * (4 + s) + bend, cz = mz + az * (4 + s);
+        const jx = (rnd() - .5) * (.6 + bend * 1.7), jz = (rnd() - .5) * (.6 + bend * 1.2);
+        if (inCont(cx + jx, cz + jz) || held(cx + jx, cz + jz)) continue;
+        const kind = rnd();
+        if (kind < .6) {                                  // deck boards lying flat
+          const len = 1.3 + rnd() * 1.7, yaw = rnd() * Math.PI;
+          add(cx + jx, .045, cz + jz, len, .06, .13 + rnd() * .08, wood[i % wood.length],
+            [0, yaw + (rnd() - .5) * .5, (rnd() - .5) * .12]);
+        } else if (kind < .85) {                          // stringer blocks
+          add(cx + jx, .09, cz + jz, .15 + rnd() * .06, .17, .45 + rnd() * .3,
+            wood[i % wood.length], [rnd() * .3 - .15, rnd() * Math.PI, 0]);
+        } else {                                          // collapsed slat fans
+          const fx = cx + jx, fz = cz + jz, yaw = rnd() * Math.PI;
+          for (let s = -2; s <= 2; s++)
+            add(fx + Math.cos(yaw) * s * .17, .04, fz + Math.sin(yaw) * s * .17,
+              1.15 + rnd() * .5, .05, .11, wood[(i + s + 5) % wood.length],
+              [0, yaw + (rnd() - .5) * .25, 0]);
+        }
+      }
+      // Boards propped off the hull cap and the container's west cap and south
+      // wall: azimuth orients them in plan, tilt lifts one end, and each centre
+      // sits half a board-length above its ground end.
+      add(-9.8, .6, -5.8, 2.15, .06, .14, wood[2], [0, 2.03, .59]);
+      add(-7.9, .7, -6.9, 1.62, .06, .13, wood[0], [0, -.245, 1.05]);
+      add(-5.6, .6, -8.9, 1.5, .07, .15, wood[3], [0, -1.57, .93]);
+    });
+  }
+
+  // ---- separation trail: the tail sheared off and tumbled away, dragging a
+  // path of small wreckage out behind it — peeled skin shards, wire harnesses
+  // spooling loose from torn conduit runs, rivet strips popping out of skin
+  // seams, one detached landing skid. Density is thickest at the shear end near
+  // the nose and thins with distance down the corridor; lateral spread widens
+  // as the pieces tumble. Every piece stays flat on the sand and none creates
+  // a collider, so the graph routes around the trail untouched, and one trim
+  // batch carries it all in a single draw call.
+  {
+    let seed = 73;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    const nose = [p.x(389.4), p.z(201.5)], tail = [p.x(397.9), p.z(245.5)];
+    const dx = tail[0] - nose[0], dz = tail[1] - nose[1];
+    const yawA = Math.atan2(-dz, dx);            // local +x aims down the shear path
+    const held = (x, z) => colliders.some(c => { // skip footprints already taken;
+      const min = c.min || c, max = c.max || c;  // exact containment only - small
+      if (!min || (max.y ?? 0) < .5) return false; // fragments may brush a prop's edge
+      return x > min.x && x < max.x && z > min.z && z < max.z;
+    });
+    const skin = [0x4b523c, 0x525a42, 0x3c423a, 0x494c40, 0x62665c, 0x6d7168];
+    const jacket = [0x23262a, 0x31352f, 0x3d423c, 0x57493a];
+    // Candidates thin out toward the tail: pow(1-t) acceptance keeps the tear
+    // end dense and lets the far end fade to a handful of stragglers.
+    const pieces = [];
+    for (let i = 0; i < 300; i++) {
+      const t = .04 + rnd() * .92;
+      if (rnd() > Math.pow(1 - t, 1.7) * .92 + .06) continue;
+      const lat = (rnd() * 2 - 1) * (.8 + 3 * Math.pow(t, .6));
+      const x = nose[0] + dx * t - dz / Math.hypot(dx, dz) * lat;
+      const z = nose[1] + dz * t + dx / Math.hypot(dx, dz) * lat;
+      if (held(x, z)) continue;
+      pieces.push([x, z, t]);
+    }
+    k.trim(scene, add => {
+      for (const [x, z, t] of pieces) {
+        const shrink = 1 - .45 * t, kind = rnd();
+        if (kind < .48) {                          // peeled hull-skin shards
+          const w = (.5 + rnd() * .8) * shrink, d = (.35 + rnd() * .6) * shrink;
+          add(x, .02 + rnd() * .03, z, w, .03, d, skin[Math.floor(rnd() * skin.length)], [
+            (rnd() - .5) * .6, yawA + (rnd() - .5) * 1.2, (rnd() - .5) * .5]);
+        } else if (kind < .70) {                   // wire harnesses walking the sand
+          let wx = x, wz = z, wyaw = yawA + (rnd() - .5) * 1.6;
+          const segs = 6 + Math.floor(rnd() * 7), step = .36 * shrink + .1;
+          for (let s2 = 0; s2 < segs; s2++) {
+            add(wx, .045, wz, step * .9, .05, .08 * shrink + .02,
+              jacket[s2 % jacket.length], [0, wyaw, 0]);
+            wx += Math.cos(wyaw) * step; wz += -Math.sin(wyaw) * step;
+            wyaw += (rnd() - .5) * .7;             // the run wanders as it drags
+          }
+          // A frayed conductor end curled up where the harness tore free.
+          add(wx, .08, wz, .26, .04, .04, 0x6b6f66, [1.3 + rnd() * .5, wyaw, 0]);
+        } else if (kind < .84) {                   // rivet strips peeling from a seam
+          const n = 6 + Math.floor(rnd() * 5), ry0 = yawA + (rnd() - .5) * 1.2;
+          for (let r2 = 0; r2 < n; r2++) {
+            const off = (r2 - n / 2) * .13;
+            add(x + Math.cos(ry0) * off, .045, z - Math.sin(ry0) * off,
+              .05 * shrink + .02, .05, .05 * shrink + .02,
+              r2 % 2 ? 0x6d7168 : 0x595e5a, [0, ry0, 0]);
+          }
+        } else {                                   // crumpled chunks of skin
+          const c = (.08 + rnd() * .18) * shrink;
+          add(x, c * .4, z, c, c * .7, c * (.7 + rnd()), skin[Math.floor(rnd() * skin.length)],
+            [(rnd() - .5) * .8, rnd() * Math.PI, (rnd() - .5) * .8]);
+        }
+      }
+    });
+    // One detached skid, well down the corridor: rails off their cross tubes at
+    // a yaw knocked from the path, one rail end kicked up by the impact. Kept
+    // under half a meter so nothing reads as an obstacle to a running route.
+    const spots = [[.62, -2.3], [.62, 2.3], [.5, -1.5], [.72, -2.9]].map(([st, lat]) => [
+      nose[0] + dx * st - dz / Math.hypot(dx, dz) * lat,
+      nose[1] + dz * st + dx / Math.hypot(dx, dz) * lat]);
+    const [sX0, sZ0] = spots.find(s => !held(s[0], s[1])) || spots[0];
+    // Prefer a footprint with clear sand all around so the skid reads as one
+    // object instead of disappearing into the scatter it shares the corridor with.
+    const clear = (x, z) => [[0, 0], [1.7, 0], [-1.7, 0], [0, 1.7], [0, -1.7]]
+      .every(([ax, az]) => !held(x + ax, z + az));
+    const spot = spots.find(s => clear(s[0], s[1])) || [sX0, sZ0];
+    const [sX, sZ] = spot;
+    const syaw = yawA + .5, dirX = Math.cos(syaw), dirZ = -Math.sin(syaw);
+    const pxX = Math.sin(syaw), pxZ = Math.cos(syaw);
+    // Bare aluminum where the skin tore away: reads against the painted hulls.
+    const skT = [0x757a76, 0x636864, 0x82878a];
+    k.trim(scene, add => {
+      for (const s of [-.55, .55]) {               // two rails, each broken in two
+        const ox = pxX * s, oz = pxZ * s;
+        add(sX - dirX * .9 + ox, .06, sZ - dirZ * .9 + oz, 1.8, .09, .09, skT[0], [0, syaw, 0]);
+        add(sX + dirX * .5 + ox, .14, sZ + dirZ * .5 + oz, .9, .08, .08, skT[1], [0, syaw, .55]);
+      }
+      add(sX + dirX * .2, .05, sZ + dirZ * .2, 1.4, .07, .07, skT[2], [0, syaw + Math.PI / 2, 0]);
+      add(sX - dirX * .6, .05, sZ - dirZ * .6, 1.3, .06, .06, skT[1], [0, syaw + Math.PI / 2, .4]);
+    });
+  }
 
   // ---- edge of town: walls between the buildings that close the map
   const edge = (list) => p.fence(list, 3.2, WALL);
@@ -6322,6 +7940,221 @@ function buildChinooksRest(scene, colliders) {
   storey(299.4, 214.2, 335, 261.7, RUIN, [[door(312)], [door(329)], [win(228), win(250)], [door(226), win(247)]], { roof: false });
   p.slab(p.x(299.4), p.z(214.2), p.x(318), p.z(232), H + .02, CEIL); p.slab(p.x(322), p.z(240), p.x(335), p.z(261.7), H + .02, CEIL);
   p.wall(299.4, 238, 318, 238, 2.1, RUIN); p.wall(318, 238, 318, 248, 1.2, RUIN);
+  // The shell took the roof off one half and left clean slab edges where it tore
+  // away: bent rebar curls out of those broken faces, rubble is heaped under the
+  // open half where the missing slab fell, and windblown dust drifts bank against
+  // the walls still standing and the two partition stubs. Trim-only — every piece
+  // rides an instanced batch with no collider, so the 312/329/226 doorways, the
+  // spawns and every graph lane stay open by construction, and nothing here is tall
+  // enough to read on the minimap or lift a waypoint off its ground.
+  {
+    let bs = 87421;
+    const rnd = () => ((bs = bs * 16807 % 2147483647) / 2147483647);
+    const mix = (hex, f) => {
+      const c = v => Math.max(0, Math.min(255, Math.round(v * f)));
+      return (c(hex >> 16 & 255) << 16) | (c(hex >> 8 & 255) << 8) | c(hex & 255);
+    };
+    const REBAR = [0x6b4a30, 0x7c563a, 0x59402e];
+    // ---- rebar prongs along the four broken slab edges. Plan-space edge lines:
+    // start point, direction along the edge, length in px and the outward normal
+    // (plan +u/+v map straight onto world +x/+z) that the prongs lean toward. Each
+    // base sits just inside the old slab so the bar appears to tear out of the face.
+    const bars = [];
+    for (const [start, dir, len, nrm] of [
+      [[300.6, 231.4], [1, 0], 16.0, [0, 1]],   // NW slab's south edge
+      [[317.3, 215.4], [0, 1], 15.2, [1, 0]],   // NW slab's east edge
+      [[322.8, 240.6], [1, 0], 11.2, [0, -1]],  // SE slab's north edge
+      [[322.5, 241.0], [0, 1], 19.2, [-1, 0]],  // SE slab's west edge
+    ]) {
+      const [nx, nz] = nrm;
+      for (let d = .6 + rnd() * 2; d < len; d += 2.6 + rnd() * 1.8) {
+        if (rnd() < .15) continue; // ragged: some of the mesh simply sheared away
+        const bx = p.x(start[0] + dir[0] * d), bz = p.z(start[1] + dir[1] * d);
+        const by = H - .08, th = .028 + rnd() * .014, col = REBAR[(rnd() * 3) | 0];
+        const push = (x, y, z, l, pitch, tx, tz) => bars.push(
+          { x, y, z, w: th, h: l, d: th, col, rot: [pitch, Math.atan2(tx, tz), 0] });
+        // First segment climbs out at a slant; the tip keeps curling, either hooking
+        // further over the edge or bending back down into the concrete.
+        const p1 = .1 + rnd() * .45, l1 = .3 + rnd() * .45;
+        push(bx + nx * Math.sin(p1) * l1 / 2, by + Math.cos(p1) * l1 / 2, bz + nz * Math.sin(p1) * l1 / 2,
+          l1, p1, nx, nz);
+        const ex = bx + nx * Math.sin(p1) * l1, ey = by + Math.cos(p1) * l1, ez = bz + nz * Math.sin(p1) * l1;
+        const curl = rnd() < .3 ? -(0.25 + rnd() * .3) : 0.5 + rnd() * 1.1;
+        const p2 = Math.max(.06, p1 + curl);
+        const side = (rnd() - .5) * 2.4, cs = Math.cos(side), ss = Math.sin(side);
+        const tx = nx * cs + nz * ss, tz = -nx * ss + nz * cs; // twist off the face
+        const l2 = .1 + rnd() * .2;
+        push(ex + tx * Math.sin(p2) * l2 / 2, ey + Math.cos(p2) * l2 / 2, ez + tz * Math.sin(p2) * l2 / 2,
+          l2, p2, tx, tz);
+      }
+    }
+    k.trim(scene, add => { for (const b of bars) add(b.x, b.y, b.z, b.w, b.h, b.d, b.col, b.rot); });
+    // ---- rubble under the open half. Sampling rejects everything still shaded by
+    // an intact slab corner and clears ~2.2 m around each doorway so no threshold
+    // gets buried; chips scatter off the broken edges, low mounds heave where
+    // fragments landed, and the largest pieces of the lost roof lie flat just
+    // outside its old footprint.
+    const CONCRETE = [0xa39478, 0x9c8f78, 0x8f7a5c, 0xb0a48e, 0x766652];
+    const chips = [];
+    const doorPts = [[p.x(312), p.z(214.2)], [p.x(329), p.z(261.7)], [p.x(335), p.z(226)]];
+    const openSpot = () => {
+      for (let i = 0; i < 48; i++) {
+        const u = 300.4 + rnd() * 33.9, v = 215.8 + rnd() * 44.4;
+        if ((u > 297.9 && u < 319.5 && v > 212.7 && v < 233.5) ||
+            (u > 320.5 && u < 336.5 && v > 238.5 && v < 263.2)) continue; // still under a slab
+        const x = p.x(u), z = p.z(v);
+        if (doorPts.some(([a, b]) => (x - a) ** 2 + (z - b) ** 2 < 5)) continue;
+        return [x, z];
+      }
+      return null;
+    };
+    for (let i = 0; i < 46; i++) {
+      const s = openSpot(); if (!s) continue;
+      const r = rnd(), big = r < .18, med = r < .55;
+      const w = big ? .3 + rnd() * .4 : med ? .18 + rnd() * .22 : .07 + rnd() * .1;
+      const h = big ? .16 + rnd() * .26 : med ? .1 + rnd() * .14 : .04 + rnd() * .06;
+      chips.push({ x: s[0], y: h * (.3 + rnd() * .35), z: s[1], w, h, d: w * (.6 + rnd() * .5),
+        col: mix(CONCRETE[(rnd() * 5) | 0], .82 + rnd() * .34),
+        rot: [(rnd() - .5) * (big ? .5 : .7), rnd() * Math.PI * 2, (rnd() - .5) * (big ? .5 : .7)] });
+    }
+    const mounds = [];
+    for (let i = 0; i < 8 && mounds.length < 5; i++) {
+      const s = openSpot(); if (!s) continue;
+      if (mounds.some(m => (m[0] - s[0]) ** 2 + (m[1] - s[1]) ** 2 < 9)) continue;
+      mounds.push(s);
+    }
+    for (const [mx, mz] of mounds) { // rings climbing toward the centre make a settled heap
+      const n = 7 + ((rnd() * 6) | 0), rad = .5 + rnd() * .45;
+      for (let i = 0; i < n; i++) {
+        const a = rnd() * Math.PI * 2, rr = rad * Math.sqrt(rnd());
+        const w = .12 + rnd() * .26, h = .08 + rnd() * .16;
+        chips.push({ x: mx + Math.cos(a) * rr, y: h * (.35 + (1 - rr / rad) * .55), z: mz + Math.sin(a) * rr,
+          w, h, d: w * (.6 + rnd() * .6), col: mix(CONCRETE[(rnd() * 5) | 0], .8 + rnd() * .3),
+          rot: [(rnd() - .5) * .6, rnd() * Math.PI * 2, (rnd() - .5) * .6] });
+      }
+    }
+    for (const [u, v, w, d] of [[306, 234.8, 1.5, 1], [319.3, 220, 1.1, .85], [327, 238.6, 1, 1.2], [321.2, 247, 1.2, .9]]) {
+      chips.push({ x: p.x(u), y: .06, z: p.z(v), w, h: .07, d,
+        col: mix(rnd() < .5 ? CEIL : CONCRETE[(rnd() * 5) | 0], .8 + rnd() * .3),
+        rot: [.06 + rnd() * .14, rnd() * Math.PI, (rnd() - .5) * .2] });
+    }
+    k.trim(scene, add => { for (const c of chips) add(c.x, c.y, c.z, c.w, c.h, c.d, c.col, c.rot); });
+    // ---- dust drifts banked against the remaining walls: inside faces along all
+    // four sides (keeping every doorway clear), plus both flanks of the two stub
+    // walls. Low and wide like drifted sand; smaller beds settle on top of each.
+    const driftMat = new THREE.MeshLambertMaterial({ color: 0xffffff, map: finishTexture('sand') });
+    const drifts = [];
+    // A drifted bank is not one flat box: a base bed with smaller layers settling
+    // on top of it, each yawed a hair off the last and leaning off true, reads as
+    // windblown sediment instead of a plank propped against the wall.
+    const pile = (cx, cz, len, alongX) => {
+      const lean = (rnd() - .5) * .16;
+      const bed = (L, D, hh, ox, oz, yaw) => drifts.push({
+        x: cx + ox, y: hh / 2, z: cz + oz,
+        w: alongX ? L : D, h: hh, d: alongX ? D : L,
+        col: mix(SAND, .9 + rnd() * .24), rot: [0, yaw, lean],
+      });
+      const dep = .7 + rnd() * .5;
+      bed(len, dep, .08 + rnd() * .06, 0, 0, (rnd() - .5) * .1);
+      if (rnd() < .8) bed(len * (.55 + rnd() * .3), dep * (.55 + rnd() * .2), .04 + rnd() * .05,
+        (rnd() - .5) * len * .3, (rnd() - .5) * .14, (rnd() - .5) * .16);
+      if (rnd() < .45) bed(len * (.3 + rnd() * .25), dep * .4, .03 + rnd() * .04,
+        (rnd() - .5) * len * .4, (rnd() - .5) * .2, (rnd() - .5) * .2);
+    };
+    const walk = (a0, a1, at, axis, keep) => { // plan coords along the wall; pile centre world `at`
+      let a = a0;
+      while (a < a1 - 2.5) {
+        const len = Math.min(2.5 + rnd() * 4.5, a1 - a);
+        if (!keep || keep(a, a + len))
+          pile(axis === 'x' ? p.x(a + len / 2) : at, axis === 'x' ? at : p.z(a + len / 2), len * .234, axis === 'x');
+        a += len + .3 + rnd() * 2.2; // banks nearly touch so they read as one drift
+      }
+    };
+    walk(300.5, 334, p.z(214.2) + .12 + .4, 'x', (a, b) => b < 307 || a > 317); // north wall, door at 312
+    walk(300.5, 334, p.z(261.7) - .12 - .4, 'x', (a, b) => b < 323 || a > 334); // south wall, door at 329
+    walk(215.5, 260.5, p.x(299.4) + .12 + .4, 'z');                              // west wall
+    walk(215.5, 260.5, p.x(335) - .12 - .4, 'z', (a, b) => b < 221 || a > 231);  // east wall, door at 226
+    walk(300, 317, p.z(238) + .12 + .4, 'x');                                    // stub flank, gap side
+    walk(300, 317, p.z(238) - .12 - .4, 'x');                                    // stub flank, intact side
+    walk(239, 247.5, p.x(318) + .12 + .4, 'z');                                  // stub flank, gap side
+    walk(239, 247.5, p.x(318) - .12 - .4, 'z');                                  // stub flank, other side
+    k.trim(scene, add => { for (const d of drifts) add(d.x, d.y, d.z, d.w, d.h, d.d, d.col, d.rot); }, driftMat);
+  }
+
+  // ---- dust motes in the light shafts. Sunlight that reaches indoors should
+  // carry visible dust with it: three volumes — the ground stairwell under the
+  // `up` ceiling hole, the sunlit column falling through the `up2` roof opening
+  // onto the top-floor landing, and the open half of the shelled house where the
+  // missing slab lets the full sky down. The sun sits at [28,42,18], so every
+  // metre of drop leans a shaft (-.667, -.429) in (x,z); the volumes shear with
+  // it instead of hanging straight. One additive Points batch of ~70 tiny points,
+  // no colliders: nothing here can block a doorway, spawn or graph lane, and the
+  // minimap never sees it. updateSmoke drifts each mote on slow detuned sines.
+  {
+    let ms = 913377;
+    const rnd = () => ((ms = (ms * 16807) % 2147483647) / 2147483647);
+    const moteTint = new THREE.Color(0xffe8c4);
+    const add = (x, y, z, bright) => motes.push({
+      x, y, z, bright,
+      ax: .03 + rnd() * .07, ay: .05 + rnd() * .1, az: .03 + rnd() * .07,
+      f1: .22 + rnd() * .3, f2: .18 + rnd() * .26, f3: .16 + rnd() * .24,
+      ph: rnd() * 40,
+    });
+    // Stairwell under `up`: no sky straight above it — the second storey covers
+    // this hole — so these read as faint airborne dust around the first flight's
+    // lamps rather than a beam. Dimmer, but still catching the eye at head height.
+    for (let i = 0; i < 30; i++)
+      add(mx + .4 + rnd() * 5.6, .35 + rnd() * (F2 - .8), mz - .6 + rnd() * 2.9, .25 + rnd() * .25);
+    // The `up2` shaft: sky opening in the top roof, falling onto the F2 floor.
+    // Lerp each mote between the hole's footprint and its sun-sheared shadow,
+    // bright — this is the beam that should visibly carry dust.
+    for (let i = 0; i < 34; i++) {
+      const t = rnd();
+      const y = F3 - .25 - t * (F3 - .4 - F2);
+      const h = F3 - .25 - y; // metres fallen since the opening
+      add(mx2 - 4.95 + 3.2 * t - .667 * h + (rnd() - .5) * .5,
+        y,
+        mz2 - 1.7 + 1.58 * t - .429 * h + (rnd() - .5) * .5,
+        .55 + rnd() * .4);
+    }
+    // The shelled house: fill the open half's airspace under the missing slab,
+    // rejecting the two corners still roofed. Sky-light there reads full strength.
+    for (let i = 0; i < 38; i++) {
+      const u = 303 + rnd() * 28, v = 218 + rnd() * 40;
+      if ((u < 318.4 && v < 232.4) || (u > 321.6 && v > 239.6)) continue;
+      add(p.x(u), .3 + rnd() * (H - .55), p.z(v), .4 + rnd() * .45);
+    }
+    // Bake the scatter into one buffer: warm sun tint per mote with its strength
+    // baked into vertex colours, so additive points glow at different levels.
+    const pos = new Float32Array(motes.length * 3), col = new Float32Array(motes.length * 3);
+    for (let i = 0; i < motes.length; i++) {
+      const m = motes[i];
+      pos[i * 3] = m.x; pos[i * 3 + 1] = m.y; pos[i * 3 + 2] = m.z;
+      col[i * 3] = moteTint.r * m.bright;
+      col[i * 3 + 1] = moteTint.g * m.bright;
+      col[i * 3 + 2] = moteTint.b * m.bright;
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    let sprite = null;
+    if (typeof document !== 'undefined') { // headless map checks have no canvas
+      const cv = document.createElement('canvas'); cv.width = cv.height = 32;
+      const cx = cv.getContext('2d'), grad = cx.createRadialGradient(16, 16, 0, 16, 16, 16);
+      grad.addColorStop(0, 'rgba(255,255,255,1)');
+      grad.addColorStop(.5, 'rgba(255,255,255,.6)');
+      grad.addColorStop(1, 'rgba(255,255,255,0)');
+      cx.fillStyle = grad; cx.fillRect(0, 0, 32, 32);
+      sprite = new THREE.CanvasTexture(cv);
+    }
+    moteMesh = new THREE.Points(geo, new THREE.PointsMaterial({
+      size: .13, map: sprite, transparent: true, opacity: .85, vertexColors: true,
+      blending: THREE.AdditiveBlending, depthWrite: false, sizeAttenuation: true }));
+    // The three volumes sit in separate rooms of two buildings; never cull the batch.
+    moteMesh.frustumCulled = false;
+    moteMesh.name = 'shaftMotes';
+    scene.add(moteMesh);
+  }
   // West house, its yard hut and the corner store.
   storey(268.6, 284, 315.6, 306.8, BLDG, [[door(300)], [door(282), win(303)], [win(295)], [door(301)]], { parapet: .4 });
   storey(268.6, 262, 283.1, 284, BLDG, [[win(276)], null, [door(272)], [door(271)]], { parapet: .4 });
@@ -6342,6 +8175,261 @@ function buildChinooksRest(scene, colliders) {
   storey(531.4, 271.7, 545.4, 298, SHOP, [[], [], null, [[284, 2]]]);
   storey(545.4, 266.7, 569.4, 298, SHOP, [[door(552)], [win(557)], null, [door(290)]], { parapet: .3 });
   lamp(538, 285, H - .1); lamp(557, 283, H - .1);
+
+  // ---- sand blown indoors: the drifts that bank against every exterior wall do
+  // not stop at the thresholds. What creeps through an opening settles inside too —
+  // low beds hugging the interior face of each doorway, drifted dust under the
+  // ground-floor windows and mounds around the foot of each straight flight. The
+  // `out` convention matches dressDoor: +1/-1 is the exterior side along world z
+  // for 'x' walls and x for 'z' walls, so the interior face sits at -out; every
+  // heap carries its shoulder a few centimetres into the stucco. All trim-only,
+  // one instanced batch, no colliders and nothing near step-up height, so no
+  // doorway, spawn or graph lane can feel it and waypoints still ground on the
+  // bare floor underneath.
+  {
+    let ss = 51729;
+    const rnd = () => ((ss = ss * 16807 % 2147483647) / 2147483647);
+    const mix = hex => {
+      const f = .86 + rnd() * .3, c = v => Math.max(0, Math.min(255, Math.round(v * f)));
+      return (c(hex >> 16 & 255) << 16) | (c(hex >> 8 & 255) << 8) | c(hex & 255);
+    };
+    const driftMat = new THREE.MeshLambertMaterial({ color: 0xffffff, map: finishTexture('sand') });
+    const heaps = [];
+    // One settled bed: a low box yawed a hair and leaning off true so it reads as
+    // drifted sediment rather than a plank propped in the doorway. The optional
+    // base lifts a crest layer onto the bank underneath it.
+    const bed = (cx, cz, L, D, hh, alongX, by = 0, yaw = (rnd() - .5) * .14) => heaps.push({
+      x: cx, y: by + hh / 2, z: cz, w: alongX ? L : D, h: hh, d: alongX ? D : L,
+      col: mix(SAND), rot: [0, yaw, (rnd() - .5) * .08],
+    });
+    // Heaps against one opening: a bank parallel to the wall inside it with a
+    // crest settled on top and a low drift trailing off one end. Doorways get the
+    // wide treatment; window sills only catch a little dust that tracks past them.
+    const heap = (cAlong, lAcross, axis, w, out, door) => {
+      const line = axis === 'x' ? p.z(lAcross) : p.x(lAcross); // wall-plane coordinate
+      const along = axis === 'x' ? p.x(cAlong) : p.z(cAlong);  // position along that wall
+      const D = door ? .7 + rnd() * .45 : .38 + rnd() * .26;
+      const L = door ? w + 1 + rnd() * .9 : w + .3 + rnd() * .5;
+      const o = .12 + D * .4, trail = (rnd() - .5) * L * .3; // one end trails the wind
+      // The inside of the door is -out: shoulders sit off the wall plane along the
+      // normal while the trail runs along the wall itself.
+      const at = (d, t) => (axis === 'x' ? [along + t, line + d] : [line + d, along + t]);
+      if (door) {
+        const h1 = .08 + rnd() * .05; // bank .08-.13 m, crest on top reaches ~.2
+        let m = at(-out * o, trail);
+        bed(m[0], m[1], L, D, h1, axis === 'x');
+        if (rnd() < .85) { const h2 = .04 + rnd() * .04; m = at(-out * o * .95, trail * .7); bed(m[0], m[1], L * (.4 + rnd() * .3), D * .6, h2, axis === 'x', h1); }
+        if (rnd() < .35) { m = at(-out * o * .55, -trail); bed(m[0], m[1], L * .3, D * .4, .03 + rnd() * .03, axis === 'x'); }
+      } else {
+        let m = at(-out * o, trail);
+        bed(m[0], m[1], L, D, .04 + rnd() * .025, axis === 'x');
+        if (rnd() < .5) { m = at(-out * o * .7, 0); bed(m[0], m[1], w * .45, D * .5, .03 + rnd() * .03, axis === 'x'); }
+      }
+    };
+    // Every exterior doorway of every enterable building. Doors between two indoor
+    // spaces get a heap on each side; the bare walk-through gaps count as doors.
+    for (const [a, b, ax, w, o] of [
+      [462, 161.7, 'x', 1.6, -1], [441, 218.7, 'x', 1.6, 1],          // main building
+      [180, 425.6, 'z', 1.6, -1], [196, 471.9, 'z', 1.6, 1],
+      [377, 146, 'x', 1.6, 1], [134, 404.9, 'z', 1.6, 1],             // north shop + annex link
+      [134, 404.9, 'z', 1.6, -1], [134, 414.2, 'z', 1.6, 1],          // ...and both faces of it
+      [312, 214.2, 'x', 1.6, -1], [329, 261.7, 'x', 1.6, 1],          // shelled house
+      [226, 335, 'z', 1.6, 1],
+      [300, 284, 'x', 1.6, -1], [282, 306.8, 'x', 1.6, 1],            // west house
+      [301, 315.6, 'z', 1.6, 1],
+      [272, 268.6, 'z', 1.6, -1], [271, 283.1, 'z', 1.6, 1],          // small west house
+      [276, 245, 'z', 1.6, 1],                                        // corner store
+      [380, 323.7, 'x', 1.6, 1], [309, 350.6, 'z', 1.6, -1],          // arcade block
+      [545, 210.8, 'x', 1.6, 1], [203, 533.9, 'z', 1.6, -1],          // garage house
+      [238, 503.1, 'z', 1.6, -1], [232, 531.4, 'z', 1.6, 1],          // east shop
+      [517, 248, 'x', 2, -1], [262, 499.4, 'z', 1.6, -1],             // L-block ground floor
+      [282, 531.4, 'z', 1.6, 1], [282, 531.4, 'z', 1.6, -1],          // ...and the link to K
+      [284, 545.4, 'z', 2, 1], [284, 545.4, 'z', 2, -1],           // ...and both faces of the bare gap on to the row houses
+      [552, 266.7, 'x', 1.6, -1], [290, 569.4, 'z', 1.6, 1],          // last house on the row
+    ]) heap(a, b, ax, w, o, true);
+    // Ground-floor windows: dust banks along the interior wall under each sill.
+    for (const [a, b, ax, w, o] of [
+      [460, 218.7, 'x', 1.7, 1], [198, 425.6, 'z', 1.7, -1], [210, 425.6, 'z', 1.7, -1],
+      [178, 471.9, 'z', 1.7, 1],                                       // main building
+      [392, 146, 'x', 1.7, 1], [126, 367.4, 'z', 1.7, -1],             // north shop
+      [247, 335, 'z', 1.7, 1], [228, 299.4, 'z', 1.7, -1], [250, 299.4, 'z', 1.7, -1], // shelled
+      [303, 306.8, 'x', 1.7, 1], [295, 268.6, 'z', 1.7, -1],           // west house
+      [276, 262, 'x', 1.7, -1],                                        // small west house
+      [290, 245, 'z', 1.7, 1],                                         // corner store
+      [315, 390.6, 'z', 1.7, 1],                                       // arcade block
+      [551, 186.7, 'x', 1.7, -1],                                      // garage house
+      [517, 224.7, 'x', 1.7, -1], [515, 298, 'x', 1.7, 1], [280, 499.4, 'z', 1.7, -1], // L-block
+      [557, 298, 'x', 1.7, 1],                                         // last house on the row
+    ]) heap(a, b, ax, w, o, false);
+    // Mounds around the foot of each straight flight: beds along both flanks and a
+    // low apron where the approach meets the floor.
+    const stairFoot = (fx, fz, dx, dz) => {
+      const px = -dz, pz = dx; // perpendicular to travel
+      for (const s of [-1, 1]) {
+        if (rnd() < .2) continue;
+        const L = .8 + rnd() * .7, D = .5 + rnd() * .35;
+        bed(fx - dx * .2 + px * s * (.85 + D * .1), fz - dz * .2 + pz * s * (.85 + D * .1),
+          L, D, .06 + rnd() * .07, false, (rnd() - .5) * .5);
+      }
+      if (rnd() < .7) bed(fx - dx * .8, fz - dz * .8, 1.4 + rnd(), .5 + rnd() * .3,
+        .04 + rnd() * .04, dx !== 0, (rnd() - .5) * .3);
+    };
+    stairFoot(p.x(425.6) + 1.3, p.z(161.7) + .9, 1, 0);   // main building
+    stairFoot(p.x(531.4) - .9, p.z(298) - 1.3, 0, -1);    // L-block
+    k.trim(scene, add => { for (const h of heaps) add(h.x, h.y, h.z, h.w, h.h, h.d, h.col, h.rot); }, driftMat);
+  }
+
+  // ---- door dressings. The gaps were clean voids with a sliver of casing; a
+  // sample of doors gets wooden frames and hinge straps, one leaf hangs off its
+  // lower hinge at the north shop, another stands open wedged by a crate at the
+  // corner store, and the southwest yard gate is boarded shut. Frames, hinges,
+  // leaves and the crate ride trim batches with no colliders, so spawns, doorways
+  // and graph lanes cannot feel them; only the boarded gate's planks are solid
+  // (a blocker across its opening), and the graph probe confirmed every lane
+  // survives without that passage.
+  const DW = 0x6a543a, DH = 0x2b2622, DLEAF = [0x7c6142, 0x8a7355, 0x6f5a40];
+  const dress = [], planks = [];
+  // dressDoor(centreAlong, lineAcross, axis, width, out): 'x' walls run along u at
+  // plan line v with the opening centred on u; 'z' walls mirror that. `out` is
+  // the exterior side (+1/-1) the leaf and straps face.
+  function dressDoor(cAlong, lAcross, axis, w, out, { hinges = true, bentHinge = false } = {}) {
+    const along = axis === 'x' ? p.x(cAlong) : p.z(cAlong), line = axis === 'x' ? p.z(lAcross) : p.x(lAcross);
+    const hw = w / 2;
+    const addD = (a, y, b, [sw, sh, sd], col, rot) => axis === 'x'
+      ? dress.push({ x: a, y, z: b, w: sw, h: sh, d: sd, col, rot })
+      : dress.push({ x: b, y, z: a, w: sd, h: sh, d: sw, col, rot });
+    // Jambs and head jamb sit proud of both faces and swallow the old casing.
+    for (const s of [-1, 1]) addD(along + s * (hw + .045), 1.17, line, [.09, 2.34, .40], DW);
+    addD(along, 2.245, line, [w + .19, .09, .40], DW);
+    if (!hinges) return { along, line, out, hw };
+    // Hinge straps: dark iron on the exterior face by one jamb. The bent-hinge
+    // variant keeps only the lower strap plus an upper one peeled off its screw.
+    const hx = along - hw - .03;
+    addD(hx, .38, line + out * .215, [.10, .17, .045], DH);
+    if (bentHinge) addD(hx, 1.62, line + out * .16, [.10, .17, .045], DH, [out * .9, 0, .5]);
+    else addD(hx, 1.72, line + out * .215, [.10, .17, .045], DH);
+    return { along, line, out, hw };
+  }
+  dressDoor(462, 161.7, 'x', 1.6, -1); // main building, crash-square face
+  dressDoor(196, 471.9, 'z', 1.6, 1);  // main building east
+  const shopD = dressDoor(377, 146, 'x', 1.6, 1, { bentHinge: true });
+  dressDoor(276, 245, 'z', 1.6, 1);    // corner store east, by the west spawns
+  dressDoor(300, 284, 'x', 1.6, -1);   // west house north
+  dressDoor(309, 350.6, 'z', 1.6, -1); // arcade west
+  dressDoor(545, 210.8, 'x', 1.6, 1);  // garage house south
+  dressDoor(312, 214.2, 'x', 1.6, -1); // shelled house north
+
+  // The shop's door hung off its one surviving lower hinge after the upper
+  // pair tore out: bottom edge still on the sand at the jamb, top fallen far
+  // out into the lane like a ramp nobody bothered to pull down.
+  {
+    const { along, line, out } = shopD;
+    dress.push({ x: along - .1, y: .89, z: line + out * .62, w: 1.5, h: 2.08, d: .06,
+      col: DLEAF[1], rot: [.6, .25, .05] });
+  }
+  // The corner store's door stands open on its hinges, held by a crate wedged
+  // against the free edge: swung out into the street, bottom edge on the sand.
+  {
+    const along = p.z(276), line = p.x(245), hw = .8;
+    // Hinge end sits on the south jamb, free edge swung out into the street at
+    // about 110 degrees; the crate is wedged under that free edge.
+    dress.push({ x: line + .70, y: 1.06, z: along - hw - .28, w: .06, h: 2.08, d: 1.5,
+      col: DLEAF[0], rot: [0, 1.95, 0] });
+    // The crate's top corner lands under the door's free edge so the leaf is
+    // visibly held open by it instead of just standing near it.
+    dress.push({ x: line + 1.22, y: .27, z: along - 1.30, w: .56, h: .54, d: .56, col: CRATE, rot: [0, .35, 0] });
+    dress.push({ x: line + 1.22, y: .56, z: along - 1.30, w: .62, h: .05, d: .62, col: DW, rot: [0, .35, 0] });
+  }
+  // Board the southwest yard gate shut: boards across the opening plus one
+  // diagonal brace, and a solid blocker so nobody can walk through it. The probe
+  // showed the graph routes every lane around this gate without losing a point.
+  {
+    const cx = p.x(251.8), cz = p.z(299.2);
+    for (let i = 0; i < 6; i++) {
+      const tone = .72 + .1 * ((i * 31) % 3);
+      planks.push({ x: cx, y: .3 + i * .34, z: cz + .16, w: 2.02, h: .24, d: .05,
+        col: new THREE.Color(tone, tone, tone), rot: [((i * 7919) % 5 - 2) * .008, (i % 2 ? 1 : -1) * .035, 0] });
+    }
+    planks.push({ x: cx, y: 1.2, z: cz + .21, w: 2.3, h: .22, d: .05, col: new THREE.Color(.62, .62, .62), rot: [0, 0, .55] });
+    for (const y of [.55, 1.25, 1.95]) for (const s of [-1, 1])
+      planks.push({ x: cx + s * .82, y, z: cz + .245, w: .035, h: .035, d: .02, col: new THREE.Color(0x241f19) });
+    k.blocker(cx, 1.12, cz, 1.98, 2.24, .44);
+  }
+  k.trim(scene, add => { for (const d of dress) add(d.x, d.y, d.z, d.w, d.h, d.d, d.col, d.rot); });
+  k.trim(scene, add => { for (const b of planks) add(b.x, b.y, b.z, b.w, b.h, b.d, b.col, b.rot); }, k.mat(PLY));
+
+
+  // ---- interior fit-out: every enterable building gets desks, cabinets and stock racks.
+  // Racks are trim-only, so they dress the rooms without ever becoming a collider.
+  const TAN = 0x6e6a5c, POST = 0x6b5238;
+  const goods = [0xb87a34, 0x7a8f3e, 0xa8452f, 0xc9a548];
+  let rs = 987654321, gi = 0;
+  const rnd = () => (rs = rs * 16807 % 2147483647) / 2147483647;
+  const rackBits = [];
+  const rack = (u, v, span, alongX, y0 = 0) => {
+    const cx = p.x(u), cz = p.z(v);
+    const n = Math.max(2, Math.round(span / 1.2) + 1);
+    for (let i = 0; i < n; i++) {
+      const t = -span / 2 + span * i / (n - 1);
+      if (alongX) rackBits.push([cx + t, y0 + .95, cz, .07, 1.9, .3, POST]);
+      else rackBits.push([cx, y0 + .95, cz + t, .3, 1.9, .07, POST]);
+    }
+    for (const py of [.32, .86, 1.4]) {
+      if (alongX) rackBits.push([cx, y0 + py, cz, span, .05, .3, POST]);
+      else rackBits.push([cx, y0 + py, cz, .3, .05, span, POST]);
+      let at = -span / 2 + .1;
+      while (at < span / 2 - .12) {
+        if (rnd() < .22) { at += .2 + rnd() * .4; continue; }
+        const bw = .16 + rnd() * .24, bh = .18 + rnd() * .26, bd = .22 + rnd() * .05;
+        const color = goods[gi++ % 4];
+        rackBits.push(alongX
+          ? [cx + at + bw / 2, y0 + py + .025 + bh / 2, cz, bw, bh, bd, color]
+          : [cx, y0 + py + .025 + bh / 2, cz + at + bw / 2, bd, bh, bw, color]);
+        at += bw + .05;
+      }
+    }
+  };
+  // Main building, ground floor: computer desks on the north and east walls, a filing run
+  // against the partition and stock racks along the west, east and partition walls.
+  p.desk(p.x(470), p.z(169), 1, 2.4, true);
+  p.desk(p.x(455), p.z(164), 2.4, 1, true);
+  p.cabinet(p.x(448), p.z(190.6), 2.6, .5, TAN);
+  p.desk(p.x(448), p.z(216.1), 2.2, 1, true);
+  p.cabinet(p.x(470), p.z(205), .5, 2.4, OLIVE);
+  rack(426.9, 176, 2.6, false);
+  rack(470.9, 185, 2.4, false);
+  rack(445, 192.4, 3, true);
+  // Upper floor: desks against the north and west walls, cabinets along the mid walls.
+  p.desk(p.x(431), p.z(164.5), 2.2, 1, true, F2);
+  p.desk(p.x(469), p.z(166.5), 1, 1.8, true, F2);
+  p.cabinet(p.x(437), p.z(186.3), 2.6, .5, TAN, F2);
+  p.desk(p.x(427.5), p.z(210), 1, 2.2, true, F2);
+  rack(452, 162.2, 2.4, true, F2);
+  rack(427, 197, 2.6, false, F2);
+  rack(435, 189.2, 2.6, true, F2);
+  // North shop: a counter by the annex door, a computer desk in the north corner and
+  // stock racks down the west, south and annex walls.
+  p.desk(p.x(401), p.z(120), 1, 2.6);
+  p.desk(p.x(372), p.z(111), 1, 1.8, true);
+  p.cabinet(p.x(399), p.z(108.1), 2, .5, OLIVE);
+  rack(368.4, 116, 2.1, false);
+  rack(384.2, 144.1, 1.4, true);
+  rack(409.5, 117.2, 1.8, true);
+  // Corner store: the counter faces the only door, with a computer desk behind it and
+  // stock down the west and south walls.
+  p.desk(p.x(236), p.z(269), 1, 2.6);
+  p.desk(p.x(214), p.z(280), 1, 2.2, true);
+  p.cabinet(p.x(225), p.z(267.6), 2.4, .5, TAN);
+  rack(212.1, 291.5, 2.4, false);
+  rack(230, 298.1, 5, true);
+  // Garage house: a computer desk by the north window, a workbench down the east wall,
+  // a cabinet east of the south door and one crate of parts.
+  p.desk(p.x(560.7), p.z(190), 2, 1, true);
+  p.desk(p.x(566), p.z(203.5), 1, 3);
+  p.cabinet(p.x(554.5), p.z(209.3), 2, .5, OLIVE);
+  k.crate(p.x(541), p.z(192), 1, CRATE);
+  rack(535.2, 192.5, 2.6, false);
+  k.trim(scene, add => { for (const b of rackBits) add(b[0], b[1], b[2], b[3], b[4], b[5], b[6]); });
 
   // ---- angled arcade: a colonnade along the front of a closed block
   const yaw = -Math.atan2(300.5 - 281.7, 443.1 - 375.1), ac = Math.cos(yaw), as = Math.sin(yaw);
@@ -6367,32 +8455,1583 @@ function buildChinooksRest(scene, colliders) {
     }
   });
   scene.add(arcade);
+  // ---- tarps strung between the arches: one canvas panel per bay, pegged to the
+  // column caps under the arch band and sagging belly-first toward the square; in
+  // bay four the wind has torn the lower cloth away and a tail still hangs from the
+  // top rope alone. Every tarp vertex stays above head clearance (lowest >= 2.35 m)
+  // and nothing here adds a collider, so doorways, spawns and graph lanes are
+  // untouched by construction.
+  {
+    const hasTarpDoc = typeof document !== 'undefined';
+    let tarpMat;
+    if (hasTarpDoc) {
+      // One 1024x256 atlas for both canvas halves: the left is plain sun-bleached
+      // weave, the right carries a sewn-in patch and a faded market-stripe remnant
+      // along its hem. Canvas y=0 is the cloth's top edge (hem stitches).
+      const cv = document.createElement('canvas');
+      cv.width = 1024; cv.height = 256;
+      const c2 = cv.getContext('2d');
+      let ts = 17; // every speckle/streak draws three values from hash(ts++)
+      // The square-facing side of the colonnade never sees the sun (it faces away),
+      // so the cloth is lit by hemisphere light only: keep the canvas on the bright
+      // end and the weathering overlays light, or it reads as a black hole.
+      c2.fillStyle = '#c6b491'; c2.fillRect(0, 0, 1024, 256);
+      c2.fillStyle = '#cfbd99'; c2.fillRect(512, 0, 512, 256);
+      for (let y = 0; y < 256; y += 2) { c2.fillStyle = 'rgba(120,102,70,.05)'; c2.fillRect(0, y, 1024, 1); }
+      for (let x = 3; x < 1024; x += 8 + (hash(ts++) * 6 | 0)) // vertical slubs in the weave
+        for (let sk = 0; sk < 2; sk++) {
+          c2.fillStyle = `rgba(116,98,66,${(.03 + hash(ts++) * .04).toFixed(3)})`;
+          c2.fillRect(x, hash(ts++) * 190, 1, 14 + (hash(ts++) * 46 | 0));
+        }
+      for (let f = 0; f < 9; f++) { // fold shadows running the length of the cloth
+        const fx = 20 + f * 115 + (hash(ts++) - .5) * 70, fw = 8 + hash(ts++) * 18;
+        c2.fillStyle = 'rgba(112,94,64,.05)'; c2.fillRect(fx, 0, fw, 256);
+        c2.fillStyle = 'rgba(238,228,202,.06)'; c2.fillRect(fx + fw, 0, 4, 256);
+      }
+      // Grey-green weather stains where the rain has run down.
+      for (let bl = 0; bl < 14; bl++) {
+        c2.fillStyle = `rgba(136,136,110,${(.04 + hash(ts++) * .05).toFixed(3)})`;
+        c2.beginPath();
+        c2.ellipse(hash(ts++) * 1024, 40 + hash(ts++) * 180, 14 + hash(ts++) * 40, 8 + hash(ts++) * 26, 0, 0, Math.PI * 2);
+        c2.fill();
+      }
+      // Faded market stripes near the bottom of the right half; grime washes over them.
+      for (let st = 0; st < 10; st++) {
+        c2.fillStyle = st % 2 ? 'rgba(168,92,74,.26)' : 'rgba(92,116,100,.2)';
+        c2.fillRect(540 + st * 52, 186, 40, 70);
+      }
+      const gr = c2.createLinearGradient(0, 150, 0, 256);
+      gr.addColorStop(0, 'rgba(96,80,56,0)'); gr.addColorStop(1, 'rgba(92,74,50,.3)');
+      c2.fillStyle = gr; c2.fillRect(0, 150, 1024, 106);
+      for (let sp = 0; sp < 900; sp++) { // sun-bleach and dirt speckles
+        c2.fillStyle = `rgba(${130 + (hash(ts++) * 50 | 0)},${108 + (hash(ts++) * 40 | 0)},${74 + (hash(ts++) * 30 | 0)},${(.04 + hash(ts++) * .07).toFixed(3)})`;
+        c2.fillRect(hash(ts++) * 1024, hash(ts++) * 256, 1 + (hash(ts++) * 2 | 0), 1);
+      }
+      const patch = (px, py, pw, ph, col, tilt) => { // sewn-on cloth with a stitch border
+        c2.save(); c2.translate(px + pw / 2, py + ph / 2); c2.rotate(tilt);
+        c2.fillStyle = col; c2.fillRect(-pw / 2, -ph / 2, pw, ph);
+        c2.strokeStyle = 'rgba(66,52,34,.75)'; c2.lineWidth = 2; c2.setLineDash([7, 6]);
+        c2.strokeRect(-pw / 2 + 3, -ph / 2 + 3, pw - 6, ph - 6);
+        c2.restore(); c2.setLineDash([]);
+      };
+      patch(596, 92, 138, 92, '#b3a17d', -.04);
+      patch(786, 168, 92, 62, '#bfad86', .05);
+      // Two widths of canvas sewn together mid-panel: seam plus stitch rows.
+      c2.strokeStyle = 'rgba(70,56,38,.4)'; c2.lineWidth = 1.5;
+      for (const sy of [88, 148]) {
+        c2.beginPath(); c2.moveTo(0, sy); c2.lineTo(1024, sy); c2.stroke();
+        c2.setLineDash([6, 5]);
+        c2.beginPath(); c2.moveTo(0, sy + 4); c2.lineTo(1024, sy + 4); c2.stroke();
+        c2.setLineDash([]);
+      }
+      c2.fillStyle = 'rgba(70,56,38,.55)'; c2.fillRect(0, 3, 1024, 2); // top rope hem seam
+      c2.strokeStyle = 'rgba(64,52,36,.7)'; c2.lineWidth = 1.5; c2.setLineDash([7, 5]);
+      c2.beginPath(); c2.moveTo(0, 10); c2.lineTo(1024, 10); c2.stroke(); c2.setLineDash([]);
+      tarpMat = new THREE.MeshLambertMaterial({ map: new THREE.CanvasTexture(cv), side: THREE.DoubleSide, vertexColors: true });
+      // The colonnade's square-facing side is permanent shade (the sun never touches
+      // this face), so a little emissive stands in for ambient bounce; without it the
+      // canvas reads as a black hole from the square.
+      tarpMat.emissive.setHex(0x1f1a12);
+    } else tarpMat = new THREE.MeshLambertMaterial({ color: 0xc6b491, side: THREE.DoubleSide, vertexColors: true });
+    // One merged mesh for all six panels plus the torn tail: 3 rows per column
+    // (top rope, middle, bottom hem), quads between adjacent columns.
+    const pos = [], uvs = [], ind = [], cols = [];
+    const NX = 13, ROWS = 3;
+    for (let i = 0; i < 6; i++) {
+      const b0 = pos.length / 3; // this bay's first vertex, globally numbered
+      const vAt = (j, r) => b0 + j * ROWS + r;
+      const x0 = -7.8 + i * 2.6 + .22, x1 = x0 + 2.16; // pegged just inside the column faces
+      const yA = 2.84 + (hash(i * 97 + 13) - .5) * .07, yB = 2.84 + (hash(i * 97 + 29) - .5) * .07;
+      const sagMid = 2.40 + hash(i * 97 + 41) * .06;   // belly depth of the bottom hem
+      const edgeGap = .12 + hash(i * 97 + 53) * .05;   // cloth width where it meets the pegs
+      const bow = .05 + hash(i * 97 + 67) * .06;       // outward swell at midspan
+      const topSag = .02 + hash(i * 97 + 71) * .03;    // rope dips a hair between pegs
+      const flare = .03 + hash(i * 97 + 83) * .05;     // extra outward tilt of the hem
+      const torn = i === 3;                            // this bay's lower cloth is gone
+      const bayT = .86 + hash(i * 17 + 3) * .24;       // per-bay tone so panels differ
+      const uBase = (i % 2 ? .5 : 0) + .05, uSpan = .40;
+      const skip = j => torn && j >= 4 && j <= 8;      // the hole left by the tear
+      for (let j = 0; j <= NX; j++) {
+        const s = j / NX, w4 = 4 * s * (1 - s);
+        const x = x0 + (x1 - x0) * s;
+        const zc = -5.55 - bow * w4 + (hash(i * 131 + j * 3) - .5) * .02;
+        const ty = yA + (yB - yA) * s - topSag * w4;
+        let by = (yA - edgeGap) + ((yB - edgeGap) - (yA - edgeGap)) * s
+          + (sagMid - ((yA + yB) / 2 - edgeGap)) * w4 + (hash(i * 131 + j * 7) - .5) * .03 * w4;
+        if (torn && (j === 3 || j === 10)) by += (hash(991 + j) - .5) * .14; // ragged tear points
+        const my = (ty + by) / 2 + (hash(i * 131 + j * 11) - .5) * .04 * w4;
+        const vt = bayT * (1 + (hash(i * 131 + j * 5) - .5) * .08);
+        pos.push(x, ty, zc, x, my, zc - .01 * w4, x, by, zc - flare * w4);
+        const u = uBase + s * uSpan;
+        uvs.push(u, .97, u, .52, u, .04);
+        cols.push(vt, vt, vt, vt, vt, vt, vt, vt, vt); // one triple per row vertex
+      }
+      for (let j = 0; j < NX; j++) {
+        if (skip(j)) continue;
+        for (let r = 0; r < ROWS - 1; r++) {
+          const a = vAt(j, r), b = vAt(j + 1, r), c = vAt(j + 1, r + 1), d = vAt(j, r + 1);
+          ind.push(a, b, c, a, c, d);
+        }
+      }
+      if (torn) { // the tail: still tacked along the top rope, tip torn and wind-blown
+        const base = pos.length / 3, NF = 4;
+        for (let kf = 0; kf <= NF; kf++) {
+          const s = (5 + kf * (NF - 1) / NF) / NX, w4 = 4 * s * (1 - s);
+          const x = x0 + (x1 - x0) * s;
+          const zc = -5.55 - bow * w4 + (hash(i * 131 + Math.round(s * NX) * 3) - .5) * .02;
+          const ty = yA + (yB - yA) * s - topSag * w4;
+          const hang = .14 + hash(701 + i * 23 + kf * 7) * .26;      // ragged tip depth
+          const lean = .10 + hash(733 + i * 29 + kf * 5) * .05;      // how far it blows out
+          pos.push(x, ty, zc, x, (ty + ty - hang) / 2, zc - lean * .45, x, ty - hang, zc - lean);
+          const u = uBase + s * uSpan;
+          uvs.push(u, .96, u, .62, u, .30);
+          cols.push(bayT, bayT, bayT, bayT, bayT, bayT, bayT, bayT, bayT);
+        }
+        for (let kf = 0; kf < NF; kf++)
+          for (let r = 0; r < ROWS - 1; r++) {
+            const a = base + kf * ROWS + r, b = base + (kf + 1) * ROWS + r;
+            ind.push(a, b, b + 1, a, b + 1, a + 1);
+          }
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
+    geo.setIndex(ind);
+    geo.computeVertexNormals();
+    const tarpMesh = new THREE.Mesh(geo, tarpMat);
+    tarpMesh.castShadow = tarpMesh.receiveShadow = true;
+    tarpMesh.userData.tarp = true;
+    arcade.add(tarpMesh);
+    k.trim(arcade, add => { // the pegs holding every corner down to the columns
+      for (let i = 0; i < 6; i++) {
+        const yA = 2.84 + (hash(i * 97 + 13) - .5) * .07, yB = 2.84 + (hash(i * 97 + 29) - .5) * .07;
+        add(-7.8 + i * 2.6 + .22, yA - .05, -5.52, .09, .12, 0x453a2e);
+        add(-7.8 + (i + 1) * 2.6 - .22, yB - .05, -5.52, .09, .12, 0x453a2e);
+      }
+    });
+  }
 
-  // ---- street clutter
+  // ---- street clutter. The true-flagged cars are burnt hulks — soot-shelled,
+  // sagging-roofed cover left behind where people fled; one was abandoned at
+  // the southwest crossroads so its hulk plugs the corner where the north-south
+  // lane meets the main street. Unflagged cars keep their paint.
   const OCH = 0x8a6a4a, GRY = 0x8a8478, BLU = 0x5d7280;
-  for (const [u, v, a, c] of [[320, 130, -.8, GRY], [365, 240, .45, OCH], [512, 171.7, .75, BLU], [483, 208, .05, GRY], [588, 190.5, .7, OCH],
-    [494.4, 316.7, .9, GRY], [592, 245.5, 0, BLU], [478, 269, -.8, OCH], [444.4, 250.5, 1.15, GRY], [253, 318, .35, OCH]]) p.car(p.x(u), p.z(v), a, c);
+  for (const [u, v, a, c, burnt] of [[320, 130, -.8, GRY], [365, 240, .45, OCH, true], [512, 171.7, .75, BLU],
+    [483, 208, .05, GRY, true], [588, 190.5, .7, OCH], [494.4, 316.7, .9, GRY], [592, 245.5, 0, BLU],
+    [478, 269, -.8, OCH, true], [444.4, 250.5, 1.15, GRY], [350, 326, .85, OCH, true]]) p.car(p.x(u), p.z(v), a, c, { burnt });
   for (const [u, v, a] of [[466.9, 246, .25], [432.4, 273, .1], [481.9, 158.5, 1.35], [573, 169.7, -1.1], [568, 164, -.4], [588.6, 291.7, -1.2],
     [575, 306.7, -.35], [577.6, 322.5, 0], [555, 326.2, .6], [534.4, 324.2, .25], [318, 336.7, .4]])
     p.turnedBox(p.x(u), p.z(v), .5, .95, 2.1, -a, 0xa39a88, 0, .45);
-  const stalls = [[449, 229, 0x3e6a4a], [456, 229, 0xb0433a], [300, 318, 0xb0433a], [309, 318, 0x3e6a4a], [548, 180, 0xb0433a], [562, 180, 0x3a5a78]];
-  for (const [u, v, c] of stalls) {
-    k.box(p.x(u), .5, p.z(v), 1.9, 1, .9, 0x8f6a4a);
-    k.trim(scene, add => {
-      add(p.x(u), 2.2, p.z(v), 2.2, .07, 1.6, c);
-      for (const a of [-1, 1]) for (const b of [-.7, .7]) add(p.x(u) + a, 1.1, p.z(v) + b, .07, 2.2, .07, 0x62432d);
-      for (let i = 0; i < 4; i++) add(p.x(u) - .7 + i * .46, 1.1, p.z(v), .36, .2, .6, [0xb87a34, 0x7a8f3e, 0xa8452f, 0xc9a548][i]);
+  // ---- market stalls: six canopied tables under striped canvas awnings, with
+  // goods heaped on every counter and piled at its feet, cargo crates stacked
+  // behind the rows and a hand-painted placard on each front. All woodwork and
+  // produce ride one trim batch; only the awnings, placards and the arcade
+  // notices are separate meshes, so dressing the stalls costs barely more draw
+  // calls than the bare boxes did. North of the square the two rows sit in the
+  // alleys behind them; at the north end the pair faces the road with a garage
+  // wall at its back, so their crates pile at the ends of the row instead.
+  const hasDoc = typeof document !== 'undefined';
+  const stalls = [[449, 229, 0x3e6a4a, 0, 0], [456, 229, 0xb0433a, 0, .08], [300, 318, 0xb0433a, 0, 0],
+    [309, 318, 0x3e6a4a, 0, .08], [548, 180, 0xb0433a, Math.PI, 0], [562, 180, 0x3a5a78, Math.PI, 0]];
+  let sSeed = 424242;
+  const srnd = () => ((sSeed = sSeed * 16807 % 2147483647) / 2147483647);
+  // Striped canvas: cream ground banded with the stall colour down the slope,
+  // plus weave lines and sun-bleach specks. One material per awning colour.
+  const stripeMats = new Map();
+  const stripeMat = hex => {
+    if (stripeMats.has(hex)) return stripeMats.get(hex);
+    const mat = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
+    if (hasDoc) {
+      const css = '#' + new THREE.Color(hex).getHexString();
+      const canvas = document.createElement('canvas');
+      canvas.width = 256; canvas.height = 128;
+      const ctx = canvas.getContext('2d');
+      for (let i = 0; i < 12; i++) {
+        ctx.fillStyle = i % 2 ? '#e4d9bd' : css;
+        ctx.fillRect(i * 256 / 12, 0, 256 / 12 + 1, 128);
+      }
+      for (let y = 0; y < 128; y += 3) { ctx.fillStyle = 'rgba(96,78,54,.07)'; ctx.fillRect(0, y, 256, 1); }
+      for (let i = 0; i < 260; i++) {
+        ctx.fillStyle = `rgba(122,100,70,${(.04 + srnd() * .07).toFixed(3)})`;
+        ctx.fillRect(srnd() * 256, srnd() * 128, 2, 1);
+      }
+      mat.map = new THREE.CanvasTexture(canvas);
+    } else mat.color.setHex(hex);
+    stripeMats.set(hex, mat);
+    return mat;
+  };
+  // One sloped canopy with a sagging middle and a valance hanging off the front
+  // edge, shared by all six stalls: u runs across the stripes, v down the slope.
+  // Front is +z before the stall's own rotation.
+  const awnGeo = (() => {
+    const rows = [[-.75, 2.5], [-.3, 2.36], [.25, 2.21], [.8, 2.06], [.84, 1.72]], W = 2.44;
+    const pos = [], uv = [], idx = [];
+    rows.forEach(([z, y], r) => {
+      for (const x of [-W / 2, W / 2]) { pos.push(x, y, z); uv.push(x < 0 ? 0 : 1, r / 4); }
     });
+    for (let r = 0; r < 4; r++) idx.push(r * 2, r * 2 + 1, r * 2 + 2, r * 2 + 1, r * 2 + 3, r * 2 + 2);
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    geo.setIndex(idx);
+    geo.computeVertexNormals();
+    return geo;
+  })();
+  const signGeo = new THREE.PlaneGeometry(1.24, .6);
+  // Hand-painted placards: cream board, colour border, tilted brush lettering
+  // and a price line, weathered with specks and chipped corner nails.
+  const signNames = [['FRESH DATES', '5 RIYAL / KG'], ['SPICE BAZAAR', 'WEIGHTS & MEASURES'],
+    ['OLIVES IN OIL', 'JARS · BY THE DOZEN'], ['GRAIN & BEANS', 'FRESH MILLED'],
+    ['TEA AND SUGAR', 'AND MINT LEAVES'], ['CLOTH AND ROPE', 'MEASURED AT COUNTER']];
+  const signTex = i => {
+    if (!hasDoc) return null;
+    const canvas = document.createElement('canvas');
+    canvas.width = 512; canvas.height = 256;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#e8ddc0';
+    ctx.fillRect(0, 0, 512, 256);
+    ctx.strokeStyle = '#7a4a2c';
+    ctx.lineWidth = 10;
+    ctx.strokeRect(14, 14, 484, 228);
+    ctx.translate(256, 118);
+    ctx.rotate(-.02);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#8c3a24';
+    ctx.font = 'italic bold 58px Georgia';
+    ctx.fillText(signNames[i][0], 0, -34, 440);
+    ctx.fillStyle = '#3f4a36';
+    ctx.font = 'bold 34px Georgia';
+    ctx.fillText(signNames[i][1], 0, 44, 420);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    for (let n = 0; n < 140; n++) {
+      ctx.fillStyle = `rgba(110,86,58,${(.05 + srnd() * .09).toFixed(3)})`;
+      ctx.fillRect(srnd() * 512, srnd() * 256, 3, 2);
+    }
+    for (const [x, y] of [[20, 20], [488, 20], [20, 232], [488, 232]]) {
+      ctx.fillStyle = 'rgba(60,44,30,.5)';
+      ctx.fillRect(x - 4, y - 4, 10, 10);
+    }
+    return new THREE.CanvasTexture(canvas);
+  };
+  const stallBits = [];
+  for (let si = 0; si < stalls.length; si++) {
+    const [u, v, c, rot, lift] = stalls[si];
+    const px = p.x(u), pz = p.z(v);
+    k.box(px, .5, pz, 1.9, 1, .9, 0x8f6a4a);
+    // Local stall frame: +z is the open front; a stall turned to face the other
+    // way mirrors both axes so goods, sign and awning all turn with it.
+    const W2 = (lx, lz) => rot ? [px - lx, pz - lz] : [px + lx, pz + lz];
+    const add = (a, b, cc, d, e, f, g) => { const [X, Z] = W2(a, b); stallBits.push([X, cc, Z, d, e, f, g]); };
+    // Poles: the rear pair carries the high edge of the slope (raised with any
+    // canopy lift so the cloth still meets its poles), the front the low.
+    for (const sx of [-1, 1]) {
+      add(sx, -.7, (2.5 + lift) / 2, .09, 2.5 + lift, .09, 0x6b4a30);
+      add(sx, .7, 1.0, .09, 2.0, .09, 0x6b4a30);
+    }
+    // Battens across the counter front so the big face reads as joinery.
+    for (const bx of [-.6, 0, .6]) add(bx, .47, .5, .1, .96, .04, 0x7a5a3c);
+    // Goods on the counter: open crates, trays with their produce proud, sacks
+    // stood upright and low heaps, all different shapes and tones.
+    const tone = [0xb87a34, 0x7a8f3e, 0xa8452f, 0xc9a548, 0x8a6a3a, 0x6a7f3a];
+    for (let i = 0; i < 6; i++) {
+      const x = -.78 + i * .31, t = srnd();
+      if (t < .34) add(x, 0, 1.14, .28, .28, .5, tone[(i + si) % 6]);
+      else if (t < .62) {
+        add(x, 0, 1.06, .3, .1, .55, 0x9a7a4a);
+        add(x, 0, 1.18, .24, .16, .48, tone[(i + si + 1) % 6]);
+      } else if (t < .82) add(x, -.05, 1.21, .22, .42, .3, 0x8f7a50);
+      else {
+        add(x, .08, 1.07, .3, .14, .34, tone[(i + si) % 6]);
+        add(x + .06, -.06, 1.2, .2, .14, .26, tone[(i + si + 2) % 6]);
+      }
+    }
+    // Goods at the feet under the counter: a slatted crate with its contents
+    // showing, sacks stacked against a leg and one crate on its side.
+    add(-.9, .75, .16, .6, .32, .4, 0x8a6a42);
+    add(-.9, .75, .42, .5, .24, .32, tone[(si + 3) % 6]);
+    add(.55, -.75, .18, .5, .36, .44, 0x9a8a62);
+    add(.62, -.7, .51, .42, .3, .4, 0xb0a078);
+    add(1.0, .3, .2, .44, .4, .46, 0x7a6a4a);
+    // Placard hung high on two posts so it clears the goods on the counter; the
+    // posts and board back ride in the trim batch, only the painted face is a mesh.
+    for (const sx of [-.85, .85]) add(sx, .95, 1.15, .06, 2.3, .06, 0x6b4a30);
+    add(0, .98, 1.95, 1.3, .66, .05, 0x7a5c3a);
+    if (hasDoc) {
+      const awn = new THREE.Mesh(awnGeo, stripeMat(c));
+      awn.position.set(px, lift, pz);
+      awn.rotation.y = rot;
+      awn.castShadow = true;
+      scene.add(awn);
+      const tex = signTex(si);
+      if (tex) {
+        const [X, Z] = W2(0, 1.04);
+        const face = new THREE.Mesh(signGeo, new THREE.MeshLambertMaterial({ map: tex }));
+        face.position.set(X, 1.95, Z);
+        face.rotation.y = rot;
+        scene.add(face);
+      }
+    }
   }
+  k.trim(scene, add => { for (const b of stallBits) add(b[0], b[1], b[2], b[3], b[4], b[5], b[6]); });
+  // Cargo crates stacked behind the rows: weathered shipping crates two high at
+  // most, so nothing new reads on the minimap or blocks a lane.
+  const crateTints = [0x6a7058, 0x8a5a40, 0x586066, 0x7a6a4a];
+  let csSeed = 99;
+  const cRnd = () => ((csSeed = csSeed * 16807 % 2147483647) / 2147483647);
+  const crateStack = (x, z, hs) => {
+    let y = 0;
+    for (const h of hs) {
+      p.container(x, z, (cRnd() - .5) * .14, crateTints[csSeed % 4], { len: .8 + cRnd() * .3, h, y });
+      csSeed += 7;
+      y += h;
+    }
+  };
+  crateStack(3.6, -5.7, [.58, .5]); crateStack(5.9, -5.5, [.62]);
+  crateStack(-31, 14.85, [.58, .5]); crateStack(-28.2, 15.3, [.62]);
+  crateStack(23.6, -15.6, [.58, .5]); crateStack(31.5, -15.7, [.58, .5]);
+  // ---- paved plaza at the approach: cracked tile over packed sand in front of the
+  // main building's south face, tiles missing where feet and wheels wore through,
+  // free edges snapped ragged back into raw sand, windblown drifts filling the grout
+  // lines. Floor dressing only: two trim batches (tile finish, plain sand), no
+  // colliders and nothing tall enough to show on the minimap or ground a waypoint.
+  {
+    let ps = 51277;
+    const prnd = () => ((ps = ps * 16807 % 2147483647) / 2147483647);
+    const X0 = -6, X1 = 10.5, Z0 = -6.97, Z1 = 4, PITCH = 1.26, TILE = 1.2, TH = .05;
+    const tiles = [], drifts = [];
+    const mix = (hex, f) => {
+      const c = v => Math.max(0, Math.min(255, Math.round(v * f)));
+      return (c(hex >> 16 & 255) << 16) | (c(hex >> 8 & 255) << 8) | c(hex & 255);
+    };
+    const ncx = Math.floor((X1 - X0) / PITCH), nrz = Math.floor((Z1 - Z0) / PITCH);
+    // trim batches use a plain BoxGeometry, whose per-face UVs would squeeze the
+    // six-metre tile texture into each slab; clone it at quarter repeat so the
+    // paver pattern keeps its true scale and grout lines meet across slabs. White
+    // base materials let each instance colour carry the tone on its own.
+    const tileTex = finishTexture('tile').clone();
+    tileTex.repeat.set(.25, .25);
+    const tileRelief = reliefTexture('tile').clone();
+    tileRelief.repeat.set(.25, .25);
+    const paveMat = new THREE.MeshPhongMaterial({ color: 0xffffff, map: tileTex, normalMap: tileRelief, shininess: 12, specular: 0x070706 });
+    const driftMat = new THREE.MeshLambertMaterial({ color: 0xffffff, map: finishTexture('sand') });
+    const tile = (x, z, w, d, rot) =>
+      tiles.push([x, TH / 2 + (prnd() - .5) * .014, z, w, TH, d, mix(0xa39478, .86 + prnd() * .34), rot]);
+    for (let ci = 0; ci < ncx; ci++) for (let cj = 0; cj < nrz; cj++) {
+      const cx = X0 + PITCH * (ci + .5), cz = Z0 + PITCH * (cj + .5);
+      const wx = TILE, wz = TILE;
+      let ox = cx, oz = cz;
+      const roll = prnd();
+      if (roll < .07) { // missing tile: sunken sand shows through the hole
+        drifts.push([cx, .017, cz, wx - .26, .034, wz - .26, mix(SAND, .78)]);
+        continue;
+      }
+      const yaw = (prnd() - .5) * .06, tilt = [(prnd() - .5) * .04, 0, (prnd() - .5) * .04];
+      if (cj === nrz - 1 || ci === 0 || ci === ncx - 1) { // free edge: slabs snapped short or gone
+        if (prnd() < .14) continue;
+        if (prnd() < .5) {
+          const s = .1 + prnd() * .3;
+          if (ci === 0) { ox += s / 2; } else if (ci === ncx - 1) { ox -= s / 2; } else oz += s / 2;
+          // two stacked slabs at a slight yaw so the lip reads as blown sand, not a plank
+          const lip = (x, z, w, d) => {
+            drifts.push([x, .02, z, w, .04, d, mix(SAND, .88 + prnd() * .1), [0, (prnd() - .5) * .1, 0]]);
+            drifts.push([x + (prnd() - .5) * .12, .026, z + (prnd() - .5) * .12, w * .6, .052, d * .6, mix(SAND, .94), [0, (prnd() - .5) * .16, 0]]);
+          };
+          if (ci === 0) lip(ox - wx / 2 - .22, oz, .44, wz + .18);
+          else if (ci === ncx - 1) lip(ox + wx / 2 + .22, oz, .44, wz + .18);
+          else lip(ox, oz + wz / 2 + .22, wz + .18, .44);
+        }
+      }
+      if (prnd() < .16) { // cracked across one grain into settled fragments
+        const alongX = prnd() < .5, n = prnd() < .3 ? 3 : 2;
+        for (let q = 0; q < n; q++) {
+          const f0 = q / n + .02, f1 = (q + 1) / n - .02;
+          if (alongX) tile(ox + (f0 + f1 - 1) / 2 * wx, oz + (prnd() - .5) * .06, (f1 - f0) * wx, wz - .04,
+            [tilt[0] + (prnd() - .5) * .05, yaw, tilt[2]]);
+          else tile(ox + (prnd() - .5) * .06, oz + (f0 + f1 - 1) / 2 * wz, wx - .04, (f1 - f0) * wz,
+            [tilt[0], yaw, tilt[2] + (prnd() - .5) * .05]);
+        }
+      } else tile(ox, oz, wx, wz, [tilt[0], yaw, tilt[2]]);
+    }
+    for (let i = 0; i < 12; i++) { // drifts heaped along the grout lines
+      const cx = X0 + PITCH * (1 + Math.floor(prnd() * (ncx - 2)) + .5), cz = Z0 + PITCH * (1 + Math.floor(prnd() * (nrz - 2)) + .5);
+      if (prnd() < .5) drifts.push([cx, .03, cz + PITCH / 2, PITCH * (1.4 + prnd()), .05, .2, mix(SAND, .86 + prnd() * .18), [0, (prnd() - .5) * .05, 0]]);
+      else drifts.push([cx + PITCH / 2, .03, cz, .2, .05, PITCH * (1.4 + prnd()), mix(SAND, .86 + prnd() * .18), [0, (prnd() - .5) * .05, 0]]);
+    }
+    for (let i = 0; i < 4; i++) { // tiles that rolled off the edge onto the sand
+      tile(X0 + .5 + prnd() * (X1 - X0 - 1), Z1 - .4 + prnd() * 1.6, TILE, TILE,
+        [(prnd() - .5) * .12, prnd() * Math.PI, (prnd() - .5) * .12]);
+    }
+    k.trim(scene, add => { for (const t of tiles) add(...t); }, paveMat);
+    k.trim(scene, add => { for (const d of drifts) add(...d); }, driftMat);
+  }
+  // ---- street furniture on the square: benches, two dumpsters, a leaning news
+  // stand and four planters dressing the crash-side plaza edge and the sand strip
+  // along the arcade front, in the desert palette of the arena constants. The whole
+  // kit rides one shadowed instanced batch (a single draw call); every collider
+  // stays low - seat height for benches and planters, knee height for the skips -
+  // so no doorway, spawn hull or graph lane is pinched and nothing new reads on
+  // the minimap.
+  {
+    let fs = 31337;
+    const rnd = () => ((fs = (fs * 16807) % 2147483647) / 2147483647);
+    const WOOD = 0x9c7c52, WOODD = 0x6b4a30, IRON = 0x4a4438, STEEL = 0x5a6248,
+          PAPER = 0xcfc6ae, RUST = 0x7c4a33, SOIL = 0x6f5a3e, STRAW = 0xb09a62;
+    // Tone jitter: repeated slats, ribs and paper sheets sit at slightly
+    // different exposures so no two read as one printed copy.
+    const tone = (hex, f) => {
+      const c = v => Math.max(0, Math.min(255, Math.round(v * f)));
+      return (c(hex >> 16 & 255) << 16) | (c(hex >> 8 & 255) << 8) | c(hex & 255);
+    };
+    const FURN = [];
+    // Local metre frame -> world, the same transform plot() lays structures down:
+    // a prop's own +x is its long axis, its sitters face local +z.
+    const frame = (cx, cz, ry) => {
+      const c = Math.cos(ry), s = Math.sin(ry);
+      return (lx, y, lz, w, h, d, col, rot = null) => FURN.push({
+        x: cx + lx * c + lz * s, y, z: cz - lx * s + lz * c, w, h, d, c: col,
+        rot: rot ? [rot[0], ry + (rot[1] || 0), rot[2] || 0] : [0, ry, 0],
+      });
+    };
+    // Axis-aligned hull of a yawed rectangle, for the blockers below.
+    const hull = (ry, hl, hd) => {
+      const c = Math.abs(Math.cos(ry)), s = Math.abs(Math.sin(ry));
+      return [c * hl + s * hd, s * hl + c * hd];
+    };
+    // ---- benches: iron side frames carrying three wood seat slats and two back
+    // slats; the west pair faces the wreck line, the arcade pair sits in front of
+    // the colonnade with its backs to the columns.
+    const bench = (cx, cz, ry) => {
+      const F = frame(cx, cz, ry);
+      for (const e of [-.84, .84]) {
+        F(e, .23, .19, .05, .46, .07, IRON);                       // front leg
+        F(e, .49, -.2, .06, .98, .07, tone(IRON, 1.15 + rnd() * .2)); // back post
+      }
+      F(0, .43, 0, 1.74, .05, .07, IRON);                           // seat rail
+      for (let j = 0; j < 3; j++)
+        F(0, .475, (j - 1) * .16, 1.86, .05, .13, tone(WOOD, .92 + rnd() * .18));
+      for (let j = 0; j < 2; j++)
+        F(0, .74 + j * .19, -.27, 1.86, .12, .05, tone(WOOD, .92 + rnd() * .18), [-.1, 0, 0]);
+      const [hx, hz] = hull(ry, .95, .3);
+      k.blocker(cx, .25, cz, hx * 2, .5, hz * 2);
+    };
+    bench(-6.9, .9, -Math.PI / 2 + .05); bench(-6.6, -2.1, -Math.PI / 2 - .04);
+    bench(-5.2, 5.5, -.71); bench(-11.6, 4.2, -1.84);
+    // ---- dumpsters on the crash side: skid runners, a ribbed steel body with a
+    // dented lid and rust blooming up from the sand line. The hull stops at knee
+    // height so corridor rays glide over it even though the bin blocks bodies.
+    const skip = (cx, cz, ry) => {
+      const F = frame(cx, cz, ry);
+      for (const e of [-.33, .33]) F(0, .06, e, 1.82, .12, .16, IRON);   // skids
+      F(0, .53, 0, 1.7, .82, .88, tone(STEEL, .9 + rnd() * .1));          // body
+      for (const y of [.27, .47, .67]) for (const e of [-.45, .45])
+        F(0, y, e, 1.72, .05, .03, tone(STEEL, .78 + rnd() * .16));       // side ribs
+      for (const e of [-.85, .85]) F(e, .45, 0, .03, .6, .74, tone(STEEL, .8 + rnd() * .15));
+      F((rnd() - .5) * .08, .97, (rnd() - .5) * .06, 1.78, .06, .92,
+        tone(STEEL, 1.04 + rnd() * .1), [.04, 0, .03]);                    // dented lid
+      for (let i = 0; i < 6; i++) {                                        // rust blooms
+        const side = rnd() < .5 ? -.448 : .448;
+        F((rnd() - .5) * 1.5, .18 + rnd() * .58, side, .12 + rnd() * .2,
+          .08 + rnd() * .14, .02, tone(RUST, .75 + rnd() * .5), [0, 0, (rnd() - .5) * .3]);
+      }
+      const [hx, hz] = hull(ry, .93, .48);
+      k.blocker(cx, .3, cz, hx * 2, .6, hz * 2);
+    };
+    skip(-15.8, -4.2, .32); skip(-19.6, -7.6, -.55);
+    // ---- the leaning news stand on the soft sand at the crash-side plaza edge:
+    // wood sides and a counter, a tilted rack of papers over it, a plank sign hung
+    // crooked above, one roof plank slipped off and papers blown loose in front.
+    // It has settled into the sand at a tilt with drift mounds packed against its
+    // sunk corner; its hull stays low so no corridor ray clips it.
+    const kiosk = (cx, cz, ry) => {
+      const F0 = frame(cx, cz, ry), lean = -.1;
+      // Every piece leans with its height and sinks with its base, so the stand
+      // tips into soft sand rather than perching straight on it.
+      const F = (lx, y, lz, w, h, d, col, rot = null) =>
+        F0(lx, y - .05, lz + lean * y, w, h, d, col, rot ? [rot[0] + lean, rot[1], rot[2]] : [-lean, 0, 0]);
+      for (const e of [-.72, .72]) F(e, .62, -.04, .06, 1.24, .6, tone(WOODD, .9 + rnd() * .15));
+      F(0, .66, -.31, 1.5, 1.2, .05, tone(WOODD, 1.05 + rnd() * .1));      // back against the wall
+      F(0, .92, .1, 1.56, .05, .62, tone(WOOD, .95 + rnd() * .12));        // counter
+      F(0, .85, .4, 1.56, .1, .04, WOODD);                                 // counter lip
+      F(0, .3, -.04, 1.44, .05, .5, tone(WOODD, 1.1 + rnd() * .1));        // lower shelf
+      for (let i = 0; i < 3; i++)                                          // paper stacks on the counter
+        F((i - 1) * .5 + (rnd() - .5) * .1, .985 + i * .022, .16, .4, .045 + i * .008, .3,
+          tone(PAPER, .9 + rnd() * .15), [0, (rnd() - .5) * .5, 0]);
+      F(0, 1.24, -.06, 1.42, .04, .5, tone(WOODD, .95 + rnd() * .1), [.85, 0, 0]); // tilted rack
+      for (let r = 0; r < 3; r++) for (let cix = 0; cix < 6; cix++) {       // sheets on the rack
+        const t = -.17 + r * .16;
+        F((cix - 2.5) * .22 + (rnd() - .5) * .03, 1.24 + Math.cos(.85) * t + .035,
+          -.06 + Math.sin(.85) * t, .32, .015, .22, tone(PAPER, .86 + rnd() * .2), [.85, 0, (rnd() - .5) * .06]);
+      }
+      for (const e of [-.6, .6]) F(e, 1.55, .1, .04, .62, .04, WOODD);     // sign posts
+      F(0, 1.8, .1, 1.3, .3, .05, tone(WOODD, 1.1), [0, 0, .05]);          // crooked sign board
+      F(.02, 1.8, .135, 1.16, .2, .012, tone(PAPER, 1.05));                // its painted face
+      F(.95, .03, .75, 1.3, .05, .24, tone(WOODD, 1.15), [.05, 1.25, .06]); // roof plank slipped off
+      for (let i = 0; i < 6; i++)                                          // papers blown loose in front
+        F((rnd() - .5) * 1.9, .024, .55 + rnd() * .75, .3, .018, .22,
+          tone(PAPER, .88 + rnd() * .18), [rnd() * .08, rnd() * Math.PI, rnd() * .08]);
+      F(-.4, .1, .62, .3, .018, .22, tone(PAPER, 1.0), [-1.05, .5, 0]);    // one standing half-up
+      F0(-.45, .03, -.6, 1.1, .07, .4, tone(SAND, .8), [0, .1, 0]);        // drifts packed against the sunk corner
+      F0(.35, .025, -.68, .7, .06, .34, tone(SAND, .72), [0, -.2, 0]);
+      const [hx, hz] = hull(ry, .78, .45);
+      k.blocker(cx, .45, cz, hx * 2, .9, hz * 2);
+    };
+    kiosk(-7.2, -5.8, 1.72);
+    // ---- planters: stucco pots with a rim, dry soil and a tuft of wind-straight
+    // straw; the one by the west plaza edge has had its straw picked clean.
+    const planter = (cx, cz, bare) => {
+      FURN.push({ x: cx, y: .2, z: cz, w: .8, h: .4, d: .8, c: tone(BLDG, .92 + rnd() * .1), rot: [0, rnd(), 0] });
+      FURN.push({ x: cx, y: .43, z: cz, w: .92, h: .07, d: .92, c: tone(BLDG, 1.1 + rnd() * .08), rot: [0, rnd(), 0] });
+      FURN.push({ x: cx, y: .4, z: cz, w: .7, h: .05, d: .7, c: SOIL, rot: [0, rnd(), 0] });
+      if (!bare) for (let i = 0; i < 9; i++) {
+        const h = .4 + rnd() * .5;
+        FURN.push({ x: cx + (rnd() - .5) * .56, y: .42 + h / 2, z: cz + (rnd() - .5) * .56, w: .035, h, d: .035,
+          c: tone(STRAW, .75 + rnd() * .45), rot: [(rnd() - .5) * .8, rnd() * Math.PI, (rnd() - .5) * .8] });
+      }
+      k.blocker(cx, .25, cz, .92, .5, .92);
+    };
+    planter(-6.6, 3.4, false); planter(7.7, -6.4, false);
+    planter(1.6, 3.9, false); planter(-9.2, -4.6, true);
+    // One instanced batch for the whole kit: casts and receives shadow like the
+    // palm court dressing, and its instance colours carry every wood, steel and
+    // paper tone on the shared grain material.
+    const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(), k.mat(0xffffff), FURN.length);
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), eu = new THREE.Euler(),
+          pv = new THREE.Vector3(), sv = new THREE.Vector3();
+    for (let i = 0; i < FURN.length; i++) {
+      const f = FURN[i];
+      mesh.setMatrixAt(i, m4.compose(pv.set(f.x, f.y, f.z), q.setFromEuler(eu.set(f.rot[0], f.rot[1], f.rot[2], 'YXZ')), sv.set(f.w, f.h, f.d)));
+      mesh.setColorAt(i, new THREE.Color(f.c));
+    }
+    mesh.castShadow = mesh.receiveShadow = true;
+    mesh.frustumCulled = false; // instances span the square; cull on nothing
+    scene.add(mesh);
+  }
+  // ---- arcade notices: weathered paper posted along the colonnade — market
+  // days and prices on the shopfront shutters, water rations taped to two
+  // column faces and one end of the block, so the walkways read as commerce.
+  // Quads parented to the arcade group: no collider and no trim entries.
+  const border = (ctx, w, h) => { ctx.strokeStyle = '#6a4a30'; ctx.lineWidth = 8; ctx.strokeRect(14, 14, w - 28, h - 28); };
+  const marketSheet = (ctx, w, h) => {
+    border(ctx, w, h);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#8c3a24';
+    ctx.font = 'italic bold 64px Georgia';
+    ctx.fillText('MARKET DAYS', w / 2, h * .24, w - 70);
+    ctx.fillStyle = '#3f4a36';
+    ctx.font = 'bold 38px Georgia';
+    ctx.fillText('THURSDAY & SUNDAY', w / 2, h * .46, w - 90);
+    ctx.font = 'italic 32px Georgia';
+    ctx.fillText('all stalls open till dusk', w / 2, h * .68, w - 100);
+    ctx.strokeStyle = 'rgba(63,74,54,.45)';
+    ctx.lineWidth = 3;
+    for (const y of [.83, .92]) { ctx.beginPath(); ctx.moveTo(w * .15, h * y); ctx.lineTo(w * .85, h * y); ctx.stroke(); }
+  };
+  const priceList = (ctx, w, h) => {
+    border(ctx, w, h);
+    ctx.fillStyle = '#8c3a24';
+    ctx.textAlign = 'center';
+    ctx.font = 'italic bold 46px Georgia';
+    ctx.fillText('THE LIST', w / 2, h * .11, w - 60);
+    const rows = [['dates', '5'], ['sugar', '4'], ['tea leaf', '6'], ['salt cake', '2']];
+    for (let r = 0; r < rows.length; r++) {
+      const [name, price] = rows[r], y = h * (.25 + .18 * r);
+      ctx.fillStyle = '#3f4a36';
+      ctx.font = 'bold 30px Georgia';
+      ctx.textAlign = 'left';
+      ctx.fillText(name, w * .15, y);
+      const after = w * .15 + ctx.measureText(name).width + 12;
+      ctx.strokeStyle = 'rgba(63,74,54,.4)';
+      ctx.lineWidth = 3;
+      ctx.setLineDash([4, 6]);
+      ctx.beginPath(); ctx.moveTo(after, y - 8); ctx.lineTo(w * .85 - 20, y - 8); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.textAlign = 'right';
+      ctx.fillText(price, w * .85, y);
+    }
+  };
+  const shopHours = (ctx, w, h) => {
+    border(ctx, w, h);
+    ctx.fillStyle = '#8c3a24';
+    ctx.textAlign = 'center';
+    ctx.font = 'italic bold 56px Georgia';
+    ctx.fillText('OPEN TILL SUNSET', w / 2, h * .42, w - 60);
+    ctx.fillStyle = '#3f4a36';
+    ctx.font = 'bold 30px Georgia';
+    ctx.fillText('cash or barter · no credit after noon', w / 2, h * .74, w - 50);
+  };
+  const waterNote = (ctx, w, h) => {
+    border(ctx, w, h);
+    ctx.fillStyle = '#8c3a24';
+    ctx.textAlign = 'center';
+    ctx.font = 'italic bold 72px Georgia';
+    ctx.fillText('WATER', w / 2, h * .26, w - 60);
+    ctx.fillStyle = '#3f4a36';
+    ctx.font = 'bold 38px Georgia';
+    ctx.fillText('DAWN & DUSK', w / 2, h * .5, w - 60);
+    ctx.strokeStyle = 'rgba(63,74,54,.45)';
+    ctx.lineWidth = 3;
+    for (let i = 0; i < 5; i++) {
+      ctx.beginPath(); ctx.moveTo(w * .2, h * (.62 + .06 * i)); ctx.lineTo(w * .8, h * (.62 + .06 * i)); ctx.stroke();
+    }
+  };
+  const noteTex = (w, h, paint) => {
+    if (!hasDoc) return null;
+    const canvas = document.createElement('canvas');
+    canvas.width = w; canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#e7dcbe';
+    ctx.fillRect(0, 0, w, h);
+    paint(ctx, w, h);
+    for (let i = 0; i < 130; i++) {
+      ctx.fillStyle = `rgba(118,94,64,${(.05 + srnd() * .09).toFixed(3)})`;
+      ctx.fillRect(srnd() * w, srnd() * h, 3, 2);
+    }
+    return new THREE.CanvasTexture(canvas);
+  };
+  const noteGeo = new THREE.PlaneGeometry(1, 1);
+  const notice = (tex, x, y, z, rotY, w, h) => {
+    if (!tex) return;
+    const m = new THREE.Mesh(noteGeo, new THREE.MeshLambertMaterial({ map: tex }));
+    m.position.set(x, y, z);
+    m.rotation.y = rotY;
+    m.scale.set(w, h, 1);
+    arcade.add(m);
+  };
+  const sheet = noteTex(512, 384, marketSheet), list = noteTex(360, 520, priceList);
+  const hours = noteTex(512, 336, shopHours), water = noteTex(384, 504, waterNote);
+  // Local arcade coords: shop shutters face the colonnade at z=-2.3, columns
+  // stand at x=-7.8+i*2.6 with their open-side faces at z=-5.45.
+  notice(sheet, -6.5, 1.5, -2.36, Math.PI, .72, .54);
+  notice(list, -1.3, 1.62, -2.36, Math.PI, .5, .72);
+  notice(hours, 3.9, 1.5, -2.36, Math.PI, .64, .42);
+  notice(water, -2.6, 1.6, -5.47, Math.PI, .38, .5);
+  notice(water, 5.2, 1.55, -5.47, Math.PI, .38, .5);
+  notice(sheet, 8.27, 1.6, -.4, Math.PI / 2, .6, .45);
+    // ---- town signs: a timber gate straddling the west end of the main street and
+    // hand-painted placards over the shop doors, so the town names itself where
+    // people walk in. Posts, boards and cleats ride one trim batch; the only meshes
+    // are the painted faces, and nothing here carries a collider.
+    {
+      const signBits = [];
+      const add = (x, y, z, w, h, d, c) => signBits.push([x, y, z, w, h, d, c]);
+      // Gate at the junction of the main street and the north-south lane: posts just
+      // outside the road edges, plank and cap rail between them, board bottom kept
+      // above head height so nobody walks into it.
+      const gx = p.x(334), gzN = 14.9, gzS = 20.7;
+      for (const gz of [gzN, gzS]) add(gx, 1.5, gz, .2, 3, .2, 0x6b4a30);
+      add(gx, 2.55, (gzN + gzS) / 2, .14, .9, gzS - gzN + .2, 0x7a5c3a);
+      add(gx, 3.12, (gzN + gzS) / 2, .2, .14, gzS - gzN + .5, 0x6b4a30);
+      // Painted faces: weathered planks with the town name in hand lettering, one
+      // quad per side of the plank so both ends of the street read it correctly.
+      const gateTex = () => {
+        if (!hasDoc) return null;
+        const canvas = document.createElement('canvas');
+        canvas.width = 1024; canvas.height = 168;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#8a6742';
+        ctx.fillRect(0, 0, 1024, 168);
+        // Plank grain along the board and two dark seams where it was jointed.
+        for (let i = 0; i < 90; i++) {
+          ctx.strokeStyle = `rgba(74,52,32,${(.06 + srnd() * .1).toFixed(3)})`;
+          ctx.lineWidth = 1 + srnd() * 2;
+          const y = srnd() * 168;
+          ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(1024, y + (srnd() - .5) * 6); ctx.stroke();
+        }
+        for (const x of [340, 684]) { ctx.fillStyle = 'rgba(58,40,24,.55)'; ctx.fillRect(x, 0, 3, 168); }
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.translate(512, 78);
+        ctx.rotate(-.012);
+        ctx.fillStyle = '#42291a';
+        ctx.font = 'bold 84px Georgia';
+        ctx.fillText("CHINOOK'S REST", 0, 0, 880);
+        ctx.strokeStyle = 'rgba(66,41,26,.5)';
+        ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(-392, 46); ctx.lineTo(392, 46); ctx.stroke();
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        for (let i = 0; i < 120; i++) {
+          ctx.fillStyle = `rgba(70,50,32,${(.06 + srnd() * .1).toFixed(3)})`;
+          ctx.fillRect(srnd() * 1024, srnd() * 168, 4, 2);
+        }
+        for (const x of [26, 998]) {
+          ctx.fillStyle = 'rgba(40,28,18,.6)';
+          ctx.fillRect(x - 5, 73, 10, 10);
+        }
+        return new THREE.CanvasTexture(canvas);
+      };
+      const gtex = gateTex();
+      if (gtex) {
+        for (const [nx, rot] of [[1, Math.PI / 2], [-1, -Math.PI / 2]]) {
+          const face = new THREE.Mesh(new THREE.PlaneGeometry(gzS - gzN + .1, .86),
+            new THREE.MeshLambertMaterial({ map: gtex }));
+          face.position.set(gx + nx * .075, 2.55, (gzN + gzS) / 2);
+          face.rotation.y = rot;
+          scene.add(face);
+        }
+      }
+      // Shop placards over five doors along the lanes that actually get walked:
+      // the corner store by the west spawns, two shops down the east street and
+      // three facing the main street or its side lanes. Board on the trim, face a
+      // quad only; wall faces sit .12 off the plan line, so board centre .155 out
+      // and the painted face a hair proud of it. Width runs along whichever axis
+      // the wall is tangent to.
+      const shops = [
+        { name: 'GENERAL STORES', sub: 'PROVISIONS OF ALL KINDS', x: p.x(245), z: p.z(276), nx: 1 },
+        { name: 'BAKERY', sub: 'DATE LOAVES · FLAT BREAD', x: p.x(499.4), z: p.z(262), nx: -1 },
+        { name: 'DRY GOODS & TIN', sub: 'HARDWARE AND CLOTH', x: p.x(380), z: p.z(323.7), nz: 1 },
+        { name: 'FUEL & OIL', sub: 'LAMP FUEL · GREASE', x: p.x(551), z: p.z(210.8), nz: 1 },
+        { name: 'MILL & SALT', sub: 'FLOUR STONE-GROUND', x: p.x(503.1), z: p.z(238), nx: -1 },
+      ];
+      const placardTex = (name, sub) => {
+        if (!hasDoc) return null;
+        const canvas = document.createElement('canvas');
+        canvas.width = 640; canvas.height = 288;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#e8ddc0';
+        ctx.fillRect(0, 0, 640, 288);
+        ctx.strokeStyle = '#7a4a2c';
+        ctx.lineWidth = 10;
+        ctx.strokeRect(16, 16, 608, 256);
+        ctx.translate(320, 132);
+        ctx.rotate(-.02);
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = '#8c3a24';
+        ctx.font = 'italic bold 64px Georgia';
+        ctx.fillText(name, 0, -44, 540);
+        ctx.fillStyle = '#3f4a36';
+        ctx.font = 'bold 36px Georgia';
+        ctx.fillText(sub, 0, 48, 520);
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        for (let i = 0; i < 130; i++) {
+          ctx.fillStyle = `rgba(110,86,58,${(.05 + srnd() * .09).toFixed(3)})`;
+          ctx.fillRect(srnd() * 640, srnd() * 288, 3, 2);
+        }
+        for (const [x, y] of [[24, 24], [616, 24], [24, 264], [616, 264]]) {
+          ctx.fillStyle = 'rgba(60,44,30,.5)';
+          ctx.fillRect(x - 4, y - 4, 10, 10);
+        }
+        return new THREE.CanvasTexture(canvas);
+      };
+      for (const s of shops) {
+        const nx = s.nx || 0, nz = s.nz || 0;
+        add(s.x + nx * .155, 2.6, s.z + nz * .155, nx ? .07 : 1.8, .8, nz ? .07 : 1.8, 0x7a5c3a);
+        if (!hasDoc) continue;
+        const face = new THREE.Mesh(new THREE.PlaneGeometry(1.72, .74),
+          new THREE.MeshLambertMaterial({ map: placardTex(s.name, s.sub) }));
+        face.position.set(s.x + nx * .2, 2.6, s.z + nz * .2);
+        face.rotation.y = Math.atan2(nx, nz);
+        scene.add(face);
+      }
+      k.trim(scene, add => { for (const b of signBits) add(b[0], b[1], b[2], b[3], b[4], b[5], b[6]); });
+    }
   for (const [u, v, s] of [[338, 153, 1], [309, 178, 1.2], [315, 181, .9], [425, 133, 1.2], [431, 131, 1], [465, 114, 1.1], [573, 131, 1.3], [579, 141, 1.1],
     [640, 164, 1.3], [646, 170, 1], [263, 256, 1.2], [291, 252, 1], [312, 375, 1.2], [320, 383, 1], [401, 360, 1.2], [396, 352, .9], [538, 218, 1.1],
     [562, 240, 1.1], [540, 258, 1.2], [574, 250, 1], [523, 195, 1.1], [306, 222, .9], [444, 170, 1], [466, 212, 1], [507, 230, .9],
     [656, 220, 1.2], [600, 320, 1.1], [620, 220, 1], [308, 252, .8], [386, 116, 1.1], [398, 112, 1], [562, 275, 1.1], [360, 302, 1]]) k.crate(p.x(u), p.z(v), s, CRATE);
   for (const [u, v] of [[329, 185], [331, 188], [382, 270], [430, 236], [474, 224], [604, 182], [642, 224], [220, 340], [404, 262], [346, 334], [486, 300], [525, 214]]) k.barrel(p.x(u), p.z(v));
+  // ---- fuel depot in the service yard behind the garage house's FUEL & OIL door
+  // and the south shops' back doors: two pale-to-rust cisterns on their cradles,
+  // one drum rolled onto its side with the spill still staining the sand beneath,
+  // and rust-streaked drums ringed along the walls clear of every doorway lane.
+  // Only the standing tanks carry colliders (p.tank blocks them itself); the
+  // fallen tank, the decorative drums and every stain are dressing the graph
+  // never sees, so no spawn hull, doorway or nav lane can be pinched by them.
+  {
+    k.finish('enamel', 0x93684e, 0x7c6a58);
+    p.tank(p.x(544.9), p.z(227.5), 3.6, 1.0, 0x9b9a8c);
+    p.tank(p.x(558.1), p.z(228.3), 3.0, .9, 0x93684e);
+    // The rolled cistern: same drum, bands and valve as the standing ones, lying
+    // in the sand a shade sunk under its own weight. No collider of any kind.
+    const fx = p.x(540.6), fz = p.z(241.2), fyaw = -.55;
+    const fg = new THREE.Group();
+    fg.position.set(fx, 0, fz); fg.rotation.y = fyaw;
+    const fb = new THREE.Mesh(new THREE.CylinderGeometry(.95, .95, 3.4, 28), k.mat(0x7c6a58));
+    fb.rotation.z = Math.PI / 2; fb.position.y = .85;
+    fb.castShadow = fb.receiveShadow = true;
+    fg.add(fb);
+    for (const s of [-1.0, 1.0]) {
+      const band = new THREE.Mesh(new THREE.CylinderGeometry(.98, .98, .12, 28), k.mat(0x4d4d46));
+      band.rotation.z = Math.PI / 2; band.position.set(s, .85, 0);
+      fg.add(band);
+    }
+    k.trim(fg, add => {
+      add(-1.2, 1.78, 0, .16, .4, .16, 0x4d4d46);    // valve stub, still upright
+      add(-1.2, 1.99, 0, .34, .06, .06, 0x4d4d46);   // its handle bar
+    });
+    scene.add(fg);
+    // Rust-streaked drums along the north and east walls: decorative only, so
+    // each keeps its lathe finish but adds no blocker.
+    for (const [u, v, c] of [[553.4, 215.9, 0x8a4a35], [557.3, 216.4, 0x4e6572],
+      [561.1, 215.9, 0x7a5a3c], [565.0, 216.4, 0x8a4a35],
+      [566.3, 236.9, 0x4e6572], [565.8, 242.0, 0x8a4a35],
+      [562.0, 244.2, 0x7a5a3c], [565.8, 244.2, 0x4e6572]])
+      k.barrel(p.x(u), p.z(v), c, { block: false });
+    // Drip stains as one instanced disc batch: the spill field under the fallen
+    // drum, pools under both standing tanks and a weep pool at every drum.
+    const stains = [
+      [fx + .3, fz + .2, 2.2, 1.5, fyaw], [fx, fz, 1.4, .9, fyaw],
+      [p.x(544.9), p.z(227.5), 1.2, 1.9, .3], [p.x(544.9), p.z(223.0), .45, .6, 0],
+      [p.x(544.9), p.z(232.1), .45, .6, 0],
+      [p.x(558.1), p.z(228.3), 1.0, 1.6, -.2], [p.x(558.1), p.z(226.6), .4, .55, 0],
+      [p.x(553.4), p.z(218.6), .4, .55, 0], [p.x(557.3), p.z(219.0), .4, .55, 0],
+      [p.x(561.1), p.z(218.6), .4, .55, 0], [p.x(565.0), p.z(219.0), .4, .55, 0],
+      [p.x(563.7), p.z(236.9), .4, .55, 0], [p.x(563.2), p.z(242.0), .4, .55, 0],
+      [p.x(562.0), p.z(241.6), .4, .55, 0], [p.x(565.8), p.z(241.6), .4, .55, 0],
+    ];
+    const sim = new THREE.InstancedMesh(new THREE.CircleGeometry(1, 20).rotateX(-Math.PI / 2),
+      new THREE.MeshLambertMaterial({ color: 0x453627 }), stains.length);
+    stains.forEach(([x, z, sx, sz, ry], i) => sim.setMatrixAt(i, new THREE.Matrix4().compose(
+      new THREE.Vector3(x, .02 + i * .004, z),
+      new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), ry),
+      new THREE.Vector3(sx, 1, sz))));
+    sim.receiveShadow = true; scene.add(sim);
+    // Drip streaks weep down the two walls the depot hugs: thin proud boxes on one
+    // trim batch, rust under the drums and oil-black where the spill ran.
+    k.trim(scene, add => {
+      for (const [u, h, c] of [[554.3, 1.6, 0x59351f], [558.6, 1.9, 0x241d16], [562.4, 1.4, 0x59351f]])
+        add(p.x(u), h / 2 + .05, p.z(211.3), .08, h, .04, c);
+      for (const [u, h, c] of [[562.0, 1.5, 0x59351f], [565.8, 1.7, 0x241d16], [558.3, 1.2, 0x59351f]])
+        add(p.x(u), h / 2 + .05, p.z(246.1), .08, h, .04, c);
+    });
+  }
   k.box(p.x(415), .45, p.z(228), 2, .9, 1.4, 0x9a8a70); k.box(p.x(372), .4, p.z(204), 1.6, .8, 1.3, 0x9a8a70);
   k.sandbags(p.x(610), .5, p.z(300), 3, 1, .8, 0x9a8a62); k.sandbags(p.x(330), .5, p.z(304), 2.6, 1, .8, 0x9a8a62);
-  for (const [u, v, h] of [[611, 227.5, 7], [633.5, 282, 7.6], [618, 303, 6.6], [638, 313, 7.2], [610.6, 260.5, 6.8], [643, 244, 7.4]]) p.palm(p.x(u), p.z(v), h);
+  const PALMS = [[611, 227.5, 7], [633.5, 282, 7.6], [618, 303, 6.6], [638, 313, 7.2], [610.6, 260.5, 6.8], [643, 244, 7.4]];
+  // the mid-court palm snapped years ago; its cracked planter below tells the same story
+  PALMS.forEach(([u, v, h], i) => i === 1 ? p.deadPalm(p.x(u), p.z(v)) : p.palm(p.x(u), p.z(v), h));
   for (const [u, v] of [[617, 236], [628, 262], [646, 292], [626, 312], [640, 262]]) p.shrub(p.x(u), p.z(v));
+
+  // ---- palm court dressing. The far-east court was six palms on bare sand;
+  // stone-rimmed planters take their bases, a slatted timber pergola throws shade
+  // over the middle of the court with one corner broken and canvas still hung
+  // from it, benches sit in that shade around a dry fountain, and the wind has
+  // left fronds, planks and pebbles scattered across everything. None of it
+  // carries a collider: props are low or strung overhead, so no spawn hull,
+  // doorway or graph lane can be pinched by the dressing — same rule as the
+  // drifts below.
+  {
+    let seedC = 20261228;
+    const rnd = () => ((seedC = (seedC * 16807) % 2147483647) / 2147483647);
+    // Instanced box batch that casts shadows, unlike the plain trim batches.
+    const shaded = pieces => {
+      const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(), k.mat(0xffffff), pieces.length);
+      const m = new THREE.Matrix4();
+      for (let i = 0; i < pieces.length; i++) {
+        const { x, y, z, w, h, d, c, rot } = pieces[i];
+        mesh.setMatrixAt(i, rot
+          ? m.compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rot[0], rot[1], rot[2], 'YXZ')), new THREE.Vector3(w, h, d))
+          : m.makeScale(w, h, d).setPosition(x, y, z));
+        mesh.setColorAt(i, new THREE.Color(c));
+      }
+      mesh.castShadow = mesh.receiveShadow = true;
+      scene.add(mesh);
+    };
+    const WOOD = [], STONE = [];
+    const wood = 0x8a7048, wood2 = 0x6e5836, stone = 0xb09c7c, soilC = 0x6f5a3e, stemC = 0x7d6a45;
+    // ---- pergola over the middle of the court: four posts, two beams on each
+    // axis, slats laid across them with holes where pieces have gone missing.
+    const post = (x, z, tilt) => WOOD.push({ x, y: 1.15, z, w: .2, h: 2.3, d: .2, c: wood2, rot: [0, 0, tilt] });
+    post(41.2, -.6, .05); post(46.6, -.6, -.03); post(41.2, 5.8, -.04);
+    WOOD.push({ x: 46.6, y: .5, z: 5.8, w: .2, h: 1.0, d: .2, c: wood2 });   // stump of the broken SE post
+    WOOD.push({ x: 47.9, y: .14, z: 7.0, w: .2, h: 1.5, d: 1.3, c: wood2, rot: [0, .8, 1.45] }); // its fallen top in the sand
+    WOOD.push({ x: 43.9, y: 2.32, z: -.6, w: 6.0, h: .16, d: .15, c: wood });  // beams north and south
+    WOOD.push({ x: 43.9, y: 2.3, z: 5.8, w: 6.0, h: .16, d: .15, c: wood });
+    WOOD.push({ x: 41.2, y: 2.28, z: 2.6, w: .15, h: .15, d: 6.7, c: wood });  // rafters west and east
+    WOOD.push({ x: 46.6, y: 2.26, z: 2.6, w: .15, h: .15, d: 6.7, c: wood, rot: [0, 0, .05] });
+    for (let z = -.3, i = 0; z < 6.1; z += .58, i++) {                       // slats across the beams
+      if (rnd() < .26 || (z > 4.7 && rnd() < .5)) continue;
+      WOOD.push({ x: 43.9 + (rnd() - .5) * .2, y: 2.42 + rnd() * .02, z, w: 5.6, h: .06, d: .3, c: i % 2 ? wood : wood2 });
+    }
+    // ---- benches in the shade, facing each other across the fountain; seat
+    // runs along x, dir puts the back on the -z (dir -1) or +z side.
+    const bench = (cx, cz, dir) => {
+      for (const e of [-.78, .78]) {
+        WOOD.push({ x: cx + e, y: .22, z: cz, w: .13, h: .44, d: .42, c: wood2 });
+        WOOD.push({ x: cx + e, y: .68, z: cz + dir * .27, w: .1, h: .52, d: .09, c: wood2 });
+      }
+      for (let j = 0; j < 3; j++)
+        WOOD.push({ x: cx, y: .47, z: cz + (j - 1) * .17, w: 1.86, h: .05, d: .15, c: wood });
+      for (let j = 0; j < 2; j++)
+        WOOD.push({ x: cx, y: .8 + j * .2, z: cz + dir * .3, w: 1.86, h: .11, d: .05, c: wood, rot: [-dir * .12, 0, 0] });
+    };
+    bench(43.0, -.1, -1); bench(42.9, 5.2, 1);
+    // one bench came apart; its slats lie where it fell by the broken post
+    WOOD.push({ x: 46.9, y: .06, z: -2.2, w: 1.8, h: .06, d: .16, c: wood, rot: [0, .5, .06] });
+    WOOD.push({ x: 46.5, y: .05, z: -2.7, w: 1.86, h: .05, d: .15, c: wood2, rot: [0, 1.2, -.1] });
+    WOOD.push({ x: 47.3, y: .2, z: -2.9, w: .13, h: .44, d: .42, c: wood2, rot: [0, .5, .3] });
+    // ---- scattered boards and crates' remains around the court edges
+    const planks = (x, z, n) => {
+      for (let i = 0; i < n; i++) {
+        const a = rnd() * 6.28, r = rnd() * .9;
+        WOOD.push({ x: x + Math.cos(a) * r, y: .04 + rnd() * .03, z: z + Math.sin(a) * r,
+          w: .7 + rnd() * .9, h: .05, d: .12 + rnd() * .06, c: rnd() < .5 ? wood : wood2,
+          rot: [(rnd() - .5) * .2, a, (rnd() - .5) * .3] });
+      }
+    };
+    planks(41.6, -1.8, 4); planks(45.9, 6.6, 3); planks(40.0, 8.0, 3); planks(48.8, 6.2, 3);
+    // ---- stone-rimmed planters around the palm bases; the one by the south-east
+    // palm cracked and spilled its soil when the rim gave way.
+    const planter = (x, z, broken) => {
+      STONE.push({ x, y: .2, z: z - 1.09, w: 2.34, h: .4, d: .16, c: stone });
+      STONE.push({ x, y: .2, z: z + 1.09, w: 2.34, h: .4, d: .16, c: stone });
+      if (!broken) STONE.push({ x: x - 1.09, y: .2, z, w: .16, h: .4, d: 2.02, c: stone });
+      STONE.push(broken
+        ? { x: x + 1.09, y: .09, z: z - .5, w: .16, h: .18, d: 1.0, c: stone }
+        : { x: x + 1.09, y: .2, z, w: .16, h: .4, d: 2.02, c: stone });
+      STONE.push({ x, y: broken ? .08 : .15, z, w: 1.9, h: broken ? .16 : .3, d: 1.9, c: soilC });
+      if (broken) {
+        STONE.push({ x: x + 1.7, y: .08, z: z + .5, w: .16, h: .4, d: .8, c: stone, rot: [0, .4, 1.5] }); // fallen rim piece
+        for (let i = 0; i < 3; i++)
+          WOOD.push({ x: x + 1.9 + rnd() * .8, y: .05, z: z + rnd() * .8 - .2, w: .06, h: .5 + rnd() * .4, d: .06, c: stemC, rot: [rnd() * .6 - .3, rnd() * 6.28, rnd() * .6 - .3] });
+      } else {
+        // a few dead stems left standing in the untouched soil
+        for (let i = 0, n = 2 + Math.floor(rnd() * 2); i < n; i++) {
+          const h = .45 + rnd() * .5;
+          WOOD.push({ x: x + (rnd() - .5) * 1.5, y: .26 + h / 2, z: z + (rnd() - .5) * 1.5, w: .05, h, d: .05, c: stemC, rot: [(rnd() - .5) * .6, rnd() * 6.28, (rnd() - .5) * .6] });
+        }
+      }
+    };
+    // the six palms get planters from the same plan coordinates they were planted at;
+    // the second one — by the snapped mid-court palm — cracked and spilled when its rim gave way
+    PALMS.forEach(([u, v], i) => planter(p.x(u), p.z(v), i === 1));
+    // ---- the dry fountain in the middle of the shade: a stone ring with a dry,
+    // stained floor and rubble the wind has blown into it over the years.
+    const basinMat = k.mat(0xa9997a).clone();
+    basinMat.side = THREE.DoubleSide;
+    const basin = new THREE.Mesh(new THREE.LatheGeometry(
+      [[0, 0], [1.35, 0], [1.35, .5], [1.05, .5], [1.05, .14], [0, .14]].map(([r, y]) => new THREE.Vector2(r, y)), 28), basinMat);
+    basin.position.set(43.2, 0, 2.6);
+    basin.castShadow = basin.receiveShadow = true;
+    scene.add(basin);
+    const stain = new THREE.Mesh(new THREE.CircleGeometry(1.02, 20).rotateX(-Math.PI / 2),
+      new THREE.MeshLambertMaterial({ color: 0x75604c }));
+    stain.position.set(43.2, .145, 2.6);
+    scene.add(stain);
+    for (let i = 0; i < 5; i++) {                                    // rubble inside the basin
+      const a = rnd() * 6.28, r = rnd() * .75;
+      STONE.push({ x: 43.2 + Math.cos(a) * r, y: .18 + rnd() * .08, z: 2.6 + Math.sin(a) * r,
+        w: .1 + rnd() * .16, h: .08 + rnd() * .1, d: .1 + rnd() * .14, c: stone, rot: [rnd() * .5 - .25, a, rnd() * .5 - .25] });
+    }
+    // ---- canvas still hung from the pergola lines: two flags fraying into ragged
+    // column ends, bowing slightly where the wind still finds them.
+    const cloth = new THREE.MeshLambertMaterial({ color: 0xcbb98f, side: THREE.DoubleSide });
+    const sagCloth = (fn, nu, nv) => {
+      const pos = [], uv = [], idx = [];
+      for (let i = 0; i <= nu; i++) for (let j = 0; j <= nv; j++) {
+        pos.push(...fn(i / nu, j / nv)); uv.push(i / nu, j / nv);
+      }
+      for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) {
+        const a = i * (nv + 1) + j;
+        idx.push(a, a + nv + 1, a + 1, a + 1, a + nv + 1, a + nv + 2);
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+      geo.setIndex(idx);
+      geo.computeVertexNormals();
+      return geo;
+    };
+    const flag = mesh => { mesh.castShadow = true; scene.add(mesh); };
+    // east flag hangs from the east rafter; its torn hem stays above head clearance
+    // so nobody sprints through it at eye level
+    flag(new THREE.Mesh(sagCloth((u, v) => {
+      const z = .3 + u * 2.8, len = .12 + .26 * Math.abs(Math.sin(u * 13.7));
+      return [46.45 + Math.sin(v * Math.PI) * .09 * Math.sin(u * 7 + 1) + v * v * .05, 2.18 - v * len, z];
+    }, 10, 6), cloth));
+    // north flag sags under the north beam between its hung ends
+    flag(new THREE.Mesh(sagCloth((u, v) => {
+      const x = 41.8 + u * 1.6, len = .12 + .24 * Math.abs(Math.sin(u * 11.3 + 2));
+      return [x, 2.25 - Math.sin(u * Math.PI) * .07 - v * len, -.42 + Math.sin(v * Math.PI) * .05];
+    }, 8, 6), cloth));
+    // ---- wind has piled the sand against everything standing in the court
+    const domeGeo = new THREE.SphereGeometry(1, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2);
+    const domes = [[40.7, -6.15, 1.5, .3], [42.4, 11.6, 1.3, .26], [47.1, 13.8, 1.3, .26],
+      [47.6, 8.7, 1.8, .36], [43.1, 1.35, 1.1, .2], [46.9, -2.0, 1.0, .2], [44.6, 6.9, 1.2, .2], [42.5, 4.5, 1.0, .14]];
+    const domeMesh = new THREE.InstancedMesh(domeGeo, k.mat(0xc4a172), domes.length);
+    const dm = new THREE.Matrix4();
+    for (let i = 0; i < domes.length; i++) {
+      const [x, z, rx, h] = domes[i];
+      domeMesh.setMatrixAt(i, dm.makeScale(rx, h, rx).setPosition(x, -.03, z));
+    }
+    domeMesh.receiveShadow = true;
+    scene.add(domeMesh);
+    // ---- dead fronds fallen from the crowns, lying where the wind dropped them
+    const frondDead = p.leaf.clone();
+    frondDead.color.setHex(0x9c8756);
+    const fallen = new THREE.InstancedMesh(p.frond, frondDead, 18);
+    const pose = new THREE.Object3D();
+    pose.rotation.order = 'YXZ';
+    let fi = 0;
+    for (const [u, v] of PALMS) {
+      for (let i = 0; i < 3; i++) {
+        const a = rnd() * 6.28, r = 1.6 + rnd() * 1.4;
+        pose.position.set(p.x(u) + Math.cos(a) * r, .12 + rnd() * .16, p.z(v) + Math.sin(a) * r);
+        pose.rotation.set(0, a + (rnd() - .5) * 1.6, -.2 + rnd() * .5);
+        pose.scale.setScalar(.38 + rnd() * .2);
+        pose.updateMatrix();
+        fallen.setMatrixAt(fi++, pose.matrix);
+      }
+    }
+    fallen.castShadow = true; fallen.frustumCulled = false;
+    scene.add(fallen);
+    // ---- pebbles the wind sorted out of the sand across the whole court
+    const pebs = [];
+    const pebC = [0x9b8c72, 0x8a7a62, 0xa99a80, 0x6e5f4a];
+    for (let i = 0; i < 64; i++) {
+      pebs.push({ x: 38.8 + rnd() * 12, y: .02 + rnd() * .04, z: -5.5 + rnd() * 20,
+        w: .07 + rnd() * .1, h: .04 + rnd() * .05, d: .07 + rnd() * .1, c: pebC[Math.floor(rnd() * pebC.length)],
+        rot: [rnd() * .4 - .2, rnd() * 6.28, rnd() * .4 - .2] });
+    }
+    // ---- one drum rolled clear of the depot runs and left on its rim
+    const drum = new THREE.Mesh(new THREE.CylinderGeometry(.37, .37, 1.05, 18), k.mat(0x8a4a35));
+    drum.position.set(39.9, .34, 4.9);
+    drum.rotation.order = 'YXZ';
+    drum.rotation.set(0, 1.2, Math.PI / 2);
+    drum.castShadow = drum.receiveShadow = true;
+    scene.add(drum);
+    shaded(WOOD); shaded(STONE); shaded(pebs);
+  }
+
+  // ---- water tower landmark on the east approach: the tallest thing in town.
+  // Sited on open sand between the court palms and the sp spawn strip so its drum
+  // rides above every roofline down the street axis from both spawn clusters; the
+  // four legs take colliders of their own footprint so nobody walks through the
+  // steel, standing clear of every graph lane and seed.
+  p.waterTower(47, 4);
+  for (const a of [-1.6, 1.6]) for (const b of [-1.6, 1.6])
+    k.blocker(47 + a, 6, 4 + b, .25, 12, .25);
+
+    // ---- street lighting: weathered iron lamp posts along the main street's open
+  // shoulder, the arcade front and three corners of the crash-side square. Every
+  // post merges into one vertex-coloured mesh and every lens into a single
+  // emissive one, so the whole streetscape costs two draw calls like the
+  // utility poles below.
+  // Pure dressing with no colliders — nothing can pinch a doorway, spawn or
+  // graph lane — and each post's head is pushed into p.lamps so the interior
+  // lighting pass bakes their warm bleed beside every opening without putting
+  // light on open sand.
+  {
+    let seedL = 776103;
+    const rnd = () => ((seedL = (seedL * 16807) % 2147483647) / 2147483647);
+    const col = new THREE.Color();
+    const ironTone = () => { col.setHex(0x4a4438); return col.clone().multiplyScalar(.85 + rnd() * .3).getHex(); };
+    // [x, z, arm direction x, arm direction z] per post; the hood hangs 1.2 m out
+    // of the shaft in that direction. Street arms reach back over the road from
+    // the north shoulder, arcade posts face the plaza and square corners point
+    // into the crash site.
+    // The west shoulder stays clear: the TF spawn yard owns it from the gate out,
+    // so the line starts east of the gate posts and runs to the far end of town.
+    const LAMPS = [
+      [-9, 13.6, 0, 1], [0, 13.6, 0, 1], [10, 13.6, 0, 1], [24, 13.6, 0, 1],
+      [-9.87, 1.71, .27, -.96], [-4.61, 3.16, .27, -.96], [.68, 4.62, .27, -.96],
+      [-5.5, -1, -.75, -.67], [-4.5, -9, -.53, -.92], [-23.5, -6, .99, .15],
+    ];
+    const parts = [];   // iron: collar, tapered shaft, arm, brace and hood
+    const lens = [];    // warm glass under each hood
+    for (const [x, z, dx, dz] of LAMPS) {
+      const yaw = Math.atan2(-dz, dx);            // arm runs along +X before the turn
+      const put = (g, lx, ly, lz, c, rz) => {
+        if (rz) g.applyMatrix4(new THREE.Matrix4().makeRotationZ(rz));
+        g.translate(lx, ly, lz);
+        g.applyMatrix4(new THREE.Matrix4().makeRotationY(yaw));
+        g.translate(x, 0, z);
+        parts.push({ g, c });
+      };
+      put(new THREE.BoxGeometry(.34, .24, .34), 0, .12, 0, ironTone());
+      put(new THREE.CylinderGeometry(.058, .085, 4.3, 7), 0, 2.39, 0, ironTone());
+      put(new THREE.BoxGeometry(1.15, .085, .085), .62, 4.62, 0, ironTone());
+      put(new THREE.BoxGeometry(.62, .06, .06), .31, 4.3, 0, ironTone(), -.78);
+      put(new THREE.CylinderGeometry(.09, .3, .32, 8), 1.05, 4.42, 0, ironTone());
+      const glass = new THREE.BoxGeometry(.2, .14, .2);
+      glass.translate(1.05, 4.3, 0);
+      glass.applyMatrix4(new THREE.Matrix4().makeRotationY(yaw));
+      glass.translate(x, 0, z);
+      lens.push({ g: glass });
+      p.lamps.push([x, 4.1, z]);
+    }
+    // ---- merge the iron batch and the lenses separately: two meshes for every
+    // lamp on three streets. The lens mesh carries a flat warm emissive so the
+    // heads read as lit even at midday sun, like the indoor lamps above.
+    const merge = (list, hex) => {
+      const pos = [], nrm = [], vcol = [], idx = [];
+      let vc = 0;
+      for (const { g, c } of list) {
+        col.setHex(c ?? hex);
+        const pa = g.attributes.position.array, na = g.attributes.normal.array, ga = g.index.array;
+        for (let i = 0; i < pa.length; i += 3) {
+          pos.push(pa[i], pa[i + 1], pa[i + 2]); nrm.push(na[i], na[i + 1], na[i + 2]);
+          vcol.push(col.r, col.g, col.b);
+        }
+        for (let i = 0; i < ga.length; i++) idx.push(ga[i] + vc);
+        vc += pa.length / 3;
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      geo.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
+      geo.setAttribute('color', new THREE.Float32BufferAttribute(vcol, 3));
+      geo.setIndex(idx);
+      return geo;
+    };
+    const ironMesh = new THREE.Mesh(merge(parts), new THREE.MeshLambertMaterial({ vertexColors: true }));
+    ironMesh.name = 'street-iron';
+    ironMesh.castShadow = ironMesh.receiveShadow = true;
+    scene.add(ironMesh);
+    const lampMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+    lampMat.emissive.setHex(0x8a5a2c);
+    const lensMesh = new THREE.Mesh(merge(lens, 0xffe0a0), lampMat);
+    lensMesh.name = 'street-lamps';
+    scene.add(lensMesh);
+  }
+
+  // ---- utility poles along the two main streets: weathered wooden posts on
+  // the open shoulder of each lane, crossarms carrying three sagging
+  // conductors per span. Pure dressing like the drifts below — no colliders
+  // are added and nothing crosses a building, so no doorway, spawn or graph
+  // lane can ever read a pole as an obstacle. Street A gets its poles on the
+  // west shoulder (the east one is walled in by cover and vehicles); street B
+  // takes the east shoulder, staying north of the cross-street pavement where
+  // the shop corners pinch the lane.
+  {
+    let seedP = 90210;
+    const rnd = () => ((seedP = (seedP * 16807) % 2147483647) / 2147483647);
+    const col = new THREE.Color();
+    // ---- wood batch: every post, arm and fitting merges into one indexed,
+    // vertex-colored mesh so the whole streetscape costs a single draw call.
+    const parts = [];
+    const WOOD_TONES = [0x8d7a5c, 0x9b8a6a, 0x7f6e52];
+    const woodTone = () => { col.setHex(WOOD_TONES[Math.floor(rnd() * 3)]); return col.clone().multiplyScalar(.9 + rnd() * .2).getHex(); };
+    const ironTone = () => { col.setHex(0x4a4238); return col.clone().multiplyScalar(.85 + rnd() * .3).getHex(); };
+    const box = (x, y, z, w, h, d, c, rz) => {
+      const g = new THREE.BoxGeometry(w, h, d);
+      if (rz) g.applyMatrix4(new THREE.Matrix4().makeRotationZ(rz));
+      g.translate(x, y, z);
+      parts.push({ g, c });
+    };
+    // cone frustum from radius r0 at the base to r1 at the top, height h
+    const tubePart = (x, y0, z, r0, r1, h) => {
+      const g = new THREE.CylinderGeometry(r1, r0, h, 8);
+      g.translate(x, y0 + h / 2, z);
+      parts.push({ g, c: woodTone() });
+    };
+    const OFFS = [-.8, 0, .8];                      // conductor offsets across the crossarm
+    const pole = (x, z) => {
+      const h = 6.4 + rnd() * .8;                   // lean the heights a little
+      tubePart(x, 0, z, .17, .095, h);              // tapered shaft
+      box(x, .28, z, .34, .28, .34, ironTone());    // base collar in the sand
+      const armY = h - .95;
+      box(x, armY, z, 2.3, .15, .13, woodTone());   // crossarm along x
+      for (const s of [-1, 1])                      // strut braces up to the arm ends
+        box(x + s * .5, armY - .41, z, 1.21, .07, .07, woodTone(), Math.atan2(.68, s));
+      tubePart(x, armY + .13, z, .115, .115, .08);  // weathered band above the arm
+      const attaches = OFFS.map(o => {              // insulators on the arm...
+        tubePart(x + o, armY + .075, z, .06, .042, .13);
+        return armY + .24 + (rnd() - .5) * .05;     // ...conductors hung off their tops
+      });
+      return { h, attaches };
+    };
+    // ---- conductors: one merged tube mesh for every span on both streets.
+    // Each line lies in a plane at constant x, so the ring normal is fixed at
+    // (1,0,0) and only the y-z binormal has to rotate with the tangent.
+    const wirePos = [], wireIdx = [];
+    const RAD = 6, WR = .024;
+    const span = (x, ya, za, yb, zb) => {
+      const run = Math.abs(zb - za), drop = yb - ya;
+      const n = Math.max(8, Math.ceil(Math.hypot(run, drop) / 1.5));
+      const sag = Math.min(.75, .045 * run) + rnd() * .06;   // parabolic, never deep
+      const base = wirePos.length / 3;
+      const P = [];
+      for (let i = 0; i <= n; i++) {
+        const t = i / n;
+        P.push([x, ya + drop * t - sag * 4 * t * (1 - t), za + (zb - za) * t]);
+      }
+      for (let i = 0; i <= n; i++) for (let j = 0; j <= RAD; j++) {   // ring vertices
+        const a = Math.max(0, i - 1), b = Math.min(n, i + 1);         // tangent by central differences
+        const dy = P[b][1] - P[a][1], dz = P[b][2] - P[a][2];
+        const tl = Math.hypot(dy, dz) || 1;
+        const by = -dz / tl, bz = dy / tl;                            // unit binormal in the y-z plane
+        const th = Math.PI * 2 * j / RAD;
+        wirePos.push(P[i][0] + WR * Math.cos(th), P[i][1] + WR * Math.sin(th) * by, P[i][2] + WR * Math.sin(th) * bz);
+      }
+      for (let i = 0; i < n; i++) for (let j = 0; j < RAD; j++) {
+        const a = base + i * (RAD + 1) + j;
+        wireIdx.push(a, a + RAD + 1, a + 1, a + 1, a + RAD + 1, a + RAD + 2);
+      }
+    };
+    const stringLine = (x, zs) => {
+      const tops = zs.map(z => ({ z, ...pole(x, z) }));
+      for (let i = 0; i + 1 < tops.length; i++)
+        for (const o of OFFS)
+          span(x + o, tops[i].attaches[o], tops[i].z, tops[i + 1].attaches[o], tops[i + 1].z);
+    };
+    stringLine(-26.3, [-22, -17, -10.9, -5.2, 6, 14.2, 21.6]);   // street A, west shoulder
+    stringLine(14.3, [-13.2, -8.7, -0.5]);                      // street B, east shoulder
+    // ---- merge the wood batch into one mesh with vertex colors
+    const pos = [], nrm = [], vcol = [], idx = [];
+    let vc = 0;
+    for (const { g, c } of parts) {
+      col.setHex(c);
+      const pa = g.attributes.position.array, na = g.attributes.normal.array, ga = g.index.array;
+      for (let i = 0; i < pa.length; i += 3) {
+        pos.push(pa[i], pa[i + 1], pa[i + 2]); nrm.push(na[i], na[i + 1], na[i + 2]);
+        vcol.push(col.r, col.g, col.b);
+      }
+      for (let i = 0; i < ga.length; i++) idx.push(ga[i] + vc);
+      vc += pa.length / 3;
+    }
+    const woodGeo = new THREE.BufferGeometry();
+    woodGeo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    woodGeo.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
+    woodGeo.setAttribute('color', new THREE.Float32BufferAttribute(vcol, 3));
+    woodGeo.setIndex(idx);
+    const woodMesh = new THREE.Mesh(woodGeo, new THREE.MeshLambertMaterial({ vertexColors: true }));
+    woodMesh.name = 'utility-wood';
+    woodMesh.castShadow = woodMesh.receiveShadow = true;
+    scene.add(woodMesh);
+    // ---- the wires themselves: one more mesh, no shadows (they are too thin
+    // to cast anything worth the shadow-map cost)
+    const wireGeo = new THREE.BufferGeometry();
+    wireGeo.setAttribute('position', new THREE.Float32BufferAttribute(wirePos, 3));
+    wireGeo.setIndex(wireIdx);
+    wireGeo.computeVertexNormals();
+    const wireMesh = new THREE.Mesh(wireGeo, new THREE.MeshLambertMaterial({ color: 0x3a342c, side: THREE.DoubleSide }));
+    wireMesh.name = 'utility-wires';
+    scene.add(wireMesh);
+  }
+
+  // ---- sand drifts: wind banks low mounds against every wall — both faces of
+  // each tenement row, the inside of the boundary fence and a few deeper piles
+  // where the town's corners trap it. One merged mesh, no colliders at all, so
+  // no doorway, spawn or graph lane can be sealed by drift; the band beyond the
+  // boundary rises with the same displaced-plane approach as Derrick Dunes'
+  // horizon dunes. Wind reads from one direction: mounds run along their wall
+  // with a shoulder buried in the stucco, feathering out into open sand and
+  // carrying downwind ripples along their length.
+  {
+    let seed = 4711;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    const specs = [];
+    const drift = (x, z, len, wid, h, yaw) => specs.push({ x, z, len, wid, h, yaw: yaw + (rnd() - .5) * .4, ph: rnd() * 6.28 });
+    const faces = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+    for (let i = 0; i < TENS.length; i++) {
+      const [x, z, w, , d] = TENS[i];
+      for (let f = 0; f < 2; f++) {
+        const [nx, nz] = faces[(i + f * 3) % 4];
+        const span = nz ? w : d;                    // the axis the face runs along
+        const len = Math.min(span - .8, 3.5 + rnd() * 5);
+        if (len < 1.6) continue;
+        const wid = 2.4 + 1.8 * rnd();
+        const off = (nz ? d : w) / 2 + wid * .22;   // shoulder buried in the wall face
+        drift(x + nx * off, z + nz * off, len, wid, .6 + .5 * rnd(), Math.atan2(nx, nz));
+      }
+    }
+    // Mounds banked against the inside face of every boundary run.
+    for (const [nx, nz] of faces) {
+      const reach = nz ? W : D;                   // half-length along this wall
+      const face = nz ? D : W;                    // distance from centre to the wall
+      for (let t = 0; t < 4; t++) {
+        const c = (-.8 + .5 * t + rnd() * .2) * (reach - 3);
+        const len = 4 + rnd() * 5, wid = 2.2 + 1.6 * rnd();
+        drift(nx ? nx * (face - wid * .25) : c, nz ? nz * (face - wid * .25) : c,
+          len, wid, .5 + .45 * rnd(), Math.atan2(nx, nz));
+      }
+    }
+    // Deeper piles where the wind would bank hardest: lane mouths and the open
+    // corners of the square, kept off the spawn pads and out of the door lines.
+    for (const [x, z, len, h] of [[-20, -20, 7, 1.0], [-46, -16, 6, .9], [24, -18, 8, 1.15],
+      [20, 22, 7, 1.0], [-30, -14, 6, .9]]) drift(x, z, len, 3 + rnd() * 1.5, h, rnd() * Math.PI);
+
+    const P = [], I = [];
+    const R = 15, S = 7;
+    for (const { x, z, len, wid, h, yaw, ph } of specs) {
+      const base = P.length / 3, c = Math.cos(yaw), s = Math.sin(yaw);
+      for (let i = 0; i < R; i++) {
+        const a = i / (R - 1) * 2 - 1;
+        // Stretch the downwind half so each mound trails a long feathered tail
+        // instead of reading as a symmetric lump.
+        const e = a * (1 + .55 * Math.max(0, a));
+        const taper = Math.pow(1 - a * a, .9);
+        for (let j = 0; j < S; j++) {
+          const b = j / (S - 1) * 2 - 1;
+          // Profile peaks toward the buried wall side and feathers out over the
+          // open edge; ripples run downwind along the length of the mound.
+          const prof = Math.pow(Math.max(0, 1 - Math.abs(b + .3) / 1.3), .7);
+          P.push(x + (e * len / 2 * c + b * wid / 2 * s),
+            h * taper * prof * (1 + .26 * Math.sin(a * 7 + ph) + .1 * Math.sin(b * 5 - ph)) - .03,
+            z + (-e * len / 2 * s + b * wid / 2 * c));
+        }
+      }
+      for (let i = 0; i < R - 1; i++) for (let j = 0; j < S - 1; j++) {
+        const k0 = base + i * S + j;
+        I.push(k0, k0 + S + 1, k0 + S, k0, k0 + 1, k0 + S + 1);
+      }
+    }
+    const driftGeo = new THREE.BufferGeometry();
+    driftGeo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+    driftGeo.setIndex(I);
+    driftGeo.computeVertexNormals();
+    const driftMesh = new THREE.Mesh(driftGeo, k.mat(0xc4a172));
+    driftMesh.receiveShadow = true;
+    scene.add(driftMesh);
+
+    // The horizon band: flat under the town's sand sheet, swelling into low
+    // dunes just past the boundary wall and fading out before the far ground.
+    const band = new THREE.PlaneGeometry(240, 190, 96, 76).rotateX(-Math.PI / 2), bv = band.attributes.position;
+    for (let i = 0; i < bv.count; i++) {
+      const x = bv.getX(i), z = bv.getZ(i);
+      const d = Math.max(Math.abs(x) - 53.7, Math.abs(z) - 34.6);
+      const swell = 1.5 + .9 * Math.sin(x * .13 + z * .07) + .6 * Math.sin(z * .21 - x * .05);
+      bv.setY(i, d <= 0 ? -.7 : swell * Math.min(1, d / 7) * Math.max(0, Math.min(1, (46 - d) / 30)) - .12);
+    }
+    band.computeVertexNormals();
+    const bandMesh = new THREE.Mesh(band, k.mat(0xc4a172));
+    bandMesh.receiveShadow = true;
+    scene.add(bandMesh);
+  }
+
+  // The abandoned flatbed: slammed nose-first into the bakery's west wall just
+  // south of its door, so the bed lies along the yard strip between the burnt
+  // hulk and the yard fence with no lane or doorway pinched. Bed open and half
+  // empty, pallets tumbled out onto the sand behind it. One turned hull for the
+  // whole vehicle; every plank rides instanced trim batches so the town stays
+  // in budget.
+  {
+    const X = 10.5, Z = 9.6, YAW = -1.75, ROLL = .13;
+    const PAINT = 0x837f61, PAINT2 = 0x938c6d, RUST = 0x7c4a2e, CHASS = 0x2b2926,
+      GLASSC = 0x394143, RAIL = 0x6e6a5c, WOOD = 0xa98957, WOODO = 0x8f7142,
+      CRATEC = 0x9a7c4e;
+    const g = new THREE.Group();
+    g.position.set(X, 0, Z);
+    g.rotation.order = 'YZX';
+    g.rotation.y = YAW; g.rotation.z = ROLL;
+    // Tagged like p.truck/p.car so the nuke cinematic tilts it in the blast
+    // instead of scorching it as scenery.
+    g.userData.vehicleHeight = 2.7;
+    scene.add(g);
+    k.trim(g, add => {
+      // chassis and running gear shadows
+      for (const s of [-1, 1]) add(s * .6, .62, -.05, .14, .22, 7.6, CHASS);
+      // nose: bumper, grille slab and bars, hood
+      add(0, .78, -3.86, 2.3, .34, .16, RAIL);
+      add(0, 1.16, -3.82, 1.9, .5, .1, 0x3a3f41);
+      for (let i = 0; i < 4; i++) add(0, .98 + i * .12, -3.76, 1.7, .05, .06, 0x565b5d);
+      add(0, 1.02, -3.1, 1.86, .78, 1.5, PAINT);
+      add(0, 1.44, -3.1, 1.5, .06, 1.5, PAINT2);
+      // cab, raked windshield, roof, mirrors and door seams
+      add(0, 1.72, -1.8, 2.16, 1.55, 1.7, PAINT);
+      add(0, 1.98, -2.6, 1.8, .9, .05, GLASSC, [-.3, 0, 0]);
+      add(0, 2.4, -2.66, 1.9, .07, .07, PAINT);
+      add(0, 2.56, -1.85, 2.2, .1, 1.75, PAINT);
+      for (const s of [-1, 1]) {
+        add(s * 1.16, 2.14, -2.5, .05, .26, .16, RAIL);
+        add(s * 1.085, 1.6, -2.35, .03, 1.3, .03, CHASS);
+        add(s * 1.085, 1.6, -1.25, .03, 1.3, .03, CHASS);
+      }
+      // headboard, deck planks, side channels and stakes
+      add(0, 1.75, -1.02, 2.3, 1.3, .1, PAINT);
+      add(0, 1.6, -.94, 2.2, .9, .04, WOODO);
+      for (let i = 0; i < 15; i++) add(0, 1.02, -.85 + i * .3, 2.3, .06, .26, i % 2 ? WOOD : WOODO);
+      for (const s of [-1, 1]) add(s * 1.16, .98, 1.3, .1, .26, 4.9, RAIL);
+      const posts = [[-1, -.9], [-1, -.1], [-1, .7], [-1, 3.1], [1, -.9], [1, -.1], [1, .7], [1, 1.5], [1, 2.3], [1, 3.1]];
+      for (const [s, z] of posts) add(s * 1.16, 1.62, z, .09, 1.2, .09, WOODO);
+      add(1.16, 2.16, 1.1, .07, .1, 4.8, WOODO);
+      add(-1.16, 2.16, -.5, .07, .1, 2.2, WOODO);
+      add(-1.16, 2.16, 2.7, .07, .1, 1.2, WOODO);
+      // one stake snapped off and lying across the deck, plus rust weeps
+      add(.55, 1.1, .2, .09, .08, 1.3, WOODO, [0, .5, Math.PI / 2]);
+      for (const [x, y, z, w, h, d] of [[1.17, .8, 2.4, .02, .5, .3], [-1.17, .7, -.4, .02, .6, .4],
+        [1.17, 1.9, -1.05, .02, .4, .3], [-.7, 1.08, 3.4, .5, .02, .3], [.3, 1.08, -.2, .6, .02, .25]])
+        add(x, y, z, w, h, d, RUST);
+      // cargo left behind: two crates and a pallet stack against the headboard
+      add(-.6, 1.53, -.35, .9, .9, .9, CRATEC);
+      add(-.6, 1.53, -.35, .94, .07, .94, WOODO);
+      add(.55, 1.24, .5, .7, .7, .7, CRATEC, [0, .35, Math.PI / 2]);
+      add(0, 1.1, 2.6, 1.2, .07, 1.0, WOODO);
+      add(0, 1.18, 2.6, 1.1, .05, .9, WOOD);
+    });
+    p.wheels(g, [-2.85, 1.9, 3.1].flatMap(v => [[-1.06, v], [1.06, v]]), .5, .34);
+    // sand drifted against the dipped side and half-buried wheels; no collider
+    k.trim(g, add => {
+      for (const [x, y, z, w, h, d] of [[1.7, .2, 1.2, 1.0, .4, 4.4], [1.5, .3, -2.6, .8, .6, 1.6],
+        [-1.6, .15, 3.0, .8, .3, 1.8], [0, .12, -4.2, 2.4, .24, .7]])
+        add(x, y, z, w, h, d, SAND);
+    });
+    // the tailgate lies flat on the sand behind the bed, swung off its hinges
+    const tg = new THREE.Group();
+    tg.position.set(X + Math.sin(YAW) * 4.6, 0, Z + Math.cos(YAW) * 4.6);
+    tg.rotation.order = 'YXZ';
+    tg.rotation.y = YAW + .5; tg.rotation.x = .12;
+    scene.add(tg);
+    k.trim(tg, add => {
+      for (let i = 0; i < 4; i++) add(0, .08, -.36 + i * .24, 2.3, .05, .2, i % 2 ? WOODO : WOOD);
+      add(0, .07, .55, 2.3, .06, .08, RAIL);
+    });
+    // pallets tumbled off the bed onto the sand at their own angles
+    const pallet = (x, z, yaw, tilt) => {
+      const pg = new THREE.Group();
+      pg.position.set(x, tilt[0] ? .3 : 0, z);
+      pg.rotation.order = 'YXZ';
+      pg.rotation.y = yaw; pg.rotation.x = tilt[0]; pg.rotation.z = tilt[1];
+      scene.add(pg);
+      k.trim(pg, add => {
+        for (const s of [-1, 1]) {
+          add(0, .04, s * .42, 1.2, .08, .1, WOODO);
+          add(0, .04, 0, 1.2, .06, .12, WOODO);
+        }
+        for (let i = 0; i < 5; i++)
+          add(0, .1, -.4 + i * .2, 1.2, .035, .15, i % 2 ? WOOD : WOODO);
+      });
+    };
+    pallet(5.9, 7.9, .6, [0, 0]);
+    pallet(6.4, 10.4, 2.4, [-1.15, 0]);
+    pallet(4.9, 9.6, -.4, [Math.PI * .98, .15]);
+    pallet(4.4, 6.9, .35, [0, -.1]);
+    // a crate or two spilled with the pallets: one trampled flat on the west
+    // side, one left against the bakery wall south of its door for unloading
+    k.box(6.6, .3, 7.3, .8, .6, .8, CRATEC, { solid: false });
+    k.trim(scene, add => {
+      add(6.6, .52, 7.3, .84, .06, .84, WOODO);
+      add(12.7, .25, 5.7, .7, .5, .7, CRATEC);
+      add(12.7, .43, 5.7, .74, .05, .74, WOODO);
+    });
+    p.turned(X, Z, 2.7, 8.2, YAW, 2.7);
+  }
+
+  // ---- wind-blown dust sheets: a few long, low, semi-transparent quads that
+  // stream across the open ground on the same breeze that drifts the wreck's
+  // smoke, so the still air gains movement. One instanced batch of unlit
+  // ShaderMaterial quads — no additive blending and no colliders, so nothing
+  // here can block a doorway, spawn or graph lane. updateSmoke glides each
+  // sheet downwind on a slow cycle and fades it up as it forms and away as it
+  // spends itself, so the wrap never pops.
+  {
+    let seed = 73;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    // Candidates run west-to-east across open ground: the west approach, the
+    // southern drift toward the wreck line, north of the square and the east
+    // lanes toward the spawns. Each path is checked against every collider tall
+    // enough to stand in front of a ~2 m sheet; blocked or out-of-bounds
+    // candidates drop out.
+    const spots = [
+      [-50, -18, 24, 2.0, 16],  // west approach blowing into town
+      [-30, -22, 20, 1.6, 14],  // southern drift toward the wreck line
+      [4, 22, 24, 1.8, 18],     // north of the square, over the open ground
+      [18, 14, 18, 1.9, 14],    // east lane toward the sp spawns
+      [34, 8, 20, 1.5, 18],     // far east, spending itself against the haze
+    ];
+    const clear = (x, z) => !colliders.some(c => {
+      const min = c.min || c, max = c.max || c;
+      if (!min || (max.y ?? 0) < .35) return false;   // ground planes don't count
+      return x > min.x - .8 && x < max.x + .8 && z > min.z - .8 && z < max.z + .8;
+    });
+    const sheets = [];
+    for (const [x, z, len, h, run] of spots) {
+      let ok = Math.abs(x) < W - 2 && Math.abs(z) < D - 2;
+      for (let k = 0; k <= 6 && ok; k++) {
+        const px = x + DUST_WX * run * k / 6, pz = z + DUST_WZ * run * k / 6;
+        if (Math.abs(px) > W - 1.5 || Math.abs(pz) > D - 1.5) ok = false;
+        else if (!clear(px, pz)) ok = false;
+      }
+      if (ok) sheets.push({ x, y: .12 + rnd() * .25, z, len, h, run });
+      if (sheets.length >= 6) break;
+    }
+    if (sheets.length) {
+      // Grit texture: the surface grain sampled as thin horizontal bands that
+      // stretch along the run, cut by a coarse ribbon noise into variable
+      // thickness and a torn upper edge, feathered at both ends so no hard quad
+      // edge shows. Row 0 of the data is v=0, the bottom of each quad, so the
+      // dust rides densest along its lower edge.
+      const TW = 256, TH = 64;
+      const texPx = new Uint8Array(TW * TH * 4);
+      const rib = [], top = [];
+      for (let i = 0; i <= TW / 16; i++) {
+        rib.push(.2 + .8 * sh(i * 171 + 9));          // ribbon thickness along the run
+        top.push(.35 + .6 * sh(i * 83 + 4));          // torn upper edge height
+      }
+      for (let y = 0; y < TH; y++) {
+        const v = y / (TH - 1);                       // 0 at the sheet's lower edge
+        for (let x = 0; x < TW; x++) {
+          const u = x / (TW - 1);
+          const f = u * TW / 16, i0 = Math.floor(f), fr = f - i0;
+          const r = rib[i0] * (1 - fr) + rib[Math.min(i0 + 1, rib.length - 1)] * fr;
+          const tp = top[i0] * (1 - fr) + top[Math.min(i0 + 1, top.length - 1)] * fr;
+          // grain in thin horizontal bands stretched along the run: two rows of
+          // the 128-texel grid per band, every second texel along the run, so
+          // the grit reads as wind-combed striations rather than even fog.
+          const g = (grain[4 * (((y >> 2) & 31) * 128 + ((x >> 1) & 127))] - 230) / 64;
+          // ribbon body, grit mottling and feathered ends multiply into the alpha
+          const body = Math.max(0, Math.min(1, r * (tp - v) * 6));
+          const ends = Math.max(0, Math.min(1, u / .1)) * Math.max(0, Math.min(1, (1 - u) / .1));
+          texPx.set([255, 255, 255,
+            Math.max(0, Math.min(1, body * (.35 + .85 * g) * ends)) * 255 | 0], (y * TW + x) * 4);
+        }
+      }
+      const dustTex = new THREE.DataTexture(texPx, TW, TH, THREE.RGBAFormat);
+      dustTex.magFilter = THREE.LinearFilter;
+      dustTex.needsUpdate = true;
+      // Bottom-pivoted quads: the instance matrix places the sheet on its base,
+      // and the fade rides an instanced attribute so updateSmoke can breathe
+      // each sheet in and out without touching its transform twice.
+      const fadeGeo = new THREE.PlaneGeometry(1, 1).translate(0, .5, 0);
+      dustFadeAttr = new THREE.InstancedBufferAttribute(new Float32Array(sheets.length), 1);
+      dustFadeAttr.setUsage(THREE.DynamicDrawUsage);
+      fadeGeo.setAttribute('fade', dustFadeAttr);
+      // Unlit haze: sand-tinted, mottled by the grit texture and mixed toward the
+      // fog color as it recedes so distant sheets dissolve into the horizon haze
+      // instead of hanging as flat slabs.
+      const dustMat = new THREE.ShaderMaterial({
+        transparent: true, depthWrite: false, side: THREE.DoubleSide,
+        uniforms: {
+          map: { value: dustTex },
+          tint: { value: new THREE.Color(0xf2dfba) },
+          opacity: { value: .7 },
+          fogColor: { value: scene.fog.color.clone() },
+          fogNear: { value: scene.fog.near },
+          fogFar: { value: scene.fog.far },
+        },
+        vertexShader: `
+          attribute float fade;
+          varying float vFade, vDist;
+          varying vec2 vUv;
+          void main() {
+            vUv = uv;
+            vFade = fade;
+            vec4 wp = modelMatrix * instanceMatrix * vec4(position, 1.0);
+            vDist = length(cameraPosition - wp.xyz);
+            gl_Position = projectionMatrix * viewMatrix * wp;
+          }`,
+        fragmentShader: `
+          uniform sampler2D map;
+          uniform vec3 tint, fogColor;
+          uniform float opacity, fogNear, fogFar;
+          varying float vFade, vDist;
+          varying vec2 vUv;
+          void main() {
+            float a = texture2D(map, vUv).a * vFade * opacity;
+            if (a < .01) discard;
+            float f = smoothstep(fogNear, fogFar, vDist);
+            gl_FragColor = vec4(mix(tint, fogColor, f), a * (1.0 - f * .85));
+          }`,
+      });
+      dustMesh = new THREE.InstancedMesh(fadeGeo, dustMat, sheets.length);
+      // Instances glide far past the unit quad's bounds and this build culls an
+      // InstancedMesh by its base geometry alone, so keep it on screen always.
+      dustMesh.frustumCulled = false;
+      dustMesh.name = 'dustSheets';
+      for (const s of sheets) {
+        // Fields the smoke clock reads: the cycle period, phase offset and the
+        // per-sheet detune seeds for wander, yaw wobble and breathing.
+        dustSheets.push(Object.assign(s, {
+          period: 30 + rnd() * 16, ph: rnd(), sw: rnd() * 20, wa: 1 + rnd() * 1.2,
+        }));
+      }
+      scene.add(dustMesh);
+      updateSmoke(0);   // seed every sheet matrix and fade at phase zero
+    }
+  }
 
   p.boundary(W,D,true);
   const spawns = {
