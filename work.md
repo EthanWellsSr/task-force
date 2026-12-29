@@ -53,11 +53,6 @@ grounded, spawn-to-spawn LOS blocked), and `node checks/perf.cjs` stays in budge
 adds meshes or draw calls. New colliders must not block doorways or spawns; the minimap prints every
 collider of height 1.2+ (main.js `buildMinimapBg`), so keep new props low or accept the silhouette.
 
-33. **Impact damage on the crash-facing walls.** Walls that faced the helicopter should show it: plaster
-    spall patches with darker underlayer, shallow crater dents and soot streaks concentrated on the
-    northeast faces of the tenements near the wreck line. Trim-panel decals plus color variation; do not
-    thin any collider wall.
-
 34. **Tarps over the arcade.** The angled arcade (arenas.js:1213-1236) has bare columns and arches.
     Stretch sagging tarp canopies between the arches — canvas-textured geometry or curved strips, one
     torn with a flap hanging. Nothing may hang below head clearance in the walkable lane; verify in
