@@ -1145,6 +1145,9 @@ function buildChinooksRest(scene, colliders) {
   // Boarded-window specs gathered inside the tenement pass, then drawn as one
   // instanced batch carrying the plywood finish — no mesh per panel.
   const boards = [];
+  // Glass shards littering the sand under every boarded opening ride their own
+  // glossy instanced batch (the trim call after the tenement pass draws them).
+  const glassShards = [];
   // Local scatter: the shared hash() wraps through 32-bit ints and degenerates
   // at the larger seeds a per-window pick needs.
   const sh = n => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
@@ -1214,6 +1217,27 @@ function buildChinooksRest(scene, colliders) {
                           w: .018, h: .035, d: .035, col: new THREE.Color(0x241f19) });
                   }
                 }
+                // Glass under this opening: a scatter of small dark slivers on the
+                // sand at the foot of the wall. Pried boards threw more panes; nailed
+                // ones still spilled some when the glass gave way behind them. All
+                // trim — nothing rises off the ground plane, so no collider, spawn,
+                // doorway or graph lane ever feels it.
+                const cnt = pried ? 7 + (sh(s+149)*4|0) : 3 + (sh(s+149)*3|0);
+                for (let q = 0; q < cnt; q++) {
+                  const bounce = sh(s+89+q*5) < .13; // a shard that skated clear of the wall
+                  const o = .35 + Math.pow(sh(s+73+q*7), 1.5)*(pried ? 1.4 : 1.0)
+                    + (bounce ? .5 + sh(s+91+q)*.6 : 0);
+                  const t = (sh(s+77+q*3)-.5)*(len+.9);
+                  glassShards.push({
+                    x: face ? x + sign*(w/2+o) : x + u + t,
+                    y: .015 + sh(s+83+q*11)*.015,
+                    z: face ? z + u + t : z + sign*(d/2+o),
+                    w: .10 + .16*sh(s+97+q), h: .006 + .008*sh(s+103+q), d: .07 + .12*sh(s+101+q),
+                    col: new THREE.Color([0x374249, 0x2f3a38, 0x3e4c52, 0x2b353b][sh(s+127+q)*4|0])
+                      .multiplyScalar(.7 + .55*sh(s+131+q)),
+                    rot: [(sh(s+157+q)-.5)*.4, sh(s+161+q)*Math.PI, (sh(s+167+q)-.5)*.4],
+                  });
+                }
               }
             }
             if (burning) {
@@ -1249,6 +1273,14 @@ function buildChinooksRest(scene, colliders) {
   // so spawns, doorways and graph lanes cannot feel it.
   if (boards.length) {
     k.trim(scene, add => { for (const b of boards) add(b.x, b.y, b.z, b.w, b.h, b.d, b.col, b.rot); }, k.mat(PLY));
+  }
+  // The glass that fell from those boarded openings: one glossy instanced batch
+  // of dark slivers lying flat on the sand at each wall foot. Phong specular is
+  // what makes them catch the sun where a facet tips into the light; no collider
+  // anywhere in it, so nothing walks, shoots or paths around these.
+  if (glassShards.length) {
+    k.trim(scene, add => { for (const g of glassShards) add(g.x, g.y, g.z, g.w, g.h, g.d, g.col, g.rot); },
+      new THREE.MeshPhongMaterial({ color: 0xffffff, shininess: 95, specular: new THREE.Color(0x92a6b8) }));
   }
   // The lit panels and rising embers get their own instanced batches so that
   // updateSmoke can breathe colour into them each frame. They are not trim, cast
