@@ -3029,6 +3029,163 @@ function buildChinooksRest(scene, colliders) {
     }
   });
   scene.add(arcade);
+  // ---- tarps strung between the arches: one canvas panel per bay, pegged to the
+  // column caps under the arch band and sagging belly-first toward the square; in
+  // bay four the wind has torn the lower cloth away and a tail still hangs from the
+  // top rope alone. Every tarp vertex stays above head clearance (lowest >= 2.35 m)
+  // and nothing here adds a collider, so doorways, spawns and graph lanes are
+  // untouched by construction.
+  {
+    const hasTarpDoc = typeof document !== 'undefined';
+    let tarpMat;
+    if (hasTarpDoc) {
+      // One 1024x256 atlas for both canvas halves: the left is plain sun-bleached
+      // weave, the right carries a sewn-in patch and a faded market-stripe remnant
+      // along its hem. Canvas y=0 is the cloth's top edge (hem stitches).
+      const cv = document.createElement('canvas');
+      cv.width = 1024; cv.height = 256;
+      const c2 = cv.getContext('2d');
+      let ts = 17; // every speckle/streak draws three values from hash(ts++)
+      // The square-facing side of the colonnade never sees the sun (it faces away),
+      // so the cloth is lit by hemisphere light only: keep the canvas on the bright
+      // end and the weathering overlays light, or it reads as a black hole.
+      c2.fillStyle = '#c6b491'; c2.fillRect(0, 0, 1024, 256);
+      c2.fillStyle = '#cfbd99'; c2.fillRect(512, 0, 512, 256);
+      for (let y = 0; y < 256; y += 2) { c2.fillStyle = 'rgba(120,102,70,.05)'; c2.fillRect(0, y, 1024, 1); }
+      for (let x = 3; x < 1024; x += 8 + (hash(ts++) * 6 | 0)) // vertical slubs in the weave
+        for (let sk = 0; sk < 2; sk++) {
+          c2.fillStyle = `rgba(116,98,66,${(.03 + hash(ts++) * .04).toFixed(3)})`;
+          c2.fillRect(x, hash(ts++) * 190, 1, 14 + (hash(ts++) * 46 | 0));
+        }
+      for (let f = 0; f < 9; f++) { // fold shadows running the length of the cloth
+        const fx = 20 + f * 115 + (hash(ts++) - .5) * 70, fw = 8 + hash(ts++) * 18;
+        c2.fillStyle = 'rgba(112,94,64,.05)'; c2.fillRect(fx, 0, fw, 256);
+        c2.fillStyle = 'rgba(238,228,202,.06)'; c2.fillRect(fx + fw, 0, 4, 256);
+      }
+      // Grey-green weather stains where the rain has run down.
+      for (let bl = 0; bl < 14; bl++) {
+        c2.fillStyle = `rgba(136,136,110,${(.04 + hash(ts++) * .05).toFixed(3)})`;
+        c2.beginPath();
+        c2.ellipse(hash(ts++) * 1024, 40 + hash(ts++) * 180, 14 + hash(ts++) * 40, 8 + hash(ts++) * 26, 0, 0, Math.PI * 2);
+        c2.fill();
+      }
+      // Faded market stripes near the bottom of the right half; grime washes over them.
+      for (let st = 0; st < 10; st++) {
+        c2.fillStyle = st % 2 ? 'rgba(168,92,74,.26)' : 'rgba(92,116,100,.2)';
+        c2.fillRect(540 + st * 52, 186, 40, 70);
+      }
+      const gr = c2.createLinearGradient(0, 150, 0, 256);
+      gr.addColorStop(0, 'rgba(96,80,56,0)'); gr.addColorStop(1, 'rgba(92,74,50,.3)');
+      c2.fillStyle = gr; c2.fillRect(0, 150, 1024, 106);
+      for (let sp = 0; sp < 900; sp++) { // sun-bleach and dirt speckles
+        c2.fillStyle = `rgba(${130 + (hash(ts++) * 50 | 0)},${108 + (hash(ts++) * 40 | 0)},${74 + (hash(ts++) * 30 | 0)},${(.04 + hash(ts++) * .07).toFixed(3)})`;
+        c2.fillRect(hash(ts++) * 1024, hash(ts++) * 256, 1 + (hash(ts++) * 2 | 0), 1);
+      }
+      const patch = (px, py, pw, ph, col, tilt) => { // sewn-on cloth with a stitch border
+        c2.save(); c2.translate(px + pw / 2, py + ph / 2); c2.rotate(tilt);
+        c2.fillStyle = col; c2.fillRect(-pw / 2, -ph / 2, pw, ph);
+        c2.strokeStyle = 'rgba(66,52,34,.75)'; c2.lineWidth = 2; c2.setLineDash([7, 6]);
+        c2.strokeRect(-pw / 2 + 3, -ph / 2 + 3, pw - 6, ph - 6);
+        c2.restore(); c2.setLineDash([]);
+      };
+      patch(596, 92, 138, 92, '#b3a17d', -.04);
+      patch(786, 168, 92, 62, '#bfad86', .05);
+      // Two widths of canvas sewn together mid-panel: seam plus stitch rows.
+      c2.strokeStyle = 'rgba(70,56,38,.4)'; c2.lineWidth = 1.5;
+      for (const sy of [88, 148]) {
+        c2.beginPath(); c2.moveTo(0, sy); c2.lineTo(1024, sy); c2.stroke();
+        c2.setLineDash([6, 5]);
+        c2.beginPath(); c2.moveTo(0, sy + 4); c2.lineTo(1024, sy + 4); c2.stroke();
+        c2.setLineDash([]);
+      }
+      c2.fillStyle = 'rgba(70,56,38,.55)'; c2.fillRect(0, 3, 1024, 2); // top rope hem seam
+      c2.strokeStyle = 'rgba(64,52,36,.7)'; c2.lineWidth = 1.5; c2.setLineDash([7, 5]);
+      c2.beginPath(); c2.moveTo(0, 10); c2.lineTo(1024, 10); c2.stroke(); c2.setLineDash([]);
+      tarpMat = new THREE.MeshLambertMaterial({ map: new THREE.CanvasTexture(cv), side: THREE.DoubleSide, vertexColors: true });
+      // The colonnade's square-facing side is permanent shade (the sun never touches
+      // this face), so a little emissive stands in for ambient bounce; without it the
+      // canvas reads as a black hole from the square.
+      tarpMat.emissive.setHex(0x1f1a12);
+    } else tarpMat = new THREE.MeshLambertMaterial({ color: 0xc6b491, side: THREE.DoubleSide, vertexColors: true });
+    // One merged mesh for all six panels plus the torn tail: 3 rows per column
+    // (top rope, middle, bottom hem), quads between adjacent columns.
+    const pos = [], uvs = [], ind = [], cols = [];
+    const NX = 13, ROWS = 3;
+    for (let i = 0; i < 6; i++) {
+      const b0 = pos.length / 3; // this bay's first vertex, globally numbered
+      const vAt = (j, r) => b0 + j * ROWS + r;
+      const x0 = -7.8 + i * 2.6 + .22, x1 = x0 + 2.16; // pegged just inside the column faces
+      const yA = 2.84 + (hash(i * 97 + 13) - .5) * .07, yB = 2.84 + (hash(i * 97 + 29) - .5) * .07;
+      const sagMid = 2.40 + hash(i * 97 + 41) * .06;   // belly depth of the bottom hem
+      const edgeGap = .12 + hash(i * 97 + 53) * .05;   // cloth width where it meets the pegs
+      const bow = .05 + hash(i * 97 + 67) * .06;       // outward swell at midspan
+      const topSag = .02 + hash(i * 97 + 71) * .03;    // rope dips a hair between pegs
+      const flare = .03 + hash(i * 97 + 83) * .05;     // extra outward tilt of the hem
+      const torn = i === 3;                            // this bay's lower cloth is gone
+      const bayT = .86 + hash(i * 17 + 3) * .24;       // per-bay tone so panels differ
+      const uBase = (i % 2 ? .5 : 0) + .05, uSpan = .40;
+      const skip = j => torn && j >= 4 && j <= 8;      // the hole left by the tear
+      for (let j = 0; j <= NX; j++) {
+        const s = j / NX, w4 = 4 * s * (1 - s);
+        const x = x0 + (x1 - x0) * s;
+        const zc = -5.55 - bow * w4 + (hash(i * 131 + j * 3) - .5) * .02;
+        const ty = yA + (yB - yA) * s - topSag * w4;
+        let by = (yA - edgeGap) + ((yB - edgeGap) - (yA - edgeGap)) * s
+          + (sagMid - ((yA + yB) / 2 - edgeGap)) * w4 + (hash(i * 131 + j * 7) - .5) * .03 * w4;
+        if (torn && (j === 3 || j === 10)) by += (hash(991 + j) - .5) * .14; // ragged tear points
+        const my = (ty + by) / 2 + (hash(i * 131 + j * 11) - .5) * .04 * w4;
+        const vt = bayT * (1 + (hash(i * 131 + j * 5) - .5) * .08);
+        pos.push(x, ty, zc, x, my, zc - .01 * w4, x, by, zc - flare * w4);
+        const u = uBase + s * uSpan;
+        uvs.push(u, .97, u, .52, u, .04);
+        cols.push(vt, vt, vt, vt, vt, vt, vt, vt, vt); // one triple per row vertex
+      }
+      for (let j = 0; j < NX; j++) {
+        if (skip(j)) continue;
+        for (let r = 0; r < ROWS - 1; r++) {
+          const a = vAt(j, r), b = vAt(j + 1, r), c = vAt(j + 1, r + 1), d = vAt(j, r + 1);
+          ind.push(a, b, c, a, c, d);
+        }
+      }
+      if (torn) { // the tail: still tacked along the top rope, tip torn and wind-blown
+        const base = pos.length / 3, NF = 4;
+        for (let kf = 0; kf <= NF; kf++) {
+          const s = (5 + kf * (NF - 1) / NF) / NX, w4 = 4 * s * (1 - s);
+          const x = x0 + (x1 - x0) * s;
+          const zc = -5.55 - bow * w4 + (hash(i * 131 + Math.round(s * NX) * 3) - .5) * .02;
+          const ty = yA + (yB - yA) * s - topSag * w4;
+          const hang = .14 + hash(701 + i * 23 + kf * 7) * .26;      // ragged tip depth
+          const lean = .10 + hash(733 + i * 29 + kf * 5) * .05;      // how far it blows out
+          pos.push(x, ty, zc, x, (ty + ty - hang) / 2, zc - lean * .45, x, ty - hang, zc - lean);
+          const u = uBase + s * uSpan;
+          uvs.push(u, .96, u, .62, u, .30);
+          cols.push(bayT, bayT, bayT, bayT, bayT, bayT, bayT, bayT, bayT);
+        }
+        for (let kf = 0; kf < NF; kf++)
+          for (let r = 0; r < ROWS - 1; r++) {
+            const a = base + kf * ROWS + r, b = base + (kf + 1) * ROWS + r;
+            ind.push(a, b, b + 1, a, b + 1, a + 1);
+          }
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
+    geo.setIndex(ind);
+    geo.computeVertexNormals();
+    const tarpMesh = new THREE.Mesh(geo, tarpMat);
+    tarpMesh.castShadow = tarpMesh.receiveShadow = true;
+    tarpMesh.userData.tarp = true;
+    arcade.add(tarpMesh);
+    k.trim(arcade, add => { // the pegs holding every corner down to the columns
+      for (let i = 0; i < 6; i++) {
+        const yA = 2.84 + (hash(i * 97 + 13) - .5) * .07, yB = 2.84 + (hash(i * 97 + 29) - .5) * .07;
+        add(-7.8 + i * 2.6 + .22, yA - .05, -5.52, .09, .12, 0x453a2e);
+        add(-7.8 + (i + 1) * 2.6 - .22, yB - .05, -5.52, .09, .12, 0x453a2e);
+      }
+    });
+  }
 
   // ---- street clutter. The true-flagged cars are burnt hulks — soot-shelled,
   // sagging-roofed cover left behind where people fled; one was abandoned at
