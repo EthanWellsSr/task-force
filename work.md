@@ -53,10 +53,6 @@ grounded, spawn-to-spawn LOS blocked), and `node checks/perf.cjs` stays in budge
 adds meshes or draw calls. New colliders must not block doorways or spawns; the minimap prints every
 collider of height 1.2+ (main.js `buildMinimapBg`), so keep new props low or accept the silhouette.
 
-36. **Clutter on the tenement roofs.** The tenement tops (roofs added at arenas.js:985-988) are empty.
-    Add water tanks, patched tarps, satellite dishes and drying racks — nothing that creates an unreachable
-    sealed pocket or alters the graph; confirm roof areas still behave in `node checks/arenas.cjs`.
-
 37. **A dead palm.** One of the six palms near the court (arenas.js:1261) should be broken — snapped trunk,
     fronds scattered on the sand below, stump darkened. Its collider shrinks to the stump; make sure no
     waypoint relied on it for cover by re-running `node checks/arenas.cjs`.
