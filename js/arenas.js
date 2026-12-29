@@ -977,6 +977,10 @@ function buildChinooksRest(scene, colliders) {
   // frame; declared here so the smoke clock can reach it.
   const cloths = [];
   let clothMesh = null;
+  // Wind-blown dust sheets ride one instanced batch that updateSmoke drifts
+  // along the breeze each frame; declared here so the smoke clock can reach it.
+  const dustSheets = [];
+  let dustMesh = null, dustFadeAttr = null;
   // The wreck's emergency strobe: unlit red lens that updateSmoke flashes on a
   // hard cycle, dark between. Emissive only — no light source, no collider.
   let beaconLens = null, beaconGlowMat = null;
@@ -994,6 +998,11 @@ function buildChinooksRest(scene, colliders) {
   const emberBase = new THREE.Color(0xffa63c), emberTip = new THREE.Color(0x6e1c06);
   const _glowC = new THREE.Color(), _embC = new THREE.Color(), _embM = new THREE.Matrix4();
   const _cA = new THREE.Matrix4(), _cB = new THREE.Matrix4(), _cM = new THREE.Matrix4();
+  const _dP = new THREE.Vector3(), _dQ = new THREE.Quaternion(), _dE = new THREE.Euler(), _dS = new THREE.Vector3(), _dM = new THREE.Matrix4();
+  // The breeze: east with a hair of south — the same drift the wreck's smoke
+  // takes (its puffs ran +x four times as fast as +z), so dust and smoke read
+  // as one weather system. normalize(4, .8):
+  const DUST_WX = .98059, DUST_WZ = .19612, DUST_YAW = Math.atan2(-DUST_WZ, DUST_WX);
   const smokePixels = new Uint8Array(128 * 128 * 4);
   const grain = surfaceGrain.image.data;
   for (let i = 0; i < 128*128; i++) {
@@ -1070,6 +1079,28 @@ function buildChinooksRest(scene, colliders) {
         clothMesh.setMatrixAt(i, _cM);
       }
       clothMesh.instanceMatrix.needsUpdate = true;
+    }
+    // Dust sheets drift downwind on the same clock: a steady glide along the
+    // breeze plus a slow lateral wander and yaw wobble, detuned per sheet so
+    // no two track in step. Each fades up as it forms upwind and away as it
+    // spends itself, so the wrap never pops.
+    if (dustMesh) {
+      for (let i = 0; i < dustSheets.length; i++) {
+        const s = dustSheets[i];
+        const t = (time / s.period + s.ph) % 1;
+        const wander = Math.sin(time * .4 + s.sw) * s.wa;
+        _dQ.setFromEuler(_dE.set(0, DUST_YAW + Math.sin(time * .3 + s.sw) * .05, 0));
+        _dM.compose(_dP.set(s.x + DUST_WX * (s.run * t) - DUST_WZ * wander,
+          s.y + Math.sin(time * .62 + s.sw) * .07,
+          s.z + DUST_WZ * (s.run * t) + DUST_WX * wander), _dQ,
+          _dS.set(s.len * (1 + .06 * Math.sin(time * .5 + s.sw)),
+            s.h * (1 + .12 * Math.sin(time * .44 + s.sw * 2)), 1));
+        dustMesh.setMatrixAt(i, _dM);
+        const env = Math.min(1, t / .16) * Math.min(1, (1 - t) / .16);
+        dustFadeAttr.array[i] = env * env * (3 - 2 * env);
+      }
+      dustMesh.instanceMatrix.needsUpdate = true;
+      dustFadeAttr.needsUpdate = true;
     }
     // Emergency strobe: a narrow bright flash about every 1.4 s, then dark for
     // the rest of the cycle — an aircraft beacon that outlived its crew.
@@ -3866,6 +3897,136 @@ function buildChinooksRest(scene, colliders) {
       add(12.7, .43, 5.7, .74, .05, .74, WOODO);
     });
     p.turned(X, Z, 2.7, 8.2, YAW, 2.7);
+  }
+
+  // ---- wind-blown dust sheets: a few long, low, semi-transparent quads that
+  // stream across the open ground on the same breeze that drifts the wreck's
+  // smoke, so the still air gains movement. One instanced batch of unlit
+  // ShaderMaterial quads — no additive blending and no colliders, so nothing
+  // here can block a doorway, spawn or graph lane. updateSmoke glides each
+  // sheet downwind on a slow cycle and fades it up as it forms and away as it
+  // spends itself, so the wrap never pops.
+  {
+    let seed = 73;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    // Candidates run west-to-east across open ground: the west approach, the
+    // southern drift toward the wreck line, north of the square and the east
+    // lanes toward the spawns. Each path is checked against every collider tall
+    // enough to stand in front of a ~2 m sheet; blocked or out-of-bounds
+    // candidates drop out.
+    const spots = [
+      [-50, -18, 24, 2.0, 16],  // west approach blowing into town
+      [-30, -22, 20, 1.6, 14],  // southern drift toward the wreck line
+      [4, 22, 24, 1.8, 18],     // north of the square, over the open ground
+      [18, 14, 18, 1.9, 14],    // east lane toward the sp spawns
+      [34, 8, 20, 1.5, 18],     // far east, spending itself against the haze
+    ];
+    const clear = (x, z) => !colliders.some(c => {
+      const min = c.min || c, max = c.max || c;
+      if (!min || (max.y ?? 0) < .35) return false;   // ground planes don't count
+      return x > min.x - .8 && x < max.x + .8 && z > min.z - .8 && z < max.z + .8;
+    });
+    const sheets = [];
+    for (const [x, z, len, h, run] of spots) {
+      let ok = Math.abs(x) < W - 2 && Math.abs(z) < D - 2;
+      for (let k = 0; k <= 6 && ok; k++) {
+        const px = x + DUST_WX * run * k / 6, pz = z + DUST_WZ * run * k / 6;
+        if (Math.abs(px) > W - 1.5 || Math.abs(pz) > D - 1.5) ok = false;
+        else if (!clear(px, pz)) ok = false;
+      }
+      if (ok) sheets.push({ x, y: .12 + rnd() * .25, z, len, h, run });
+      if (sheets.length >= 6) break;
+    }
+    if (sheets.length) {
+      // Grit texture: the surface grain sampled as thin horizontal bands that
+      // stretch along the run, cut by a coarse ribbon noise into variable
+      // thickness and a torn upper edge, feathered at both ends so no hard quad
+      // edge shows. Row 0 of the data is v=0, the bottom of each quad, so the
+      // dust rides densest along its lower edge.
+      const TW = 256, TH = 32;
+      const texPx = new Uint8Array(TW * TH * 4);
+      const rib = [], top = [];
+      for (let i = 0; i <= TW / 16; i++) {
+        rib.push(.25 + .7 * sh(i * 171 + 9));         // ribbon thickness along the run
+        top.push(.4 + .55 * sh(i * 83 + 4));          // torn upper edge height
+      }
+      for (let y = 0; y < TH; y++) {
+        const v = y / (TH - 1);                       // 0 at the sheet's lower edge
+        for (let x = 0; x < TW; x++) {
+          const u = x / (TW - 1);
+          const f = u * TW / 16, i0 = Math.floor(f), fr = f - i0;
+          const r = rib[i0] * (1 - fr) + rib[Math.min(i0 + 1, rib.length - 1)] * fr;
+          const tp = top[i0] * (1 - fr) + top[Math.min(i0 + 1, top.length - 1)] * fr;
+          const g = (grain[4 * (((y >> 2) & 31) * 128 + ((x >> 1) & 127))] - 230) / 64;
+          // ribbon body, grit mottling and feathered ends multiply into the alpha
+          const body = Math.max(0, Math.min(1, r * (tp - v) * 5));
+          const ends = Math.max(0, Math.min(1, u / .1)) * Math.max(0, Math.min(1, (1 - u) / .1));
+          texPx.set([255, 255, 255,
+            Math.max(0, Math.min(1, body * (.55 + .6 * g) * ends)) * 255 | 0], (y * TW + x) * 4);
+        }
+      }
+      const dustTex = new THREE.DataTexture(texPx, TW, TH, THREE.RGBAFormat);
+      dustTex.magFilter = THREE.LinearFilter;
+      dustTex.needsUpdate = true;
+      // Bottom-pivoted quads: the instance matrix places the sheet on its base,
+      // and the fade rides an instanced attribute so updateSmoke can breathe
+      // each sheet in and out without touching its transform twice.
+      const fadeGeo = new THREE.PlaneGeometry(1, 1).translate(0, .5, 0);
+      dustFadeAttr = new THREE.InstancedBufferAttribute(new Float32Array(sheets.length), 1);
+      dustFadeAttr.setUsage(THREE.DynamicDrawUsage);
+      fadeGeo.setAttribute('fade', dustFadeAttr);
+      // Unlit haze: sand-tinted, mottled by the grit texture and mixed toward the
+      // fog color as it recedes so distant sheets dissolve into the horizon haze
+      // instead of hanging as flat slabs.
+      const dustMat = new THREE.ShaderMaterial({
+        transparent: true, depthWrite: false, side: THREE.DoubleSide,
+        uniforms: {
+          map: { value: dustTex },
+          tint: { value: new THREE.Color(0xe3cfa8) },
+          opacity: { value: .5 },
+          fogColor: { value: scene.fog.color.clone() },
+          fogNear: { value: scene.fog.near },
+          fogFar: { value: scene.fog.far },
+        },
+        vertexShader: `
+          attribute float fade;
+          varying float vFade, vDist;
+          varying vec2 vUv;
+          void main() {
+            vUv = uv;
+            vFade = fade;
+            vec4 wp = modelMatrix * instanceMatrix * vec4(position, 1.0);
+            vDist = length(cameraPosition - wp.xyz);
+            gl_Position = projectionMatrix * viewMatrix * wp;
+          }`,
+        fragmentShader: `
+          uniform sampler2D map;
+          uniform vec3 tint, fogColor;
+          uniform float opacity, fogNear, fogFar;
+          varying float vFade, vDist;
+          varying vec2 vUv;
+          void main() {
+            float a = texture2D(map, vUv).a * vFade * opacity;
+            if (a < .01) discard;
+            float f = smoothstep(fogNear, fogFar, vDist);
+            gl_FragColor = vec4(mix(tint, fogColor, f), a * (1.0 - f * .85));
+          }`,
+      });
+      dustMesh = new THREE.InstancedMesh(fadeGeo, dustMat, sheets.length);
+      // Instances glide far past the unit quad's bounds and this build culls an
+      // InstancedMesh by its base geometry alone, so keep it on screen always.
+      dustMesh.frustumCulled = false;
+      dustMesh.name = 'dustSheets';
+      for (const s of sheets) {
+        // Fields the smoke clock reads: the cycle period, phase offset and the
+        // per-sheet detune seeds for wander, yaw wobble and breathing.
+        dustSheets.push(Object.assign(s, {
+          period: 30 + rnd() * 16, ph: rnd(), sw: rnd() * 20, wa: 1 + rnd() * 1.2,
+        }));
+      }
+      scene.add(dustMesh);
+      updateSmoke(0);   // seed every sheet matrix and fade at phase zero
+    }
   }
 
   p.boundary(W,D,true);
