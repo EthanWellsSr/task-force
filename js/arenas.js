@@ -1282,6 +1282,156 @@ function buildChinooksRest(scene, colliders) {
     k.trim(scene, add => { for (const g of glassShards) add(g.x, g.y, g.z, g.w, g.h, g.d, g.col, g.rot); },
       new THREE.MeshPhongMaterial({ color: 0xffffff, shininess: 95, specular: new THREE.Color(0x92a6b8) }));
   }
+  // ---- Crash damage on the walls turned down the wreck corridor: the twin-rotor
+  // came down a few dozen metres from these tenements and everything facing it —
+  // blast, hull strike and spinning blade tips — scored the plaster. Each impact
+  // site gets a spall cluster (chips flaked off to expose the darker lath-and-
+  // mortar underlayer), a shallow crater dent pressed into the wall with chips
+  // heaved around its rim, soot streaks running down from the hit and leaning
+  // south-east with the same breeze that carries the wreck's smoke, and faint
+  // grime mottling where the runs settle. The burning facades are already charred
+  // through, so they take dent scars only — fresh soot there would be invisible.
+  // One instanced batch of thin proud boxes: no collider anywhere near it, so no
+  // doorway, spawn or graph lane ever feels a thing.
+  {
+    const dents = [];
+    const mixc = (hex, f) => {
+      const c = new THREE.Color(hex);
+      const cl = v => Math.max(0, Math.min(255, Math.round(v * 255)));
+      return cl(c.r * f) << 16 | cl(c.g * f) << 8 | cl(c.b * f);
+    };
+    // Same plaster tones tenement() picks, so every chip matches its own wall.
+    const plasterOf = (x, z) => [0xae9981, 0xb9afa1, 0xa0896f, 0xad8971][Math.abs(x + z) % 4];
+    // What shows through when plaster spalls: warm mid-browns of sun-bleached
+    // lath and mortar. Clearly darker than the plaster above them, but not
+    // near-black — at this lighting anything darker sinks into a hole rather
+    // than reading as a different material under the skin.
+    const MID = [0x8a7663, 0x7b6956, 0x97826a, 0x837058];
+    const DARK = [0x66543f, 0x584838, 0x6f5c46, 0x5e4d3b];
+    // put() drops one proud box on a wall face: 'x' faces run along z at a fixed
+    // x plane (outward +x), 'z' faces run along x at a fixed z plane (outward +z).
+    // `off` is how far the box stands off the wall and `thick` how much material
+    // it has — sills, boards and frames all sit up to ~0.3m proud of the plaster,
+    // so scorch marks ride at board height while chips stay near the surface.
+    const put = (face, plane, u, y, wu, hy, off, thick, col, rot) => dents.push(face === 'x'
+      ? { x: plane + off, y, z: u, w: thick, h: hy, d: wu, col, rot }
+      : { x: u, y, z: plane + off, w: wu, h: hy, d: thick, col, rot });
+    // A soot run: heavy-overlapping tapered segments from just under the hit to
+    // the sand, so the column reads as one continuous streak; only the width
+    // narrows and a gentle along-wall drift bends it toward the south-east breeze.
+    const streak = (face, plane, u0, yTop, seed, scale, plaster) => {
+      const span = yTop - .4;
+      if (span < .5) return; // hit too low to leave a run worth drawing
+      const n = Math.max(2, Math.round(span / .6));
+      const w0 = (.24 + .1 * sh(seed)) * scale;
+      for (let i = 0; i < n; i++) {
+        // Soot doesn't coat evenly: now and then a band of plaster stays clean,
+        // so the column stutters instead of reading as one painted bar. The wide
+        // segment overlap hides any gap between the segments that do draw.
+        if (i > 0 && i < n - 1 && sh(seed + i * 23) < .2) continue;
+        const t = i / (n - 1); // 0 at the hit, 1 at the sand
+        const y = span * (1 - t) + .16 * t;
+        const w = (.22 + .09 * sh(seed)) * scale * (.75 + .5 * sh(seed + i * 11)) * (1 - .6 * t);
+        // The run leans with the same south-east breeze that hangs over the wreck:
+        // a third of its length in drift, so the column visibly bends as it falls.
+        const u = u0 + (sh(seed + i * 7) - .5) * .08 + .3 * t * span;
+        const col = [0x6e5d4b, 0x5f503f, 0x514335, 0x453a2e][(sh(seed + i * 13) * 4) | 0];
+        // A sliver of in-plane tilt per segment so the column's edges waver like
+        // real staining instead of tracing two dead-straight beam lines.
+        const jit = (sh(seed + i * 29) - .5) * .22;
+        // Nearly flush: where a sill or board crosses the run it occludes a few
+        // segments, and that broken column reads far better than a beam hovering.
+        put(face, plane, u, y, w, span / n * 2.6, .05 + (sh(seed + i * 3) - .5) * .015, .04, col,
+          face === 'x' ? [jit, 0, 0] : [0, 0, jit]);
+      }
+      // Grime wash where the run settles into the wall foot.
+      put(face, plane, u0 + .3, .3, w0 * 3.2, .6, .03, .014, mixc(plaster, .6));
+    };
+    // One impact: dent core + rim chips + spall satellites + soot. `burnt` swaps
+    // the palette for a charred facade and skips the fresh soot entirely.
+    const impact = (face, plane, u, y, seed, scale, burnt, plaster) => {
+      const rc = .32 * scale;
+      // The dent: a shallow mid-tone centre with an offset lobe and one deeper
+      // accent, ringed by chips heaved up around the rim so the hit reads as
+      // spalled plaster rather than a hole punched through. Chips sit just clear
+      // of the wall so sills and boards nearby never swallow them.
+      put(face, plane, u, y, rc * 1.8, rc * 1.5, .06, .035, burnt ? 0x241d17 : MID[seed % 4]);
+      put(face, plane, u + (sh(seed + 2) - .5) * rc, y - rc * .35, rc * 1.2, rc * .95, .05, .03,
+        burnt ? 0x1c1613 : MID[(seed + 1) % 4]);
+      put(face, plane, u + (sh(seed + 3) - .5) * rc * .7, y + (sh(seed + 4) - .5) * rc * .5,
+        rc * .8, rc * .6, .08, .04, burnt ? 0x17120e : DARK[(seed + 2) % 4]);
+      const m = 4 + (sh(seed + 1) * 3 | 0);
+      for (let i = 0; i < m; i++) {
+        const a = i / m * Math.PI * 2 + sh(seed + 30 + i) * .8;
+        const r = rc * (1.2 + .5 * sh(seed + 40 + i));
+        const chip = .12 + .2 * sh(seed + 50 + i);
+        // Mostly plaster flakes in both tone directions; only the occasional
+        // darker chip lets the underlayer show through.
+        const col = burnt ? mixc(0x514338, 1.15 + .45 * sh(seed + 60 + i))
+          : sh(seed + 60 + i) < .62 ? mixc(plaster, .82 + .42 * sh(seed + 70 + i)) : MID[(seed + i) % 4];
+        put(face, plane, u + Math.cos(a) * r, Math.max(.3, y + Math.sin(a) * r * .8), chip * 1.5, chip,
+          .08 + .06 * sh(seed + 80 + i), .04, col,
+          face === 'x' ? [sh(seed + 90 + i) * .3 - .15, 0, 0] : [0, 0, sh(seed + 90 + i) * .3 - .15]);
+      }
+      // One or two lifted flakes at the lower rim — plaster peeling outward and
+      // hanging for a moment before it falls. They stand off the wall noticeably.
+      const fl = 1 + (sh(seed + 5) * 2 | 0);
+      for (let i = 0; i < fl; i++) {
+        put(face, plane, u + (sh(seed + 6 + i) - .5) * rc * 2.4, y - rc * (1.1 + .5 * sh(seed + 7 + i)),
+          .22 + .16 * sh(seed + 8 + i), .09 + .06 * sh(seed + 9 + i), .08, .03,
+          burnt ? mixc(0x514338, 1.3) : mixc(plaster, .92 + .16 * sh(seed + 10 + i)),
+          face === 'x' ? [(sh(seed + 11 + i) - .5) * .9, 0, 0] : [0, 0, (sh(seed + 11 + i) - .5) * .9]);
+      }
+      // Spall satellites nearby: underlayer patches with a plaster flap still
+      // hanging off one edge — the wall losing skin in waves around the main hit.
+      // The scatter stays within about a metre of the hit; blasts spall local,
+      // and anything wider reads as confetti pasted across the facade.
+      const sp = 1 + Math.round(scale * .8);
+      for (let i = 0; i < sp; i++) {
+        const pu = u + (sh(seed + 100 + i) - .5) * 2.4 * scale;
+        const py = Math.max(.6, y + (sh(seed + 110 + i) - .5) * 1.6 * scale);
+        const pw = .28 + .3 * sh(seed + 120 + i), ph = .24 + .26 * sh(seed + 130 + i);
+        put(face, plane, pu, py, pw, ph, .05, .03, burnt ? 0x2a221b : MID[(seed + 2 + i) % 4]);
+        if (sh(seed + 140 + i) < .6)
+          put(face, plane, pu + (sh(seed + 150 + i) - .5) * pw * .6, py + ph * .4, pw * .75, ph * .35, .08, .04,
+            burnt ? mixc(0x514338, 1.25) : mixc(plaster, .95 + .15 * sh(seed + 160 + i)),
+            face === 'x' ? [.12, 0, (sh(seed + 170 + i) - .5) * .5] : [(sh(seed + 170 + i) - .5) * .5, 0, .12]);
+      }
+      if (!burnt) {
+        const runs = scale >= 1 ? 2 : 1;
+        for (let i = 0; i < runs; i++)
+          streak(face, plane, u + (i - (runs - 1) / 2) * (.4 + .2 * sh(seed + 200 + i)) * scale,
+            y - rc * 1.9, seed + 300 + i * 17, scale, plaster);
+        // Faint weathering: small overlapping tone-shifted chips so the blast
+        // mottled the plaster around each hit without pasting on rectangles.
+        for (let i = 0; i < 3; i++)
+          put(face, plane, u + (sh(seed + 400 + i) - .5) * 2.6 * scale, Math.max(.7, y + (sh(seed + 410 + i) - .5) * 1.4),
+            .4 + .4 * sh(seed + 420 + i), .3 + .3 * sh(seed + 430 + i), .02, .01,
+            mixc(plaster, .93 + .12 * sh(seed + 440 + i)));
+      }
+    };
+    // Site table: [face, plane coordinate, position along the wall, height, seed,
+    // scale, burnt?]. Buildings and faces chosen by hand so every cluster sits on
+    // plaster looking down the corridor at the wreck — #1 south face plus the
+    // north end of its east face, #11 east face with one wrap round the corner,
+    // and #10 (already burning) dent scars only. Chip heights dodge the window
+    // bands; soot runs ride over sills and boards on their way to the sand, like
+    // real blast staining running across a boarded opening.
+    const P1 = plasterOf(-22, -40), P11 = plasterOf(-42, -32);
+    impact('z', -37, -16.6, 2.4, 11, 1.25, false, P1);   // #1 south face, crash-side corner
+    impact('z', -37, -19.4, 5.7, 23, .8, false, P1);     // #1 south face, between windows
+    impact('z', -37, -15.4, 1.9, 37, .7, false, P1);     // #1 south face, low east end
+    impact('x', -15, -41.8, 3.6, 51, .95, false, P1);    // #1 east face, north corner wrap
+    impact('x', -15, -38.2, 5.7, 67, .6, false, P1);     // #1 east face, small high hit
+    impact('x', -36, -29.2, 4.9, 79, 1.15, false, P11);  // #11 east face, main hit
+    impact('x', -36, -32.0, 7.6, 83, .8, false, P11);    // #11 east face, high streaking run
+    impact('x', -36, -30.4, 2.2, 97, .7, false, P11);    // #11 east face, low chip cluster
+    impact('z', -28, -37.6, 2.3, 103, .75, false, P11);  // #11 south corner wrap
+    impact('x', -35, -7.6, 6.1, 113, .9, true, 0);       // #10 (burning) dent only
+    impact('x', -35, -12.6, 3.3, 127, .8, true, 0);      // #10 dent at the base band
+    impact('x', -35, -4.4, 2.6, 139, .6, true, 0);       // #10 small dent
+    k.trim(scene, add => { for (const d of dents) add(d.x, d.y, d.z, d.w, d.h, d.d, d.col, d.rot); });
+  }
   // The lit panels and rising embers get their own instanced batches so that
   // updateSmoke can breathe colour into them each frame. They are not trim, cast
   // no shadows and never join the collider list or the nav graph.
