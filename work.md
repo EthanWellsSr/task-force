@@ -52,7 +52,3 @@ are procedural: geometry, canvas textures, shaders. No external assets. Every it
 grounded, spawn-to-spawn LOS blocked), and `node checks/perf.cjs` stays in budget for anything that
 adds meshes or draw calls. New colliders must not block doorways or spawns; the minimap prints every
 collider of height 1.2+ (main.js `buildMinimapBg`), so keep new props low or accept the silhouette.
-
-38. **Worn paths between destinations.** Habitual routes should show: slightly different-colored dirt from
-    stalls to spawns, from cars to doors, worn narrower where the crowd crossed. Use extra `floor()` patches
-    or tinted decals at road level — no geometry, so the graph is untouched by construction.
