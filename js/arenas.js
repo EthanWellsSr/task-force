@@ -3943,12 +3943,12 @@ function buildChinooksRest(scene, colliders) {
       // thickness and a torn upper edge, feathered at both ends so no hard quad
       // edge shows. Row 0 of the data is v=0, the bottom of each quad, so the
       // dust rides densest along its lower edge.
-      const TW = 256, TH = 32;
+      const TW = 256, TH = 64;
       const texPx = new Uint8Array(TW * TH * 4);
       const rib = [], top = [];
       for (let i = 0; i <= TW / 16; i++) {
-        rib.push(.25 + .7 * sh(i * 171 + 9));         // ribbon thickness along the run
-        top.push(.4 + .55 * sh(i * 83 + 4));          // torn upper edge height
+        rib.push(.2 + .8 * sh(i * 171 + 9));          // ribbon thickness along the run
+        top.push(.35 + .6 * sh(i * 83 + 4));          // torn upper edge height
       }
       for (let y = 0; y < TH; y++) {
         const v = y / (TH - 1);                       // 0 at the sheet's lower edge
@@ -3957,12 +3957,15 @@ function buildChinooksRest(scene, colliders) {
           const f = u * TW / 16, i0 = Math.floor(f), fr = f - i0;
           const r = rib[i0] * (1 - fr) + rib[Math.min(i0 + 1, rib.length - 1)] * fr;
           const tp = top[i0] * (1 - fr) + top[Math.min(i0 + 1, top.length - 1)] * fr;
+          // grain in thin horizontal bands stretched along the run: two rows of
+          // the 128-texel grid per band, every second texel along the run, so
+          // the grit reads as wind-combed striations rather than even fog.
           const g = (grain[4 * (((y >> 2) & 31) * 128 + ((x >> 1) & 127))] - 230) / 64;
           // ribbon body, grit mottling and feathered ends multiply into the alpha
-          const body = Math.max(0, Math.min(1, r * (tp - v) * 5));
+          const body = Math.max(0, Math.min(1, r * (tp - v) * 6));
           const ends = Math.max(0, Math.min(1, u / .1)) * Math.max(0, Math.min(1, (1 - u) / .1));
           texPx.set([255, 255, 255,
-            Math.max(0, Math.min(1, body * (.55 + .6 * g) * ends)) * 255 | 0], (y * TW + x) * 4);
+            Math.max(0, Math.min(1, body * (.35 + .85 * g) * ends)) * 255 | 0], (y * TW + x) * 4);
         }
       }
       const dustTex = new THREE.DataTexture(texPx, TW, TH, THREE.RGBAFormat);
@@ -3982,8 +3985,8 @@ function buildChinooksRest(scene, colliders) {
         transparent: true, depthWrite: false, side: THREE.DoubleSide,
         uniforms: {
           map: { value: dustTex },
-          tint: { value: new THREE.Color(0xe3cfa8) },
-          opacity: { value: .5 },
+          tint: { value: new THREE.Color(0xf2dfba) },
+          opacity: { value: .7 },
           fogColor: { value: scene.fog.color.clone() },
           fogNear: { value: scene.fog.near },
           fogFar: { value: scene.fog.far },
