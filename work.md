@@ -53,10 +53,6 @@ grounded, spawn-to-spawn LOS blocked), and `node checks/perf.cjs` stays in budge
 adds meshes or draw calls. New colliders must not block doorways or spawns; the minimap prints every
 collider of height 1.2+ (main.js `buildMinimapBg`), so keep new props low or accept the silhouette.
 
-32. **Broken glass at the bases.** Below the boarded or shattered tenement windows from item 17, add
-    shard clusters on the ground: small dark triangles catching the sun. Visual only, under collider
-    height, batched through trim.
-
 33. **Impact damage on the crash-facing walls.** Walls that faced the helicopter should show it: plaster
     spall patches with darker underlayer, shallow crater dents and soot streaks concentrated on the
     northeast faces of the tenements near the wreck line. Trim-panel decals plus color variation; do not
