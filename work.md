@@ -53,10 +53,6 @@ grounded, spawn-to-spawn LOS blocked), and `node checks/perf.cjs` stays in budge
 adds meshes or draw calls. New colliders must not block doorways or spawns; the minimap prints every
 collider of height 1.2+ (main.js `buildMinimapBg`), so keep new props low or accept the silhouette.
 
-31. **Dust motes in the light shafts.** Sparse additive points drifting inside the main building's stair
-    well (the `up`/`up2` openings at arenas.js:1169-1170) and the shelled house's roofless half — sunlight
-    through holes should carry visible dust. Tiny point count so `node checks/perf.cjs` stays flat.
-
 32. **Broken glass at the bases.** Below the boarded or shattered tenement windows from item 17, add
     shard clusters on the ground: small dark triangles catching the sun. Visual only, under collider
     height, batched through trim.
