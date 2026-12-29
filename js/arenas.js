@@ -2141,6 +2141,20 @@ function buildChinooksRest(scene, colliders) {
   // same reason.
   soot.frustumCulled = false;
   scene.add(soot);
+  // Road strips and the plaza, in world units: five floor() rects plus the tile
+  // slab at .05. Grown a touch so quads straddling an edge still clear it.
+  // Shared by every decal batch below that has to sit on whichever ground top
+  // its segments cross, so nothing sinks into a surface.
+  const grown = .25;
+  const roads = [[326, 150, 348, 344], [472, 108, 497, 298], [497, 154, 608, 186],
+    [214, 312, 600, 334], [579, 186, 608, 334]].map(([u1, v1, u2, v2]) =>
+    [p.x(u1) - grown, p.z(v1) - grown, p.x(u2) + grown, p.z(v2) + grown]);
+  const plaza = [-6.1, -7.07, 10.6, 4.1];
+  const groundY = (x, z) => {
+    if (x > plaza[0] && x < plaza[2] && z > plaza[1] && z < plaza[3]) return .06;
+    for (const r of roads) if (x > r[0] && x < r[2] && z > r[1] && z < r[3]) return .03;
+    return .026;
+  };
   // ---- Rotor-wash scour under the forward hub. The nose section came down with
   // its rotor still turning and one blade whipped over onto the sand; the strike
   // dragged a radial pattern out from that impact — darker scuffed grooves
@@ -2221,18 +2235,6 @@ function buildChinooksRest(scene, colliders) {
   // headless map checks can build this too.
   {
     const sh = n => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
-    // Road strips and the plaza, in world units: five floor() rects plus the tile
-    // slab at .05. Grown a touch so quads straddling an edge still clear it.
-    const grown = .25;
-    const roads = [[326, 150, 348, 344], [472, 108, 497, 298], [497, 154, 608, 186],
-      [214, 312, 600, 334], [579, 186, 608, 334]].map(([u1, v1, u2, v2]) =>
-      [p.x(u1) - grown, p.z(v1) - grown, p.x(u2) + grown, p.z(v2) + grown]);
-    const plaza = [-6.1, -7.07, 10.6, 4.1];
-    const groundY = (x, z) => {
-      if (x > plaza[0] && x < plaza[2] && z > plaza[1] && z < plaza[3]) return .06;
-      for (const r of roads) if (x > r[0] && x < r[2] && z > r[1] && z < r[3]) return .03;
-      return .026;
-    };
     // Rut polylines in world units: the west run, the lane south of the square,
     // the east lane. Each starts at the square's edge and fades out before it
     // reaches the boundary buildings.
@@ -2354,6 +2356,136 @@ function buildChinooksRest(scene, colliders) {
     };
     place(ruts, treadMap, .85, 'tireRuts');
     place(skids, smearMap, .9, 'tireSkids');
+  }
+  // ---- Worn paths between destinations. What everyone actually walks — stalls to
+  // spawns, cars to doors — presses a slightly different colour of dirt into the
+  // ground: trodden narrow where crowds funnel through the same patch and darkest
+  // at door and spawn mouths where people stand and wait. The polylines are the
+  // map's own nav-graph lanes between those landmarks, traced so every trail
+  // follows a route an NPC really takes — including the plaza run's zigzag around
+  // the news-stand cluster and planter on the way to the southwest spawn. Decals
+  // only, no colliders, so the graph never sees it; each station sits at its own
+  // ground height like the tire ruts above. One instanced batch, +1 draw call.
+  // Plain arrays and a DataTexture, so the headless map checks can build this too.
+  {
+    const sh = n => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+    // World-space routes traced from the nav graph: plaza to each spawn, each car
+    // to its habitual door, and the side trips between them.
+    const ROUTES = [
+      [[4.05,-1.35],[-1.35,-4.05],[1.35,-4.05],[-4.05,1.35],[-4.05,6.75],[-12.15,4.05],
+       [-20.25,1.35],[-22.95,6.75],[-21.21,14.27],[-28.35,17.55],[-35.85,18.72],[-39.15,17.55]],
+      [[4.05,-1.35],[9.45,-4.05],[15.42,-2.34],[22.99,-3.74],[22.95,-1.35],[27.61,-1.25],
+       [27.61,.65],[26.27,8.42],[30.93,9.83],[36.45,6.75],[44.55,4.05]],
+      [[-31.05,17.55],[-39.15,17.55]],
+      [[28.35,-17.55],[28.59,-22.05],[33.75,-20.25],[36.45,-17.55],[39.15,-9.45],
+       [39.15,-1.35],[44.55,4.05]],
+      [[-22.95,20.25],[-31.05,17.55],[-35.85,18.72],[-36.32,12.81],[-32.10,9.37],
+       [-32.10,7.47],[-34.68,5.15],[-40.40,5.62],[-44.02,6.55]],
+      [[-22.95,20.25],[-28.35,17.55],[-21.21,14.27],[-25.65,9.45],[-25.32,2.26],
+       [-24.86,-5.15],[-29.30,-6.96],[-29.30,-8.86]],
+      [[12.15,-9.45],[17.23,-11.70],[9.45,-12.15]],
+      [[-14.85,-1.35],[-12.15,1.35],[-20.25,1.35],[-25.65,6.75],[-31.05,4.05],[-32.10,7.47]],
+      [[1.35,-1.35],[0.89,-7.81],[-0.75,-12.15],[4.87,-12.15],[4.05,-17.55],[-3.66,-15.91],
+       [-9.45,-14.85],[-12.15,-20.25],[-14.09,-22.92]],
+      [[1.35,-1.35],[0.89,-7.81],[-0.75,-12.15],[4.87,-12.15],[4.87,-14.05],[6.75,-14.85],
+       [5.80,-21.14]],
+      [[13.60,3.28],[9.45,-4.05],[4.05,-1.35]],
+      [[14.47,-2.34],[9.45,-6.75],[9.07,-12.17],[9.45,-12.15]],
+    ];
+    // Foot-scuff map for the quads: soft on all four edges so end-to-end overlap
+    // blends, mottled grain like the sand itself, and faint drag grooves running
+    // along the path. Near-white rgb; instanceColor carries the trodden tint.
+    const FW = 64, FH = 32, scuffPx = new Uint8Array(FW * FH * 4);
+    for (let y = 0; y < FH; y++) for (let x = 0; x < FW; x++) {
+      const u = (x + .5) / FW, v = (y + .5) / FH;
+      const g = .86 + .28 * sh(x * 7 + y * 13);
+      const grooves = .87 + .13 * Math.pow(Math.sin(v * Math.PI * 5), 2);
+      const a = Math.pow(Math.sin(Math.PI * u), .7) * Math.pow(Math.sin(Math.PI * v), .8)
+        * g * grooves;
+      scuffPx.set([255 * g, 255 * g, 255 * g, 255 * a], (y * FW + x) * 4);
+    }
+    const scuffMap = new THREE.DataTexture(scuffPx, FW, FH, THREE.RGBAFormat);
+    scuffMap.magFilter = scuffMap.minFilter = THREE.LinearFilter;
+    // Mipmaps keep the grain from aliasing into dots when a trail is viewed from
+    // across the square; distant paths blur to a soft trodden band instead.
+    scuffMap.generateMipmaps = true;
+    scuffMap.minFilter = THREE.LinearMipmapLinearFilter;
+    scuffMap.needsUpdate = true;
+    // Trodden-earth tints per ground top: a shade darker and browner than the sand,
+    // road or tile each trail presses into.
+    const sandT = new THREE.Color(0xb8996f), roadT = new THREE.Color(0x8c7e63),
+      tileT = new THREE.Color(0x95866c);
+    const groundTone = (x, z) => {
+      if (x > plaza[0] && x < plaza[2] && z > plaza[1] && z < plaza[3]) return tileT;
+      for (const r of roads) if (x > r[0] && x < r[2] && z > r[1] && z < r[3]) return roadT;
+      return sandT;
+    };
+    // How many other routes pass within 2.4 m of a point: the crowd-traffic measure
+    // that pinches and darkens the trail where people concentrate.
+    const traffic = (ri, x, z) => {
+      let c = 0;
+      for (let j = 0; j < ROUTES.length; j++) {
+        if (j === ri) continue;
+        for (const [vx, vz] of ROUTES[j])
+          if ((vx - x) * (vx - x) + (vz - z) * (vz - z) < 5.76) c++;
+      }
+      return Math.min(2, c) / 2;
+    };
+    const cr = (p0, p1, p2, p3, t) => .5 * ((2 * p1 + (-p0 + p2) * t +
+      (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (-p0 + 3 * p1 - 3 * p2 + p3) * t * t * t));
+    const runs = [];   // [x, z, yaw, len, wide, color]
+    const _wc = new THREE.Color();
+    const runRoute = (ri, pts) => {
+      let total = 0;
+      for (let i = 0; i < pts.length - 1; i++)
+        total += Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]);
+      let walked = 0;
+      for (let i = 0; i < pts.length - 1; i++) {
+        const [x0, z0] = pts[Math.max(0, i - 1)], [x1, z1] = pts[i],
+          [x2, z2] = pts[i + 1], [x3, z3] = pts[Math.min(pts.length - 1, i + 2)];
+        const segLen = Math.hypot(x2 - x1, z2 - z1);
+        const n = Math.max(1, Math.round(segLen / .58));
+        for (let k = 0; k < n; k++) {
+          const t = k / n;
+          const x = cr(x0, x1, x2, x3, t), z = cr(z0, z1, z2, z3, t);
+          walked += segLen / n;
+          // Tangent from the smoothed curve, then a small lateral wander so the
+          // trail is never a ruler-straight groove.
+          const t2 = Math.min(1, t + .08);
+          const dx = cr(x0, x1, x2, x3, t2) - x, dz = cr(z0, z1, z2, z3, t2) - z;
+          const inv = 1 / (Math.hypot(dx, dz) || 1);
+          const tN = traffic(ri, x, z);
+          const off = (sh(i * 37 + k * 11) - .5) * .32;
+          const px = x - dz * inv * off, pz = z + dx * inv * off;
+          // Within ~2.5 m of either end the trail sits at a mouth and presses down.
+          const mouth = Math.max(Math.max(0, 1 - walked / 2.5),
+            Math.max(0, 1 - (total - walked) / 2.5));
+          runs.push([px, pz, Math.atan2(-dz, dx) + (sh(i * 47 + k) - .5) * .08,
+            1.05, (.55 + .26 * sh(i * 41 + k * 13)) * (1 - .16 * tN),
+            _wc.copy(groundTone(px, pz))
+              .multiplyScalar((.92 + .16 * sh(i * 53 + k * 3))
+                * (1 - .3 * tN) * (1 - .2 * mouth)).clone()]);
+        }
+      }
+    };
+    for (let ri = 0; ri < ROUTES.length; ri++) runRoute(ri, ROUTES[ri]);
+    const worn = new THREE.InstancedMesh(new THREE.PlaneGeometry(),
+      new THREE.MeshLambertMaterial({ map: scuffMap, transparent: true, opacity: .72, depthWrite: false }),
+      runs.length);
+    runs.forEach(([x, z, yaw, len, wide, c], i) => {
+      patch.position.set(x, groundY(x, z), z);
+      patch.rotation.set(-Math.PI / 2, yaw, 0, 'YXZ');
+      patch.scale.set(len, wide, 1);
+      patch.updateMatrix();
+      worn.setMatrixAt(i, patch.matrix);
+      worn.setColorAt(i, c);
+    });
+    worn.instanceMatrix.needsUpdate = true;
+    worn.instanceColor.needsUpdate = true;
+    worn.receiveShadow = true;
+    worn.frustumCulled = false;
+    worn.name = 'wornPaths';
+    scene.add(worn);
   }
   plume(p.x(393), 2.6, p.z(222), 1);
 
